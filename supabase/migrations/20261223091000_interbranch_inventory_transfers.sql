@@ -21,7 +21,7 @@ CREATE POLICY inventory_transfers_select
   USING (
     public.has_branch_role(auth.uid(), tenant_id, from_branch_id,
       ARRAY['owner','admin','manager','inventory']::public.app_role[])
-    AND public.has_branch_role(auth.uid(), tenant_id, to_branch_id,
+    OR public.has_branch_role(auth.uid(), tenant_id, to_branch_id,
       ARRAY['owner','admin','manager','inventory']::public.app_role[])
   );
 REVOKE ALL ON public.inventory_transfers FROM anon, authenticated;
