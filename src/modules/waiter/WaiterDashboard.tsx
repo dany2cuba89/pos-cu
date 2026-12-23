@@ -250,11 +250,15 @@ export default function WaiterDashboard() {
   });
 
   const updateWaiterCall = async (callId: string, status: "accepted" | "attended") => {
-    const { error } = await supabase
+    const expectedStatus = status === "accepted" ? "pending" : "accepted";
+    const { data, error } = await supabase
       .from("waiter_calls" as any)
       .update({ status } as any)
-      .eq("id", callId);
-    if (error) return toast.error(error.message);
+      .eq("id", callId)
+      .eq("status", expectedStatus)
+      .select("id")
+      .single();
+    if (error || !data) return toast.error(error?.message ?? "La llamada ya fue actualizada por otro empleado");
     qc.invalidateQueries({ queryKey: ["waiter-calls-open", branchId] });
     toast.success(status === "accepted" ? "Llamada tomada" : "Solicitud atendida");
   };
