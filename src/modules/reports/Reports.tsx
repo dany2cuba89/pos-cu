@@ -42,6 +42,9 @@ export default function Reports() {
           .in("sales.branch_id", queryBranchIds).eq("sales.status", "completed").gte("sales.created_at", from.toISOString()).lte("sales.created_at", to.toISOString()),
       ]);
 
+      const queryError = salesRes.error ?? itemsRes.error ?? paymentsRes.error;
+      if (queryError) throw queryError;
+
       const sales = salesRes.data ?? [];
       const items = itemsRes.data ?? [];
       const payments = paymentsRes.data ?? [];
