@@ -9,13 +9,24 @@ import { TrendingUp, Receipt, ShoppingBag, Package, Download, Calendar } from "l
 import { toast } from "sonner";
 
 export default function Reports() {
-  const { branchId } = useTenantContext();
+  const { tenantId, branchId, branches, memberships } = useTenantContext();
+  const [reportBranchId, setReportBranchId] = useState("all");
   const [dateFrom, setDateFrom] = useState(new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10));
   const [dateTo, setDateTo] = useState(new Date().toISOString().slice(0, 10));
 
+  const accessibleBranches = branches.filter((branch) =>
+    memberships.some((membership: any) =>
+      membership.tenant_id === tenantId &&
+      (membership.branch_id === null || membership.branch_id === branch.id)
+    )
+  );
+  const queryBranchIds = reportBranchId === "all"
+    ? accessibleBranches.map((branch) => branch.id)
+    : accessibleBranches.some((branch) => branch.id === reportBranchId) ? [reportBranchId] : [];
+
   const { data, isLoading } = useQuery({
-    queryKey: ["reports-advanced", branchId, dateFrom, dateTo],
-    enabled: !!branchId,
+    queryKey: ["reports-advanced", tenantId, queryBranchIds.join(","), dateFrom, dateTo],
+    enabled: !!tenantId && queryBranchIds.length > 0,
     queryFn: async () => {
       const from = new Date(dateFrom);
       from.setHours(0, 0, 0, 0);
@@ -23,10 +34,10 @@ export default function Reports() {
       to.setHours(23, 59, 59, 999);
 
       const [salesRes, itemsRes, paymentsRes] = await Promise.all([
-        supabase.from("sales").select("id, total, tax_total, created_at, channel").eq("branch_id", branchId!)
+        supabase.from("sales").select("id, branch_id, total, tax_total, created_at, channel, branches(name)").in("branch_id", queryBranchIds)
           .eq("status", "completed").gte("created_at", from.toISOString()).lte("created_at", to.toISOString()),
         supabase.from("sale_items").select("product_name, quantity, line_total, sales!inner(branch_id, created_at, status)")
-          .eq("sales.branch_id", branchId!).eq("sales.status", "completed").gte("sales.created_at", from.toISOString()).lte("sales.created_at", to.toISOString()),
+          .in("sales.branch_id", queryBranchIds).eq("sales.status", "completed").gte("sales.created_at", from.toISOString()).lte("sales.created_at", to.toISOString()),
         supabase.from("payments").select("method, amount, sales!inner(branch_id, created_at, status)")
           .eq("sales.branch_id", branchId!).eq("sales.status", "completed").gte("sales.created_at", from.toISOString()).lte("sales.created_at", to.toISOString()),
       ]);
@@ -55,10 +66,26 @@ export default function Reports() {
       const byMethod: Record<string, number> = {};
       payments.forEach((p: any) => { byMethod[p.method] = (byMethod[p.method] ?? 0) + Number(p.amount); });
 
-      const totals = sales.reduce((s, r) => s + Number(r.total), 0);
-      const taxTotal = sales.reduce((s, r) => s + Number(r.tax_total || 0), 0);
+      const byBranch: Record<string, { id: string; name: string; total: number; tickets: number }> = {};
+      sales.forEach((sale: any) => {
+        const id = sale.branch_id;
+        if (!byBranch[id]) byBranch[id] = {
+          id,
+          name: sale.branches?.name ?? accessibleBranches.find((b) => b.id === id)?.name ?? "Sucursal",
+          total: 0,
+          tickets: 0,
+        };
+        byBranch[id].total += Number(sale.total);
+        byBranch[id].tickets += 1;
+      });
 
-      return { days, top, byMethod, totals, taxTotal, count: sales.length, avg: sales.length ? totals / sales.length : 0 };
+      const totals = sales.reduce((sum, sale) => sum + Number(sale.total), 0);
+      const taxTotal = sales.reduce((sum, sale) => sum + Number(sale.tax_total || 0), 0);
+
+      return {
+        days, top, byMethod, byBranch: Object.values(byBranch).sort((a, b) => a.name.localeCompare(b.name)),
+        totals, taxTotal, count: sales.length, avg: sales.length ? totals / sales.length : 0,
+      };
     },
   });
 
@@ -92,7 +119,19 @@ export default function Reports() {
         title="Reportes Avanzados"
         description="Analiza el rendimiento de tu negocio con filtros personalizados"
         actions={
-          <div className="flex items-center gap-2 glass rounded-xl px-3 py-1.5">
+          <div className="flex flex-wrap items-center gap-2">
+            <select
+              aria-label="Sucursal del informe"
+              value={reportBranchId}
+              onChange={(e) => setReportBranchId(e.target.value)}
+              className="h-9 rounded-xl border border-[var(--hairline)] bg-background px-3 text-sm"
+            >
+              {accessibleBranches.length > 1 && <option value="all">Todas las sucursales</option>}
+              {accessibleBranches.map((branch) => (
+                <option key={branch.id} value={branch.id}>{branch.name}</option>
+              ))}
+            </select>
+            <div className="flex items-center gap-2 glass rounded-xl px-3 py-1.5">
             <Calendar className="h-4 w-4 text-ink-500" />
             <Input
               type="date"
@@ -107,9 +146,27 @@ export default function Reports() {
               onChange={(e) => setDateTo(e.target.value)}
               className="h-8 w-36 border-0 bg-transparent focus-visible:ring-0 text-sm"
             />
+            </div>
           </div>
         }
       />
+
+      {data?.byBranch && data.byBranch.length > 1 && (
+        <div className="glass rounded-2xl p-5">
+          <div className="h-meta uppercase tracking-wider mb-3">COMPARATIVA POR SUCURSAL</div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            {data.byBranch.map((branch) => (
+              <div key={branch.id} className="glass-thin rounded-xl p-3 flex items-center justify-between gap-3">
+                <div className="min-w-0">
+                  <div className="font-semibold text-sm truncate">{branch.name}</div>
+                  <div className="h-meta">{branch.tickets} tickets</div>
+                </div>
+                <div className="font-bold tabular-nums text-brand-600">{formatCurrency(branch.total)}</div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
 
       {/* KPI row */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3.5">
