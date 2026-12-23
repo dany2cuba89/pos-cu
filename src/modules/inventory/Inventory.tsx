@@ -233,7 +233,7 @@ export default function Inventory() {
               <ArrowRightLeft size={15} /> Transferir
             </button>
             <TransferDialog
-              tenantId={tenantId!} branchId={branchId!} userId={user!.id}
+              tenantId={tenantId!}
               allowedBranchIds={branches.filter((branch) => memberships.some((membership: any) =>
                 membership.tenant_id === tenantId &&
                 (membership.branch_id === null || membership.branch_id === branch.id)
