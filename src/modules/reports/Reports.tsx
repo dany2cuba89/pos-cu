@@ -33,7 +33,7 @@ export default function Reports() {
       const to = new Date(dateTo);
       to.setHours(23, 59, 59, 999);
 
-      const [salesRes, itemsRes, paymentsRes, cashRes] = await Promise.all([
+      const [salesRes, itemsRes, paymentsRes, cashRes, stocksRes] = await Promise.all([
         supabase.from("sales").select("id, branch_id, total, tax_total, created_at, channel, branches(name)").in("branch_id", queryBranchIds)
           .eq("status", "completed").gte("created_at", from.toISOString()).lte("created_at", to.toISOString()),
         supabase.from("sale_items").select("product_name, quantity, line_total, sales!inner(branch_id, created_at, status)")
@@ -42,15 +42,18 @@ export default function Reports() {
           .in("sales.branch_id", queryBranchIds).eq("sales.status", "completed").gte("sales.created_at", from.toISOString()).lte("sales.created_at", to.toISOString()),
         supabase.from("cash_sessions").select("branch_id, status, opened_at, total_cash, total_card, total_transfer, total_qr, difference")
           .in("branch_id", queryBranchIds).gte("opened_at", from.toISOString()).lte("opened_at", to.toISOString()),
+        supabase.from("inventory_stocks").select("branch_id, quantity, products(min_stock, status)")
+          .in("branch_id", queryBranchIds),
       ]);
 
-      const queryError = salesRes.error ?? itemsRes.error ?? paymentsRes.error ?? cashRes.error;
+      const queryError = salesRes.error ?? itemsRes.error ?? paymentsRes.error ?? cashRes.error ?? stocksRes.error;
       if (queryError) throw queryError;
 
       const sales = salesRes.data ?? [];
       const items = itemsRes.data ?? [];
       const payments = paymentsRes.data ?? [];
       const cashSessions = cashRes.data ?? [];
+      const stockRows = stocksRes.data ?? [];
 
       const byDay: Record<string, { date: string; total: number; tickets: number }> = {};
       sales.forEach((s) => {
@@ -106,12 +109,31 @@ export default function Reports() {
         if (session.status === "closed") row.difference += Number(session.difference ?? 0);
       });
 
+      const stockByBranch: Record<string, { id: string; name: string; skus: number; low: number; out: number }> = {};
+      stockRows.forEach((stock: any) => {
+        const product = stock.products;
+        if (!product || product.status !== "active") return;
+        const id = stock.branch_id;
+        if (!stockByBranch[id]) stockByBranch[id] = {
+          id,
+          name: accessibleBranches.find((branch) => branch.id === id)?.name ?? "Sucursal",
+          skus: 0, low: 0, out: 0,
+        };
+        const row = stockByBranch[id];
+        const quantity = Number(stock.quantity ?? 0);
+        const minimum = Number(product.min_stock ?? 0);
+        row.skus += 1;
+        if (quantity <= 0) row.out += 1;
+        else if (quantity <= minimum) row.low += 1;
+      });
+
       const totals = sales.reduce((sum, sale) => sum + Number(sale.total), 0);
       const taxTotal = sales.reduce((sum, sale) => sum + Number(sale.tax_total || 0), 0);
 
       return {
         days, top, byMethod, byBranch: Object.values(byBranch).sort((a, b) => a.name.localeCompare(b.name)),
         cashByBranch: Object.values(cashByBranch).sort((a, b) => a.name.localeCompare(b.name)),
+        stockByBranch: Object.values(stockByBranch).sort((a, b) => a.name.localeCompare(b.name)),
         totals, taxTotal, count: sales.length, avg: sales.length ? totals / sales.length : 0,
       };
     },
@@ -215,6 +237,24 @@ export default function Reports() {
                     <span className="h-meta">Diferencia de arqueos cerrados</span>
                     <span className="font-semibold tabular-nums">{formatCurrency(branch.difference)}</span>
                   </div>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {data?.stockByBranch && data.stockByBranch.length > 0 && (
+        <div className="glass rounded-2xl p-5">
+          <div className="h-meta uppercase tracking-wider mb-3">INVENTARIO · ESTADO POR SUCURSAL</div>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+            {data.stockByBranch.map((branch) => (
+              <div key={branch.id} className="glass-thin rounded-xl p-3">
+                <div className="font-semibold text-sm mb-2">{branch.name}</div>
+                <div className="grid grid-cols-3 gap-2 text-xs">
+                  <div><div className="h-meta">SKU activos</div><div className="font-semibold">{branch.skus}</div></div>
+                  <div><div className="h-meta">Bajo mínimo</div><div className="font-semibold">{branch.low}</div></div>
+                  <div><div className="h-meta">Agotados</div><div className="font-semibold">{branch.out}</div></div>
                 </div>
               </div>
             ))}
