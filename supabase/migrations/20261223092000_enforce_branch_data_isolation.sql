@@ -366,3 +366,60 @@ CREATE POLICY registers_admin_all ON public.cash_registers
   FOR ALL TO authenticated
   USING (public.has_branch_role(auth.uid(), tenant_id, branch_id, ARRAY['owner','admin','manager']::public.app_role[]))
   WITH CHECK (public.has_branch_role(auth.uid(), tenant_id, branch_id, ARRAY['owner','admin','manager']::public.app_role[]));
+
+-- Purchasing, expenses and returns are branch-scoped financial records.
+DROP POLICY IF EXISTS purchase_orders_member_select ON public.purchase_orders;
+CREATE POLICY purchase_orders_member_select ON public.purchase_orders
+  FOR SELECT TO authenticated
+  USING (public.has_branch_access(auth.uid(), tenant_id, branch_id));
+
+DROP POLICY IF EXISTS purchase_orders_admin_all ON public.purchase_orders;
+CREATE POLICY purchase_orders_admin_all ON public.purchase_orders
+  FOR ALL TO authenticated
+  USING (public.has_branch_role(auth.uid(), tenant_id, branch_id, ARRAY['owner','admin','manager','inventory']::public.app_role[]))
+  WITH CHECK (public.has_branch_role(auth.uid(), tenant_id, branch_id, ARRAY['owner','admin','manager','inventory']::public.app_role[]));
+
+DROP POLICY IF EXISTS poi_member_select ON public.purchase_order_items;
+CREATE POLICY poi_member_select ON public.purchase_order_items
+  FOR SELECT TO authenticated
+  USING (EXISTS (
+    SELECT 1 FROM public.purchase_orders po
+    WHERE po.id = order_id
+      AND public.has_branch_access(auth.uid(), po.tenant_id, po.branch_id)
+  ));
+
+DROP POLICY IF EXISTS poi_admin_all ON public.purchase_order_items;
+CREATE POLICY poi_admin_all ON public.purchase_order_items
+  FOR ALL TO authenticated
+  USING (EXISTS (
+    SELECT 1 FROM public.purchase_orders po
+    WHERE po.id = order_id
+      AND public.has_branch_role(auth.uid(), po.tenant_id, po.branch_id, ARRAY['owner','admin','manager','inventory']::public.app_role[])
+  ))
+  WITH CHECK (EXISTS (
+    SELECT 1 FROM public.purchase_orders po
+    WHERE po.id = order_id
+      AND public.has_branch_role(auth.uid(), po.tenant_id, po.branch_id, ARRAY['owner','admin','manager','inventory']::public.app_role[])
+  ));
+
+DROP POLICY IF EXISTS expenses_member_select ON public.expenses;
+CREATE POLICY expenses_member_select ON public.expenses
+  FOR SELECT TO authenticated
+  USING (public.has_branch_access(auth.uid(), tenant_id, branch_id));
+
+DROP POLICY IF EXISTS expenses_admin_all ON public.expenses;
+CREATE POLICY expenses_admin_all ON public.expenses
+  FOR ALL TO authenticated
+  USING (public.has_branch_role(auth.uid(), tenant_id, branch_id, ARRAY['owner','admin','manager','cashier']::public.app_role[]))
+  WITH CHECK (public.has_branch_role(auth.uid(), tenant_id, branch_id, ARRAY['owner','admin','manager','cashier']::public.app_role[]));
+
+DROP POLICY IF EXISTS returns_member_select ON public.sale_returns;
+CREATE POLICY returns_member_select ON public.sale_returns
+  FOR SELECT TO authenticated
+  USING (public.has_branch_access(auth.uid(), tenant_id, branch_id));
+
+DROP POLICY IF EXISTS returns_admin_all ON public.sale_returns;
+CREATE POLICY returns_admin_all ON public.sale_returns
+  FOR ALL TO authenticated
+  USING (public.has_branch_role(auth.uid(), tenant_id, branch_id, ARRAY['owner','admin','manager','cashier']::public.app_role[]))
+  WITH CHECK (public.has_branch_role(auth.uid(), tenant_id, branch_id, ARRAY['owner','admin','manager','cashier']::public.app_role[]));
