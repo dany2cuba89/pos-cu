@@ -188,7 +188,7 @@ export default function TablesSettings() {
             <DialogTitle>QR · {qrTable?.name}</DialogTitle>
           </DialogHeader>
           {qrTable && (() => {
-            const url = `${window.location.origin}/qr/${qrTable.branch_id}?table=${qrTable.id}`;
+            const url = `${window.location.origin}/qr/${qrTable.branch_id}?table=${qrTable.id}&token=${qrTable.qr_token}`;
             return (
               <div className="flex flex-col items-center gap-4 py-2">
                 <QRCodeSVG value={url} size={200} level="M" />
