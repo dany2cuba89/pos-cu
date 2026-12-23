@@ -72,7 +72,7 @@ function Sparkline({ data }: { data: number[] }) {
 type TabId = "stock" | "forecast" | "history" | "centers";
 
 export default function Inventory() {
-  const { tenantId, branchId } = useTenantContext();
+  const { tenantId, branchId, branches, memberships } = useTenantContext();
   const { user } = useAuth();
   const qc = useQueryClient();
   const [open, setOpen] = useState(false);
@@ -234,8 +234,11 @@ export default function Inventory() {
             </button>
             <TransferDialog
               tenantId={tenantId!} branchId={branchId!} userId={user!.id}
-              centers={centers}
-              products={(stocks ?? []).map((s: any) => s.products).filter(Boolean)}
+              allowedBranchIds={branches.filter((branch) => memberships.some((membership: any) =>
+                membership.tenant_id === tenantId &&
+                (membership.branch_id === null || membership.branch_id === branch.id)
+              )).map((branch) => branch.id)}
+              products={catalogProducts ?? []}
               onClose={() => {
                 setOpenTransfer(false);
                 qc.invalidateQueries({ queryKey: ["stocks"] });
