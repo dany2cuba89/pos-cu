@@ -120,17 +120,19 @@ export default function Reports() {
         description="Analiza el rendimiento de tu negocio con filtros personalizados"
         actions={
           <div className="flex flex-wrap items-center gap-2">
-            <select
-              aria-label="Sucursal del informe"
-              value={reportBranchId}
-              onChange={(e) => setReportBranchId(e.target.value)}
-              className="h-9 rounded-xl border border-[var(--hairline)] bg-background px-3 text-sm"
-            >
-              {accessibleBranches.length > 1 && <option value="all">Todas las sucursales</option>}
-              {accessibleBranches.map((branch) => (
-                <option key={branch.id} value={branch.id}>{branch.name}</option>
-              ))}
-            </select>
+            {accessibleBranches.length > 1 && (
+              <select
+                aria-label="Sucursal del informe"
+                value={reportBranchId}
+                onChange={(e) => setReportBranchId(e.target.value)}
+                className="h-9 rounded-xl border border-[var(--hairline)] bg-background px-3 text-sm"
+              >
+                <option value="all">Todas las sucursales</option>
+                {accessibleBranches.map((branch) => (
+                  <option key={branch.id} value={branch.id}>{branch.name}</option>
+                ))}
+              </select>
+            )}
             <div className="flex items-center gap-2 glass rounded-xl px-3 py-1.5">
             <Calendar className="h-4 w-4 text-ink-500" />
             <Input
