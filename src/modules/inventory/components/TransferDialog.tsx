@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -8,12 +9,27 @@ import { Loader2, ArrowRightLeft } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 
-export function TransferDialog({ tenantId, branchId, userId, products, centers, onClose }: any) {
+export function TransferDialog({ tenantId, branchId, userId, products, allowedBranchIds, onClose }: any) {
   const [productId, setProductId] = useState<string>("");
   const [fromCenterId, setFromCenterId] = useState<string>("");
   const [toCenterId, setToCenterId] = useState<string>("");
   const [qty, setQty] = useState("");
   const [saving, setSaving] = useState(false);
+
+  const { data: centers = [] } = useQuery({
+    queryKey: ["transfer-centers", tenantId, allowedBranchIds.join(",")],
+    enabled: !!tenantId && allowedBranchIds.length > 0,
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("inventory_centers" as any)
+        .select("id, name, branch_id, branches(name)")
+        .eq("tenant_id", tenantId)
+        .eq("status", "active")
+        .in("branch_id", allowedBranchIds);
+      if (error) throw error;
+      return (data ?? []) as any[];
+    },
+  });
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -24,15 +40,19 @@ export function TransferDialog({ tenantId, branchId, userId, products, centers, 
 
     setSaving(true);
     try {
-      const { error } = await supabase.rpc("transfer_inventory" as any, {
+      const fromCenter = centers.find((center: any) => center.id === fromCenterId);
+      const toCenter = centers.find((center: any) => center.id === toCenterId);
+      if (!fromCenter || !toCenter) throw new Error("Selecciona centros válidos");
+      const { error } = await supabase.rpc("transfer_inventory_between_branches" as any, {
         _tenant_id: tenantId,
-        _branch_id: branchId,
+        _from_branch_id: fromCenter.branch_id,
+        _to_branch_id: toCenter.branch_id,
         _product_id: productId,
         _from_center_id: fromCenterId,
         _to_center_id: toCenterId,
         _quantity: Number(qty),
-        _reason: `Transferencia ${centers.find((c: any) => c.id === fromCenterId)?.name} → ${centers.find((c: any) => c.id === toCenterId)?.name}`,
-      });
+        _reason: `Transferencia ${fromCenter.name} (${fromCenter.branches?.name ?? "Sucursal"}) → ${toCenter.name} (${toCenter.branches?.name ?? "Sucursal"})`,
+      } as any);
       if (error) throw error;
 
       toast.success("Transferencia completada");
@@ -69,7 +89,7 @@ export function TransferDialog({ tenantId, branchId, userId, products, centers, 
             <Select value={fromCenterId} onValueChange={setFromCenterId}>
               <SelectTrigger><SelectValue placeholder="Desde..." /></SelectTrigger>
               <SelectContent>
-                {centers.map((c: any) => <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>)}
+                {centers.map((c: any) => <SelectItem key={c.id} value={c.id}>{c.branches?.name ?? "Sucursal"} · {c.name}</SelectItem>)}
               </SelectContent>
             </Select>
           </div>
