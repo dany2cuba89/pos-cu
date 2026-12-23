@@ -131,7 +131,7 @@ END $$;
 CREATE OR REPLACE FUNCTION public.enqueue_email(queue_name TEXT, payload JSONB)
 RETURNS BIGINT
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp
-AS $
+AS $$
 BEGIN
   RETURN pgmq.send(queue_name, payload);
 EXCEPTION WHEN undefined_table THEN
@@ -143,7 +143,7 @@ $$;
 CREATE OR REPLACE FUNCTION public.read_email_batch(queue_name TEXT, batch_size INT, vt INT)
 RETURNS TABLE(msg_id BIGINT, read_ct INT, message JSONB)
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp
-AS $
+AS $$
 BEGIN
   RETURN QUERY SELECT r.msg_id, r.read_ct, r.message FROM pgmq.read(queue_name, vt, batch_size) r;
 EXCEPTION WHEN undefined_table THEN
@@ -155,7 +155,7 @@ $$;
 CREATE OR REPLACE FUNCTION public.delete_email(queue_name TEXT, message_id BIGINT)
 RETURNS BOOLEAN
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp
-AS $
+AS $$
 BEGIN
   RETURN pgmq.delete(queue_name, message_id);
 EXCEPTION WHEN undefined_table THEN
@@ -168,7 +168,7 @@ CREATE OR REPLACE FUNCTION public.move_to_dlq(
 )
 RETURNS BIGINT
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp
-AS $
+AS $$
 DECLARE new_id BIGINT;
 BEGIN
   SELECT pgmq.send(dlq_name, payload) INTO new_id;
