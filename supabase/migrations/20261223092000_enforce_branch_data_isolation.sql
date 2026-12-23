@@ -335,3 +335,22 @@ CREATE POLICY employees_admin_all ON public.employees
     (branch_id IS NULL AND public.has_any_role(auth.uid(), tenant_id, ARRAY['owner','admin','manager']::public.app_role[]))
     OR public.has_branch_role(auth.uid(), tenant_id, branch_id, ARRAY['owner','admin','manager']::public.app_role[])
   );
+
+-- Channel-specific prices: global rows remain tenant-visible, local rows are branch-scoped.
+DROP POLICY IF EXISTS pcp_member_select ON public.product_channel_prices;
+CREATE POLICY pcp_member_select ON public.product_channel_prices
+  FOR SELECT TO authenticated
+  USING (
+    (branch_id IS NULL AND public.is_tenant_member(auth.uid(), tenant_id))
+    OR (branch_id IS NOT NULL AND public.has_branch_access(auth.uid(), tenant_id, branch_id))
+  );
+
+DROP POLICY IF EXISTS pcp_mgr_all ON public.product_channel_prices;
+CREATE POLICY pcp_mgr_all ON public.product_channel_prices
+  FOR ALL TO authenticated
+  USING (
+    public.has_branch_role(auth.uid(), tenant_id, branch_id, ARRAY['owner','admin','manager']::public.app_role[])
+  )
+  WITH CHECK (
+    public.has_branch_role(auth.uid(), tenant_id, branch_id, ARRAY['owner','admin','manager']::public.app_role[])
+  );
