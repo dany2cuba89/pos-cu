@@ -354,3 +354,15 @@ CREATE POLICY pcp_mgr_all ON public.product_channel_prices
   WITH CHECK (
     public.has_branch_role(auth.uid(), tenant_id, branch_id, ARRAY['owner','admin','manager']::public.app_role[])
   );
+
+-- Cash registers belong to one branch.
+DROP POLICY IF EXISTS registers_member_select ON public.cash_registers;
+CREATE POLICY registers_member_select ON public.cash_registers
+  FOR SELECT TO authenticated
+  USING (public.has_branch_access(auth.uid(), tenant_id, branch_id));
+
+DROP POLICY IF EXISTS registers_admin_all ON public.cash_registers;
+CREATE POLICY registers_admin_all ON public.cash_registers
+  FOR ALL TO authenticated
+  USING (public.has_branch_role(auth.uid(), tenant_id, branch_id, ARRAY['owner','admin','manager']::public.app_role[]))
+  WITH CHECK (public.has_branch_role(auth.uid(), tenant_id, branch_id, ARRAY['owner','admin','manager']::public.app_role[]));
