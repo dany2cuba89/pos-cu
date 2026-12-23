@@ -9,7 +9,7 @@ import { TrendingUp, Receipt, ShoppingBag, Package, Download, Calendar } from "l
 import { toast } from "sonner";
 
 export default function Reports() {
-  const { tenantId, branchId, branches, memberships } = useTenantContext();
+  const { tenantId, branches, memberships } = useTenantContext();
   const [reportBranchId, setReportBranchId] = useState("all");
   const [dateFrom, setDateFrom] = useState(new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10));
   const [dateTo, setDateTo] = useState(new Date().toISOString().slice(0, 10));
