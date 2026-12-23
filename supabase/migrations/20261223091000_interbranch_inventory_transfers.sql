@@ -49,6 +49,7 @@ DECLARE
 BEGIN
   IF _user_id IS NULL THEN RAISE EXCEPTION 'Not authenticated'; END IF;
   IF _quantity IS NULL OR _quantity <= 0 THEN RAISE EXCEPTION 'La cantidad debe ser mayor que cero'; END IF;
+  IF _quantity <> round(_quantity, 3) THEN RAISE EXCEPTION 'La cantidad admite como máximo tres decimales'; END IF;
   IF _from_branch_id = _to_branch_id AND _from_center_id = _to_center_id THEN
     RAISE EXCEPTION 'El origen y el destino no pueden ser iguales';
   END IF;
@@ -58,6 +59,16 @@ BEGIN
      OR NOT public.has_branch_role(_user_id, _tenant_id, _to_branch_id,
       ARRAY['owner','admin','manager','inventory']::public.app_role[]) THEN
     RAISE EXCEPTION 'No tienes permisos para transferir entre estas sucursales';
+  END IF;
+
+  IF NOT EXISTS (
+    SELECT 1 FROM public.branches
+    WHERE id = _from_branch_id AND tenant_id = _tenant_id AND status = 'active'
+  ) OR NOT EXISTS (
+    SELECT 1 FROM public.branches
+    WHERE id = _to_branch_id AND tenant_id = _tenant_id AND status = 'active'
+  ) THEN
+    RAISE EXCEPTION 'La sucursal de origen o destino no está activa';
   END IF;
 
   IF NOT EXISTS (SELECT 1 FROM public.products WHERE id = _product_id AND tenant_id = _tenant_id AND status = 'active') THEN
