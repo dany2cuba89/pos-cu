@@ -293,3 +293,45 @@ DROP POLICY IF EXISTS attendance_member_insert ON public.attendance_logs;
 CREATE POLICY attendance_member_insert ON public.attendance_logs
   FOR INSERT TO authenticated
   WITH CHECK (public.has_branch_access(auth.uid(), tenant_id, branch_id));
+
+-- Cash writes require an operational cash role; branch members retain read access.
+DROP POLICY IF EXISTS cash_sessions_member_all ON public.cash_sessions;
+CREATE POLICY cash_sessions_member_all ON public.cash_sessions
+  FOR ALL TO authenticated
+  USING (public.has_branch_role(auth.uid(), tenant_id, branch_id, ARRAY['owner','admin','manager','cashier']::public.app_role[]))
+  WITH CHECK (public.has_branch_role(auth.uid(), tenant_id, branch_id, ARRAY['owner','admin','manager','cashier']::public.app_role[]));
+
+DROP POLICY IF EXISTS cash_moves_member_all ON public.cash_movements;
+CREATE POLICY cash_moves_member_all ON public.cash_movements
+  FOR ALL TO authenticated
+  USING (EXISTS (
+    SELECT 1 FROM public.cash_sessions cs
+    WHERE cs.id = session_id
+      AND public.has_branch_role(auth.uid(), cs.tenant_id, cs.branch_id, ARRAY['owner','admin','manager','cashier']::public.app_role[])
+  ))
+  WITH CHECK (EXISTS (
+    SELECT 1 FROM public.cash_sessions cs
+    WHERE cs.id = session_id
+      AND public.has_branch_role(auth.uid(), cs.tenant_id, cs.branch_id, ARRAY['owner','admin','manager','cashier']::public.app_role[])
+  ));
+
+-- Employee records are visible only within their branch; unassigned records remain tenant-visible.
+DROP POLICY IF EXISTS employees_member_select ON public.employees;
+CREATE POLICY employees_member_select ON public.employees
+  FOR SELECT TO authenticated
+  USING (
+    (branch_id IS NULL AND public.is_tenant_member(auth.uid(), tenant_id))
+    OR public.has_branch_access(auth.uid(), tenant_id, branch_id)
+  );
+
+DROP POLICY IF EXISTS employees_admin_all ON public.employees;
+CREATE POLICY employees_admin_all ON public.employees
+  FOR ALL TO authenticated
+  USING (
+    (branch_id IS NULL AND public.has_any_role(auth.uid(), tenant_id, ARRAY['owner','admin','manager']::public.app_role[]))
+    OR public.has_branch_role(auth.uid(), tenant_id, branch_id, ARRAY['owner','admin','manager']::public.app_role[])
+  )
+  WITH CHECK (
+    (branch_id IS NULL AND public.has_any_role(auth.uid(), tenant_id, ARRAY['owner','admin','manager']::public.app_role[]))
+    OR public.has_branch_role(auth.uid(), tenant_id, branch_id, ARRAY['owner','admin','manager']::public.app_role[])
+  );
