@@ -328,7 +328,7 @@ DROP POLICY IF EXISTS employees_admin_all ON public.employees;
 CREATE POLICY employees_admin_all ON public.employees
   FOR ALL TO authenticated
   USING (
-    (branch_id IS NULL AND public.has_any_role(auth.uid(), tenant_id, ARRAY['owner','admin','manager']::public.app_role[]))
+    (branch_id IS NULL AND public.has_branch_access(auth.uid(), tenant_id, NULL) AND public.has_any_role(auth.uid(), tenant_id, ARRAY['owner','admin','manager']::public.app_role[]))
     OR public.has_branch_role(auth.uid(), tenant_id, branch_id, ARRAY['owner','admin','manager']::public.app_role[])
   )
   WITH CHECK (
