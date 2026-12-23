@@ -33,21 +33,24 @@ export default function Reports() {
       const to = new Date(dateTo);
       to.setHours(23, 59, 59, 999);
 
-      const [salesRes, itemsRes, paymentsRes] = await Promise.all([
+      const [salesRes, itemsRes, paymentsRes, cashRes] = await Promise.all([
         supabase.from("sales").select("id, branch_id, total, tax_total, created_at, channel, branches(name)").in("branch_id", queryBranchIds)
           .eq("status", "completed").gte("created_at", from.toISOString()).lte("created_at", to.toISOString()),
         supabase.from("sale_items").select("product_name, quantity, line_total, sales!inner(branch_id, created_at, status)")
           .in("sales.branch_id", queryBranchIds).eq("sales.status", "completed").gte("sales.created_at", from.toISOString()).lte("sales.created_at", to.toISOString()),
         supabase.from("payments").select("method, amount, sales!inner(branch_id, created_at, status)")
           .in("sales.branch_id", queryBranchIds).eq("sales.status", "completed").gte("sales.created_at", from.toISOString()).lte("sales.created_at", to.toISOString()),
+        supabase.from("cash_sessions").select("branch_id, status, opened_at, total_cash, total_card, total_transfer, total_qr, difference")
+          .in("branch_id", queryBranchIds).gte("opened_at", from.toISOString()).lte("opened_at", to.toISOString()),
       ]);
 
-      const queryError = salesRes.error ?? itemsRes.error ?? paymentsRes.error;
+      const queryError = salesRes.error ?? itemsRes.error ?? paymentsRes.error ?? cashRes.error;
       if (queryError) throw queryError;
 
       const sales = salesRes.data ?? [];
       const items = itemsRes.data ?? [];
       const payments = paymentsRes.data ?? [];
+      const cashSessions = cashRes.data ?? [];
 
       const byDay: Record<string, { date: string; total: number; tickets: number }> = {};
       sales.forEach((s) => {
@@ -82,11 +85,33 @@ export default function Reports() {
         byBranch[id].tickets += 1;
       });
 
+      const cashByBranch: Record<string, {
+        id: string; name: string; sessions: number; open: number;
+        cash: number; card: number; transfer: number; qr: number; difference: number;
+      }> = {};
+      cashSessions.forEach((session: any) => {
+        const id = session.branch_id;
+        if (!cashByBranch[id]) cashByBranch[id] = {
+          id,
+          name: accessibleBranches.find((branch) => branch.id === id)?.name ?? "Sucursal",
+          sessions: 0, open: 0, cash: 0, card: 0, transfer: 0, qr: 0, difference: 0,
+        };
+        const row = cashByBranch[id];
+        row.sessions += 1;
+        if (session.status === "open") row.open += 1;
+        row.cash += Number(session.total_cash ?? 0);
+        row.card += Number(session.total_card ?? 0);
+        row.transfer += Number(session.total_transfer ?? 0);
+        row.qr += Number(session.total_qr ?? 0);
+        if (session.status === "closed") row.difference += Number(session.difference ?? 0);
+      });
+
       const totals = sales.reduce((sum, sale) => sum + Number(sale.total), 0);
       const taxTotal = sales.reduce((sum, sale) => sum + Number(sale.tax_total || 0), 0);
 
       return {
         days, top, byMethod, byBranch: Object.values(byBranch).sort((a, b) => a.name.localeCompare(b.name)),
+        cashByBranch: Object.values(cashByBranch).sort((a, b) => a.name.localeCompare(b.name)),
         totals, taxTotal, count: sales.length, avg: sales.length ? totals / sales.length : 0,
       };
     },
@@ -167,6 +192,30 @@ export default function Reports() {
                   <div className="h-meta">{branch.tickets} tickets</div>
                 </div>
                 <div className="font-bold tabular-nums text-brand-600">{formatCurrency(branch.total)}</div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {data?.cashByBranch && data.cashByBranch.length > 0 && (
+        <div className="glass rounded-2xl p-5">
+          <div className="h-meta uppercase tracking-wider mb-3">CAJA · RESUMEN POR SUCURSAL</div>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+            {data.cashByBranch.map((branch) => (
+              <div key={branch.id} className="glass-thin rounded-xl p-3 space-y-2">
+                <div className="flex items-center justify-between gap-2">
+                  <div className="font-semibold text-sm">{branch.name}</div>
+                  <div className="h-meta">{branch.sessions} turnos · {branch.open} abiertos</div>
+                </div>
+                <div className="grid grid-cols-2 gap-2 text-xs">
+                  <div><div className="h-meta">Efectivo</div><div className="font-semibold">{formatCurrency(branch.cash)}</div></div>
+                  <div><div className="h-meta">Otros pagos</div><div className="font-semibold">{formatCurrency(branch.card + branch.transfer + branch.qr)}</div></div>
+                  <div className="col-span-2 border-t border-[var(--hairline)] pt-2 flex justify-between gap-2">
+                    <span className="h-meta">Diferencia de arqueos cerrados</span>
+                    <span className="font-semibold tabular-nums">{formatCurrency(branch.difference)}</span>
+                  </div>
+                </div>
               </div>
             ))}
           </div>
