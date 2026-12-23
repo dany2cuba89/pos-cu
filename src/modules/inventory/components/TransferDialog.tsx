@@ -98,7 +98,7 @@ export function TransferDialog({ tenantId, products, allowedBranchIds, onClose }
             <Select value={toCenterId} onValueChange={setToCenterId}>
               <SelectTrigger><SelectValue placeholder="Hacia..." /></SelectTrigger>
               <SelectContent>
-                {centers.map((c: any) => <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>)}
+                {centers.map((c: any) => <SelectItem key={c.id} value={c.id}>{c.branches?.name ?? "Sucursal"} · {c.name}</SelectItem>)}
               </SelectContent>
             </Select>
           </div>
