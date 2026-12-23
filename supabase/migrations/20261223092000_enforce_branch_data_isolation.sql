@@ -17,7 +17,6 @@ AS $$
     FROM public.user_roles ur
     WHERE _user_id IS NOT DISTINCT FROM auth.uid()
       AND ur.user_id = _user_id
-    WHERE ur.user_id = _user_id
       AND (
         ur.role = 'super_admin'::public.app_role
         OR (
