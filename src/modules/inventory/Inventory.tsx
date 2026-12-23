@@ -236,6 +236,7 @@ export default function Inventory() {
               tenantId={tenantId!}
               allowedBranchIds={branches.filter((branch) => memberships.some((membership: any) =>
                 membership.tenant_id === tenantId &&
+                ["owner", "admin", "manager", "inventory", "super_admin"].includes(membership.role) &&
                 (membership.branch_id === null || membership.branch_id === branch.id)
               )).map((branch) => branch.id)}
               products={catalogProducts ?? []}
