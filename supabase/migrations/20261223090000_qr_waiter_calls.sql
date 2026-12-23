@@ -47,7 +47,8 @@ CREATE POLICY waiter_calls_staff_update
   ));
 
 REVOKE ALL ON public.waiter_calls FROM anon, authenticated;
-GRANT SELECT, UPDATE ON public.waiter_calls TO authenticated;
+GRANT SELECT ON public.waiter_calls TO authenticated;
+GRANT UPDATE (status) ON public.waiter_calls TO authenticated;
 
 CREATE OR REPLACE FUNCTION public.request_waiter_call(
   _branch_id uuid,
@@ -132,6 +133,12 @@ BEGIN
   IF NEW.status NOT IN ('accepted', 'attended', 'cancelled') THEN
     RAISE EXCEPTION 'Estado de llamada no válido';
   END IF;
+
+  -- Clients may only request a status transition; timestamps and actors are server-owned.
+  NEW.accepted_at := OLD.accepted_at;
+  NEW.accepted_by := OLD.accepted_by;
+  NEW.attended_at := OLD.attended_at;
+  NEW.attended_by := OLD.attended_by;
 
   IF OLD.status = 'pending' AND NEW.status = 'accepted' THEN
     NEW.accepted_at := now();
