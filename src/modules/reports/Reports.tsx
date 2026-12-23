@@ -40,7 +40,7 @@ export default function Reports() {
           .in("sales.branch_id", queryBranchIds).eq("sales.status", "completed").gte("sales.created_at", from.toISOString()).lte("sales.created_at", to.toISOString()),
         supabase.from("payments").select("method, amount, sales!inner(branch_id, created_at, status)")
           .in("sales.branch_id", queryBranchIds).eq("sales.status", "completed").gte("sales.created_at", from.toISOString()).lte("sales.created_at", to.toISOString()),
-        supabase.from("cash_sessions").select("branch_id, status, opened_at, total_cash, total_card, total_transfer, total_qr, difference")
+        supabase.from("cash_sessions").select("branch_id, status, opened_at, total_cash, total_card, total_transfer, total_qr, total_in, total_out, difference")
           .in("branch_id", queryBranchIds).gte("opened_at", from.toISOString()).lte("opened_at", to.toISOString()),
         supabase.from("inventory_stocks").select("branch_id, quantity, products(min_stock, status)")
           .in("branch_id", queryBranchIds),
@@ -90,14 +90,14 @@ export default function Reports() {
 
       const cashByBranch: Record<string, {
         id: string; name: string; sessions: number; open: number;
-        cash: number; card: number; transfer: number; qr: number; difference: number;
+        cash: number; card: number; transfer: number; qr: number; cashIn: number; cashOut: number; difference: number;
       }> = {};
       cashSessions.forEach((session: any) => {
         const id = session.branch_id;
         if (!cashByBranch[id]) cashByBranch[id] = {
           id,
           name: accessibleBranches.find((branch) => branch.id === id)?.name ?? "Sucursal",
-          sessions: 0, open: 0, cash: 0, card: 0, transfer: 0, qr: 0, difference: 0,
+          sessions: 0, open: 0, cash: 0, card: 0, transfer: 0, qr: 0, cashIn: 0, cashOut: 0, difference: 0,
         };
         const row = cashByBranch[id];
         row.sessions += 1;
@@ -106,6 +106,8 @@ export default function Reports() {
         row.card += Number(session.total_card ?? 0);
         row.transfer += Number(session.total_transfer ?? 0);
         row.qr += Number(session.total_qr ?? 0);
+        row.cashIn += Number(session.total_in ?? 0);
+        row.cashOut += Number(session.total_out ?? 0);
         if (session.status === "closed") row.difference += Number(session.difference ?? 0);
       });
 
@@ -231,8 +233,10 @@ export default function Reports() {
                   <div className="h-meta">{branch.sessions} turnos · {branch.open} abiertos</div>
                 </div>
                 <div className="grid grid-cols-2 gap-2 text-xs">
-                  <div><div className="h-meta">Efectivo</div><div className="font-semibold">{formatCurrency(branch.cash)}</div></div>
+                  <div><div className="h-meta">Efectivo ventas</div><div className="font-semibold">{formatCurrency(branch.cash)}</div></div>
                   <div><div className="h-meta">Otros pagos</div><div className="font-semibold">{formatCurrency(branch.card + branch.transfer + branch.qr)}</div></div>
+                  <div><div className="h-meta">Entradas de caja</div><div className="font-semibold">{formatCurrency(branch.cashIn)}</div></div>
+                  <div><div className="h-meta">Salidas de caja</div><div className="font-semibold">{formatCurrency(branch.cashOut)}</div></div>
                   <div className="col-span-2 border-t border-[var(--hairline)] pt-2 flex justify-between gap-2">
                     <span className="h-meta">Diferencia de arqueos cerrados</span>
                     <span className="font-semibold tabular-nums">{formatCurrency(branch.difference)}</span>
