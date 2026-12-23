@@ -9,7 +9,7 @@ import { Loader2, ArrowRightLeft } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 
-export function TransferDialog({ tenantId, branchId, userId, products, allowedBranchIds, onClose }: any) {
+export function TransferDialog({ tenantId, products, allowedBranchIds, onClose }: any) {
   const [productId, setProductId] = useState<string>("");
   const [fromCenterId, setFromCenterId] = useState<string>("");
   const [toCenterId, setToCenterId] = useState<string>("");
