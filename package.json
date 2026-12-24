@@ -1,15 +1,15 @@
 {
-  "name": "poss360t",
-  "productName": "POS S360T",
-  "description": "Open-source, AI-powered, offline-first point of sale for retail and restaurants.",
+  "name": "baryka",
+  "productName": "BARYKA",
+  "description": "Open-source point of sale and business management for retail and restaurants.",
   "private": true,
   "version": "1.0.0",
   "type": "module",
   "license": "MIT",
-  "author": "POS S360T Contributors",
+  "author": "BARYKA",
   "repository": {
     "type": "git",
-    "url": "https://github.com/mateopiza/ai-point-of-sale.git"
+    "url": "https://github.com/dany2cuba89/baryka.git"
   },
   "keywords": [
     "pos",
