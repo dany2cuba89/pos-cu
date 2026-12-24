@@ -17,6 +17,7 @@ import { LiveDot } from "@/components/shared/LiveDot";
 import { GlobalSearch } from "@/components/shared/GlobalSearch";
 import { useWhatsAppNotifs } from "@/contexts/WhatsAppNotifsContext";
 import { ROLE_LABEL } from "@/lib/roles";
+import { QROrderAlerts } from "@/components/shared/QROrderAlerts";
 
 function Shell() {
   const navigate = useNavigate();
@@ -59,6 +60,7 @@ function Shell() {
 
   return (
     <div className="g-shell-root">
+      <QROrderAlerts />
       <AppSidebar />
 
       <div className="g-shell-main">
