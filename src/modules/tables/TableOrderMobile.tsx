@@ -24,24 +24,22 @@ interface Props {
   categories: any[];
   isOpen: boolean;
   sent: boolean;
+  billRequested: boolean;
   devMode?: boolean;
   onBack: () => void;
   onAdd: (p: any) => void;
   onSetQty: (item: any, qty: number) => void;
   onSetItemStatus: (item: any, target: TableItemStatus) => void;
   onUndispatch: (item: any) => void;
-  onSendToKitchen: () => void;
-  onMarkAllReady: () => void;
-  onSendToCashier: () => void;
   onCancel: () => void;
+  onReopenBill: () => void;
   onPay: () => void;
 }
 
 export function TableOrderMobile(props: Props) {
   const {
-    order, items, filtered, search, setSearch, selectedCategory, setSelectedCategory, categories, isOpen, sent, devMode = false,
-    onBack, onAdd, onSetQty, onSetItemStatus, onUndispatch,
-    onSendToKitchen, onMarkAllReady, onSendToCashier, onCancel, onPay,
+    order, items, filtered, search, setSearch, selectedCategory, setSelectedCategory, categories, isOpen, sent, billRequested, devMode = false,
+    onBack, onAdd, onSetQty, onSetItemStatus, onUndispatch, onCancel, onReopenBill, onPay,
   } = props;
   const [tab, setTab] = useState<Tab>(isOpen ? "products" : "order");
 
@@ -88,7 +86,7 @@ export function TableOrderMobile(props: Props) {
       <div className="grid grid-cols-2 border-b bg-card">
         <button
           onClick={() => setTab("products")}
-          disabled={!isOpen}
+          disabled={!isOpen || billRequested}
           className={cn(
             "py-3 text-sm font-semibold flex items-center justify-center gap-2 transition-colors",
             tab === "products"
@@ -118,7 +116,7 @@ export function TableOrderMobile(props: Props) {
       </div>
 
       {/* PRODUCTS TAB */}
-      {tab === "products" && isOpen && (
+      {tab === "products" && isOpen && !billRequested && (
         <>
           <div className="px-3 py-2 border-b bg-card sticky top-0 z-10">
             <div className="relative">
@@ -195,9 +193,9 @@ export function TableOrderMobile(props: Props) {
         </>
       )}
 
-      {tab === "products" && !isOpen && (
+      {tab === "products" && (!isOpen || billRequested) && (
         <div className="flex-1 grid place-items-center text-muted-foreground p-8 text-center text-sm">
-          Pedido enviado a caja. Pendiente de cobro.
+          {billRequested ? "El cliente solicitó la cuenta. Esperando al camarero." : "Pedido enviado a caja. Pendiente de cobro."}
         </div>
       )}
 
@@ -244,40 +242,14 @@ export function TableOrderMobile(props: Props) {
                       </div>
                     </div>
 
-                    {!cancelled && (isOpen || sent) && (
-                      <div className="flex gap-1">
-                        {steps.map((s, i) => {
-                          const sm = ITEM_STATUS_META[s];
-                          const active = i === idx;
-                          const done = i < idx;
-                          const reachable = i === idx + 1 && isOpen;
-                          return (
-                            <button
-                              key={s}
-                              type="button"
-                              disabled={!reachable && !active}
-                              onClick={() => reachable && onSetItemStatus(it, s)}
-                              className={cn(
-                                "flex-1 h-9 rounded text-[10px] font-bold uppercase tracking-wider border transition-all",
-                                active
-                                  ? `${sm.tone} border-transparent`
-                                  : done
-                                    ? "bg-muted/40 text-muted-foreground border-transparent line-through"
-                                    : reachable
-                                      ? "border-dashed border-primary/40 text-primary"
-                                      : "border-dashed border-muted text-muted-foreground/40"
-                              )}
-                            >
-                              {sm.short}
-                            </button>
-                          );
-                        })}
-                      </div>
+                    {!cancelled && status === "ready" && isOpen && (
+                      <Button className="w-full h-9" onClick={() => onSetItemStatus(it, "dispatched")}>
+                        Marcar como servido
+                      </Button>
                     )}
-
                     {!cancelled && (
                       <div className="flex items-center gap-2">
-                        {isOpen && !dispatched && (
+                        {isOpen && !billRequested && !dispatched && (
                           <div className="flex items-center gap-1 bg-muted rounded-lg p-1">
                             <Button size="icon" variant="ghost" className="h-9 w-9" onClick={() => onSetQty(it, Number(it.quantity) - 1)}>
                               <Minus className="h-4 w-4" />
@@ -289,12 +261,12 @@ export function TableOrderMobile(props: Props) {
                           </div>
                         )}
                         <div className="flex-1" />
-                        {isOpen && !dispatched && (
+                        {isOpen && !billRequested && !dispatched && (
                           <Button size="sm" variant="outline" className="h-9 text-destructive border-destructive/30" onClick={() => onSetQty(it, 0)}>
                             <Trash2 className="h-4 w-4" />
                           </Button>
                         )}
-                        {dispatched && isOpen && (
+                        {dispatched && isOpen && !billRequested && (
                           <Button size="sm" variant="ghost" className="h-9 text-xs" onClick={() => onUndispatch(it)}>
                             <RotateCcw className="h-4 w-4 mr-1" /> Revertir
                           </Button>
@@ -328,16 +300,18 @@ export function TableOrderMobile(props: Props) {
                 <Button variant="outline" className="h-11" onClick={onCancel}>
                   <Trash2 className="h-4 w-4 mr-1" /> Cancelar
                 </Button>
-                <Button
-                  className="h-11"
-                  onClick={onSendToCashier}
-                  disabled={pendingCount === 0 && itemCount === 0}
-                >
-                  <Send className="h-4 w-4 mr-1" /> Enviar a caja
-                </Button>
+                {billRequested ? (
+                  <Button variant="outline" className="h-11" onClick={onReopenBill}>
+                    <RotateCcw className="h-4 w-4 mr-1" /> Reabrir pedidos
+                  </Button>
+                ) : (
+                  <div className="text-xs text-muted-foreground flex items-center justify-center text-center px-2">
+                    Esperando que el cliente solicite la cuenta
+                  </div>
+                )}
               </div>
             )}
-            {(isOpen || sent) && (
+            {(billRequested || sent) && (
               <Button
                 size="lg"
                 className="w-full h-13 min-h-[52px]"
