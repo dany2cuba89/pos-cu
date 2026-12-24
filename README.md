@@ -1050,9 +1050,9 @@ npm run build
 docker build \
   --build-arg VITE_SUPABASE_URL=https://your-project.supabase.co \
   --build-arg VITE_SUPABASE_PUBLISHABLE_KEY=your-anon-key \
-  -t poss360t:latest .
+  -t baryka:latest .
 
-docker run -p 3000:80 poss360t:latest
+docker run -p 3000:80 baryka:latest
 ```
 
 ### Docker Compose per Tenant
