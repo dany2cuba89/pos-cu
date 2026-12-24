@@ -93,21 +93,15 @@ export default function Landing() {
           <div className="flex items-center gap-2.5">
             <GearMark size={28} />
             <span className="landing-logo-text">
-              POS<span className="c-blue">360</span><span className="c-green">T</span>
+              BARYKA
             </span>
           </div>
           <nav className="hidden md:flex items-center gap-6 text-sm font-medium text-muted-foreground">
             <a href="#features" className="hover:text-foreground transition-colors">Funciones</a>
             <a href="#licencia" className="hover:text-foreground transition-colors">Licencia</a>
-            <a href="#contacto" className="hover:text-foreground transition-colors">Contacto</a>
           </nav>
           <div className="flex items-center gap-3">
-            <Link to="/auth" className="text-sm font-semibold text-muted-foreground hover:text-foreground transition-colors hidden sm:block">
-              Iniciar sesión
-            </Link>
-            <Link to="/auth" className="landing-btn-primary">
-              Acceder <ArrowRight className="h-4 w-4" />
-            </Link>
+            <Link to="/auth" className="landing-btn-primary">Acceder</Link>
           </div>
         </div>
       </header>
@@ -127,7 +121,7 @@ export default function Landing() {
         <div className="landing-container relative z-10 text-center">
           {/* Pill */}
           <div className="inline-flex items-center gap-2 s-pill s-pill-green mb-6">
-            <LiveDot /> SISTEMA POS · S360T · v1.0
+            <LiveDot /> PUNTO DE VENTA Y GESTIÓN COMERCIAL
           </div>
 
           {/* Headline */}
@@ -137,19 +131,9 @@ export default function Landing() {
           </h1>
 
           <p className="landing-hero-sub">
-            Multi-canal · Multi-sucursal · Offline-first.<br className="hidden sm:block" />
-            Del mostrador al repartidor, del salón al dashboard.
+            Ventas, pedidos e inventario en un solo lugar.<br className="hidden sm:block" />
+            Diseñada para el ritmo de los negocios cubanos.
           </p>
-
-          {/* CTAs */}
-          <div className="flex flex-col sm:flex-row items-center justify-center gap-3 mt-8">
-            <Link to="/auth" className="landing-btn-primary landing-btn-lg">
-              Acceder al sistema <ArrowRight className="h-4 w-4" />
-            </Link>
-            <a href="#features" className="landing-btn-ghost landing-btn-lg">
-              Ver funciones
-            </a>
-          </div>
 
 
         </div>
@@ -203,15 +187,14 @@ export default function Landing() {
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-12 items-center">
             {/* Left copy */}
             <div>
-              <div className="eyebrow eyebrow-blue mb-3">BRANDING BRUTAL</div>
+              <div className="eyebrow eyebrow-blue mb-3">UNA OPERACIÓN MÁS SENCILLA</div>
               <h2 className="landing-section-title mb-4">
                 Tres dispositivos,<br />
                 <span className="gradient-text">un solo lenguaje.</span>
               </h2>
               <p className="text-muted-foreground leading-relaxed mb-6">
-                Navy profundo, azul de acción y verde signal. Tiles 100×100+ con glow al pulsar,
-                eyebrows en uppercase tracked y gradiente highlight en el título clave.
-                Pensado para tocar, mirar y operar.
+                Una interfaz clara para atender clientes, organizar pedidos y mantener el control
+                de cada jornada, tanto desde una computadora como desde una tablet o un móvil.
               </p>
               <ul className="space-y-3">
                 {[
@@ -230,9 +213,6 @@ export default function Landing() {
                   </li>
                 ))}
               </ul>
-              <Link to="/auth" className="landing-btn-primary landing-btn-lg mt-8 inline-flex">
-                Acceder al sistema <ArrowRight className="h-4 w-4" />
-              </Link>
             </div>
 
             {/* Right: mock screens */}
@@ -295,49 +275,13 @@ export default function Landing() {
             Software libre. <span className="gradient-text">Licencia MIT.</span>
           </h2>
           <p className="landing-section-sub mx-auto">
-            POS-CU es software libre. Puedes instalarlo, modificarlo y alojarlo
+            BARYKA es software libre. Puedes instalarlo, modificarlo y alojarlo
             en tu propia infraestructura bajo los términos de la licencia MIT.
           </p>
           <p className="text-sm text-muted-foreground mt-5">
             Los proveedores de hosting y servicios externos mantienen sus propias cuotas
             y condiciones, independientes de la licencia del software.
           </p>
-        </div>
-      </section>
-
-      {/* ── Final CTA ─────────────────────────────────────────── */}
-      <section className="landing-section landing-cta-section">
-        <div className="landing-container text-center relative z-10">
-          <div className="eyebrow mb-4">¿LISTO PARA EMPEZAR?</div>
-          <h2 className="landing-section-title mb-4">
-            Gestiona tu negocio<br />
-            <span className="gradient-text">con POS-CU.</span>
-          </h2>
-          <p className="landing-section-sub mb-8">
-            Accede a tu cuenta para continuar trabajando con tu negocio.
-          </p>
-          <Link to="/auth" className="landing-btn-primary landing-btn-lg">
-            Iniciar sesión <ArrowRight className="h-4 w-4" />
-          </Link>
-        </div>
-      </section>
-
-      {/* ── Contacto ──────────────────────────────────────────── */}
-      <section id="contacto" className="landing-section">
-        <div className="landing-container max-w-3xl text-center">
-          <div className="eyebrow eyebrow-blue mb-3">CONTACTO</div>
-          <h2 className="landing-section-title mb-4">
-            ¿Necesitas información o asistencia?
-          </h2>
-          <p className="landing-section-sub mx-auto mb-6">
-            Escríbeme directamente y te responderé por correo electrónico.
-          </p>
-          <a
-            href="mailto:dany2cuba89@gmail.com"
-            className="landing-btn-primary landing-btn-lg inline-flex"
-          >
-            dany2cuba89@gmail.com <ArrowRight className="h-4 w-4" />
-          </a>
         </div>
       </section>
 
@@ -348,13 +292,13 @@ export default function Landing() {
             <div className="flex items-center gap-2">
               <GearMark size={22} />
               <span className="font-semibold text-sm">
-                POS<span className="c-blue">360</span><span className="c-green">T</span>
+                BARYKA
               </span>
               <span className="text-muted-foreground text-xs">· Open Source</span>
             </div>
-            <p className="text-xs text-muted-foreground">© 2026 POS S360T Contributors · Licencia MIT</p>
-            <a href="mailto:dany2cuba89@gmail.com" className="text-sm font-semibold text-primary hover:underline">
-              Contacto
+            <p className="text-xs text-muted-foreground">© 2026 BARYKA · Licencia MIT</p>
+            <a href="mailto:dany2cuba89@gmail.com" className="text-xs text-muted-foreground hover:text-foreground transition-colors">
+              Contacto · dany2cuba89@gmail.com
             </a>
           </div>
         </div>
