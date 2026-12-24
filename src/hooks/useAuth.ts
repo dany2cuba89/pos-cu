@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import type { User } from "@supabase/supabase-js";
 import { supabase } from "@/integrations/supabase/client";
-import { getEmployeeSessionToken } from "@/lib/employeeSession";
+import { EMPLOYEE_SESSION_EVENT, getEmployeeSessionToken } from "@/lib/employeeSession";
 
 const PRIVILEGED_ROLES = ["owner", "super_admin"];
 
@@ -59,6 +59,12 @@ export function useAuth() {
       }
     };
 
+    const onEmployeeSessionChange = () => {
+      if (mounted) setLoading(true);
+      void resolve();
+    };
+    window.addEventListener(EMPLOYEE_SESSION_EVENT, onEmployeeSessionChange);
+
     const { data: { subscription } } = supabase.auth.onAuthStateChange((event) => {
       if (event === "INITIAL_SESSION") return;
       void resolve();
@@ -68,6 +74,7 @@ export function useAuth() {
     return () => {
       mounted = false;
       subscription.unsubscribe();
+      window.removeEventListener(EMPLOYEE_SESSION_EVENT, onEmployeeSessionChange);
     };
   }, []);
 
