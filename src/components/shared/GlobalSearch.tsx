@@ -23,7 +23,7 @@ export function GlobalSearch({ open, onOpenChange }: { open: boolean; onOpenChan
       const [products, customers, sales] = await Promise.all([
         supabase.from("products").select("id,name,sku").eq("tenant_id", tenantId!).or(`name.ilike.${pattern},sku.ilike.${pattern}`).limit(6),
         supabase.from("customers").select("id,name,phone,email").eq("tenant_id", tenantId!).or(`name.ilike.${pattern},phone.ilike.${pattern},email.ilike.${pattern}`).limit(6),
-        supabase.from("sales").select("id,ticket_number,total,status,created_at").eq("branch_id", branchId!).order("created_at", { ascending: false }).limit(50),
+        supabase.from("sales").select("id,ticket_number,total,status,created_at").eq("branch_id", branchId!).order("created_at", { ascending: false }).limit(100),
       ]);
       if (products.error) throw products.error;
       if (customers.error) throw customers.error;
