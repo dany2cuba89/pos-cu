@@ -107,8 +107,9 @@ export function PendingTableOrders({ tenantId, branchId }: Props) {
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3 p-3">
           {list.map((o: any) => {
             const items = (o.table_order_items ?? []).filter((i: any) => i.status !== "cancelled");
-            const minutes = o.sent_at
-              ? Math.max(0, Math.round((Date.now() - new Date(o.sent_at).getTime()) / 60000))
+            const requestedAt = o.bill_requested_at ?? o.sent_at;
+            const minutes = requestedAt
+              ? Math.max(0, Math.round((Date.now() - new Date(requestedAt).getTime()) / 60000))
               : 0;
             const waiter = waiters?.[o.waiter_id] ?? "—";
             return (
