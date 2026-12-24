@@ -4,8 +4,7 @@ export default function AppearanceSettings() {
       <div>
         <h3 className="text-sm font-semibold text-foreground">Apariencia</h3>
         <p className="text-xs text-muted-foreground mt-0.5">
-          POS-S360T usa el diseño glassmorphism claro de la marca. El modo oscuro está
-          desactivado para mantener la coherencia visual del sistema.
+          BARYKA utiliza una interfaz clara y optimizada para la operación diaria. El modo oscuro no está disponible actualmente.
         </p>
       </div>
     </div>
