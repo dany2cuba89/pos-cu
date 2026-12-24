@@ -23,7 +23,7 @@ export function GlobalSearch({ open, onOpenChange }: { open: boolean; onOpenChan
       const [products, customers, sales] = await Promise.all([
         supabase.from("products").select("id,name,sku,barcode").eq("tenant_id", tenantId!).or(`name.ilike.${pattern},sku.ilike.${pattern},barcode.ilike.${pattern}`).limit(6),
         supabase.from("customers").select("id,name,phone,email,document_number").eq("tenant_id", tenantId!).or(`name.ilike.${pattern},phone.ilike.${pattern},email.ilike.${pattern},document_number.ilike.${pattern}`).limit(6),
-        Number.isSafeInteger(Number(q.replace(/^#/, ""))) && Number(q.replace(/^#/, "")) > 0
+        !!branchId && Number.isSafeInteger(Number(q.replace(/^#/, ""))) && Number(q.replace(/^#/, "")) > 0
           ? supabase.from("sales").select("id,ticket_number,total,status,created_at").eq("branch_id", branchId!).eq("ticket_number", Number(q.replace(/^#/, ""))).limit(6)
           : Promise.resolve({ data: [], error: null }),
       ]);
@@ -32,7 +32,6 @@ export function GlobalSearch({ open, onOpenChange }: { open: boolean; onOpenChan
       if (sales.error) throw sales.error;
       const productResults: Result[] = (products.data ?? []).map((p: any) => ({ id:p.id, title:p.name, detail:p.sku ? `Código: ${p.sku}` : p.barcode ? `Código de barras: ${p.barcode}` : "Producto", path:"/products", kind:"product" }));
       const customerResults: Result[] = (customers.data ?? []).map((c: any) => ({ id:c.id, title:c.name, detail:c.phone || c.email || c.document_number || "Cliente", path:"/customers", kind:"customer" }));
-      const numeric = Number(q.replace(/^#/, ""));
       const saleResults: Result[] = (sales.data ?? []).map((s: any) => ({ id:s.id, title:`Orden #${s.ticket_number}`, detail:`${s.status} · ${new Intl.NumberFormat("es-CU").format(Number(s.total))}`, path:"/sales", kind:"sale" }));
       return [...productResults, ...saleResults, ...customerResults].slice(0,15);
     },
