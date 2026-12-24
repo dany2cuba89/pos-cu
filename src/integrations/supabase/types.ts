@@ -1803,6 +1803,7 @@ export type Database = {
       }
       table_orders: {
         Row: {
+          bill_requested_at: string | null
           branch_id: string
           closed_at: string | null
           created_at: string
@@ -1822,6 +1823,7 @@ export type Database = {
           waiter_id: string
         }
         Insert: {
+          bill_requested_at?: string | null
           branch_id: string
           closed_at?: string | null
           created_at?: string
@@ -1841,6 +1843,7 @@ export type Database = {
           waiter_id: string
         }
         Update: {
+          bill_requested_at?: string | null
           branch_id?: string
           closed_at?: string | null
           created_at?: string
