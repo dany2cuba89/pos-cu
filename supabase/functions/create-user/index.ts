@@ -84,7 +84,6 @@ Deno.serve(async (req) => {
       branch_id: branchId,
     });
     if (roleError) {
-      await admin.auth.admin.deleteUser(userId);
       return json({ error: roleError.message }, 500);
     }
 
@@ -101,7 +100,6 @@ Deno.serve(async (req) => {
     });
     if (employeeError) {
       await admin.from("user_roles").delete().eq("user_id", userId).eq("tenant_id", tenantId);
-      await admin.auth.admin.deleteUser(userId);
       return json({ error: employeeError.message }, 500);
     }
 
