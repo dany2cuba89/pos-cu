@@ -8,6 +8,8 @@ CREATE TABLE public.app_users (
   branch_id uuid REFERENCES public.branches(id) ON DELETE SET NULL,
   employee_id uuid,
   status text NOT NULL DEFAULT 'active' CHECK (status IN ('active','inactive','locked')),
+  failed_attempts integer NOT NULL DEFAULT 0,
+  locked_until timestamptz,
   created_at timestamptz NOT NULL DEFAULT now(),
   updated_at timestamptz NOT NULL DEFAULT now(),
 );
