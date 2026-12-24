@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
-import { Loader2, ShoppingCart, Trash2, CheckCircle2, ImageOff, AlertCircle, Info } from "lucide-react";
+import { Loader2, ShoppingCart, Trash2, CheckCircle2, ImageOff, AlertCircle, Info, Plus } from "lucide-react";
 import { toast } from "sonner";
 import { formatCurrency } from "@/lib/format";
 import { QuantityStepper } from "@/components/shared/QuantityStepper";
