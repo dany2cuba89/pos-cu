@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useEffect, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useState } from "react";\nimport { useNavigate } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { useTenantContext } from "@/hooks/useTenantContext";
 import { toast } from "sonner";
@@ -40,14 +40,14 @@ export function WhatsAppNotifsProvider({ children }: { children: React.ReactNode
           const preview = String(payload.new?.body ?? "");
           toast("📱 Nuevo mensaje de WhatsApp", {
             description: preview.length > 80 ? preview.slice(0, 80) + "…" : preview,
-            action: { label: "Ver", onClick: () => { window.location.hash = "/whatsapp"; } },
+            action: { label: "Ver", onClick: () => { navigate("/whatsapp"); } },
           });
         }
       )
       .subscribe();
 
     return () => { supabase.removeChannel(channel); };
-  }, [tenantId]);
+  }, [tenantId, navigate]);
 
   const clearUnread = useCallback(() => setUnreadCount(0), []);
 
