@@ -93,18 +93,18 @@ export function TransferDialog({ tenantId, products, allowedBranchIds, onClose }
   const productName = products.find((product: any) => product.id === productId)?.name;
 
   return (
-    <DialogContent className="max-w-lg">
+    <DialogContent className="w-[calc(100vw-2rem)] max-w-lg max-h-[calc(100dvh-2rem)] overflow-x-hidden overflow-y-auto">
       <DialogHeader>
-        <DialogTitle className="flex items-center gap-2">
+        <DialogTitle className="flex items-center gap-2 min-w-0 pr-6 text-left leading-snug">
           <ArrowRightLeft className="h-5 w-5 text-primary" />
           Transferir inventario entre sucursales
         </DialogTitle>
       </DialogHeader>
-      <form onSubmit={submit} className="space-y-4 py-2">
+      <form onSubmit={submit} className="w-full min-w-0 space-y-4 py-2">
         <div className="space-y-1.5">
           <Label>Producto</Label>
           <Select value={productId} onValueChange={(value) => { setProductId(value); setQty(""); }}>
-            <SelectTrigger><SelectValue placeholder="Selecciona un producto..." /></SelectTrigger>
+            <SelectTrigger className="w-full min-w-0"><SelectValue placeholder="Selecciona un producto..." /></SelectTrigger>
             <SelectContent>
               {products.map((product: any) => (
                 <SelectItem key={product.id} value={product.id}>{product.name}</SelectItem>
@@ -167,7 +167,7 @@ export function TransferDialog({ tenantId, products, allowedBranchIds, onClose }
             value={qty}
             onChange={(event) => setQty(event.target.value)}
             placeholder="0.000"
-            className="h-12 text-lg"
+            className="h-12 w-full min-w-0 text-lg"
           />
           {availableStock !== undefined && (
             <p className="text-xs text-muted-foreground">
@@ -179,7 +179,7 @@ export function TransferDialog({ tenantId, products, allowedBranchIds, onClose }
 
         <div className="space-y-1.5">
           <Label>Motivo (opcional)</Label>
-          <Input value={reason} onChange={(event) => setReason(event.target.value)} placeholder="Ej. Reposición de cerveza para el hotel" maxLength={240} />
+          <Input className="w-full min-w-0" value={reason} onChange={(event) => setReason(event.target.value)} placeholder="Ej. Reposición de cerveza para el hotel" maxLength={240} />
         </div>
 
         {fromCenter && toCenter && (
@@ -192,7 +192,7 @@ export function TransferDialog({ tenantId, products, allowedBranchIds, onClose }
 
         <Button
           type="submit"
-          className="w-full h-12"
+          className="w-full min-w-0 h-12 whitespace-normal"
           disabled={saving || loadingStock || !productId || !qty || !fromCenterId || !toCenterId || fromCenterId === toCenterId || availableStock === undefined || Number(qty) > availableStock}
         >
           {saving
