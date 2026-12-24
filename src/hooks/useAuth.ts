@@ -1,6 +1,45 @@
 import { useEffect, useState } from "react";
-import { supabase } from "@/integrations/supabase/client";
 import type { User } from "@supabase/supabase-js";
+import { supabase } from "@/integrations/supabase/client";
+import { getEmployeeSessionToken } from "@/lib/employeeSession";
+
+const PRIVILEGED_ROLES = ["owner", "super_admin"];
+
+type EmployeeSessionUser = {
+  id: string;
+  email: string;
+  user_metadata: { full_name: string; employee: true };
+  app_metadata: { roles: string[] };
+};
+
+async function getPrivilegedAuthUser() {
+  const { data: { session } } = await supabase.auth.getSession();
+  if (!session) return null;
+  const { data, error } = await supabase.from("user_roles")
+    .select("role").eq("user_id", session.user.id);
+  if (error) throw error;
+  const roles = (data ?? []).map((row) => row.role);
+  if (!roles.some((role) => PRIVILEGED_ROLES.includes(role))) {
+    await supabase.auth.signOut();
+    return null;
+  }
+  return session.user;
+}
+
+async function getEmployeeUser(): Promise<User | null> {
+  if (!getEmployeeSessionToken()) return null;
+  const { data, error } = await supabase.functions.invoke("employee-auth", {
+    body: { action: "session" },
+  });
+  if (error || !data?.user?.id) return null;
+  const user: EmployeeSessionUser = {
+    id: data.user.id,
+    email: data.user.username,
+    user_metadata: { full_name: data.user.full_name, employee: true },
+    app_metadata: { roles: data.user.roles ?? [] },
+  };
+  return user as unknown as User;
+}
 
 export function useAuth() {
   const [user, setUser] = useState<User | null>(null);
@@ -8,22 +47,23 @@ export function useAuth() {
 
   useEffect(() => {
     let mounted = true;
+    const resolve = async () => {
+      try {
+        const authUser = await getPrivilegedAuthUser();
+        const current = authUser ?? await getEmployeeUser();
+        if (mounted) setUser(current);
+      } catch {
+        if (mounted) setUser(null);
+      } finally {
+        if (mounted) setLoading(false);
+      }
+    };
 
-    const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
-      if (!mounted) return;
-      // INITIAL_SESSION ya lo maneja getSession; ignorarlo evita un flash
-      // user=null si el listener dispara antes que getSession resuelva con
-      // la sesión persistida en localStorage.
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((event) => {
       if (event === "INITIAL_SESSION") return;
-      setUser(session?.user ?? null);
-      setLoading(false);
+      void resolve();
     });
-
-    supabase.auth.getSession().then(({ data: { session } }) => {
-      if (!mounted) return;
-      setUser(session?.user ?? null);
-      setLoading(false);
-    });
+    void resolve();
 
     return () => {
       mounted = false;
