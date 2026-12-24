@@ -9,7 +9,7 @@ import {
   RotateCcw, ShoppingBag, Grid3x3, FlaskConical,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { ITEM_STATUS_META, deriveOrderState, ORDER_STATE_META, countByStatus, type TableItemStatus } from "./itemStatus";
+import { ITEM_STATUS_META, deriveOrderState, ORDER_STATE_META, type TableItemStatus } from "./itemStatus";
 
 type Tab = "products" | "order";
 
@@ -209,8 +209,6 @@ export function TableOrderMobile(props: Props) {
                 const cancelled = status === "cancelled";
                 const dispatched = status === "dispatched";
                 const meta = ITEM_STATUS_META[status];
-                const steps: TableItemStatus[] = ["pending", "preparing", "ready", "dispatched"];
-                const idx = steps.indexOf(status);
                 return (
                   <div
                     key={it.id}
