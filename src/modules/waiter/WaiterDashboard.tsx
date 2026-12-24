@@ -135,6 +135,7 @@ function TableCard({ table, order, items, isMine, onOpen }: {
       ? "border-primary/40 bg-primary/5"
       : "border-border bg-card"
     : state === "preparing"  ? "border-amber-500/60 bg-amber-500/5"
+    : order?.bill_requested_at ? "border-amber-500/60 bg-amber-500/5"
     : state === "ready"      ? "border-sky-500/60 bg-sky-500/5"
     : state === "in_cashier" ? "border-warning/60 bg-warning/10"
     : state === "served"     ? "border-emerald-500/60 bg-emerald-500/5"
@@ -172,7 +173,7 @@ function TableCard({ table, order, items, isMine, onOpen }: {
             <Users className="h-2.5 w-2.5" /> {table.capacity} pax
           </div>
           {meta && (
-            <div className={cn("text-[10px] font-semibold", meta.tone)}>{meta.label}</div>
+            <div className={cn("text-[10px] font-semibold", meta.tone)}>{order?.bill_requested_at ? "Cuenta solicitada" : meta.label}</div>
           )}
           {totalAmt > 0 && (
             <div className="font-bold text-sm tabular-nums text-foreground">
@@ -409,7 +410,7 @@ export default function WaiterDashboard() {
                     Mesa {call.tables?.name ?? "—"}
                   </div>
                   <div className="text-[11px] text-muted-foreground">
-                    {call.is_bill_request ? "Solicita la cuenta" : call.status === "pending" ? "Solicita un camarero" : "Un camarero tomó la llamada"} · {new Date(call.created_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
+                    {call.is_bill_request ? (call.status === "pending" ? "Solicita la cuenta" : "Cuenta solicitada · tomada") : call.status === "pending" ? "Solicita un camarero" : "Un camarero tomó la llamada"} · {new Date(call.created_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
                   </div>
                 </div>
                 {call.status === "pending" ? (
