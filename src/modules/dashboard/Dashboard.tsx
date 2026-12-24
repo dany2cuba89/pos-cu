@@ -3,403 +3,239 @@ import { supabase } from "@/integrations/supabase/client";
 import { useTenantContext } from "@/hooks/useTenantContext";
 import { Link } from "react-router-dom";
 import { formatCurrency } from "@/lib/format";
-import {
-  TrendingUp, Wallet, Package, Factory, ShoppingCart,
-  BarChart3, Globe, CheckCircle, Cloud, ArrowUpRight, ArrowDownRight,
-} from "lucide-react";
+import { TrendingUp, Wallet, Package, Factory, ShoppingCart, BarChart3, ArrowUpRight } from "lucide-react";
 import { cn } from "@/lib/utils";
 
-/* ── Sparkline data ── */
-const SPARK = [55,62,58,71,68,78,82,76,89,94,88,102,110,105,118,124,121,132,128,140,138,145,152,148,155,150,158];
-const YMAX = 200;
+type SaleRow = { id: string; ticket_number: number | null; total: number; created_at: string; channel: string | null };
+type ProductRow = { product_name: string; quantity: number; line_total: number };
 
-/* ── Area chart ── */
-function AreaChart() {
-  const W = 480, H = 180;
-  const pl = 36, pr = 16, pt = 18, pb = 24;
-  const iW = W - pl - pr, iH = H - pt - pb;
-  const n = SPARK.length;
-  const toX = (i: number) => pl + (i / (n - 1)) * iW;
-  const toY = (v: number) => pt + (1 - v / YMAX) * iH;
-  const linePath = SPARK.map((p, i) => `${i === 0 ? "M" : "L"} ${toX(i).toFixed(1)} ${toY(p).toFixed(1)}`).join(" ");
-  const areaPath = `${linePath} L ${toX(n-1).toFixed(1)} ${pt+iH} L ${toX(0).toFixed(1)} ${pt+iH} Z`;
-  const lX = toX(n-1), lY = toY(SPARK[n-1]);
+function Metric({ label, value, detail, icon }: { label: string; value: string; detail: string; icon: React.ReactNode }) {
   return (
-    <svg width={W} height={H} viewBox={`0 0 ${W} ${H}`} className="g-chart-glow w-full">
-      <defs>
-        <linearGradient id="aFill" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stopColor="#2B7CFF" stopOpacity="0.30" />
-          <stop offset="100%" stopColor="#2B7CFF" stopOpacity="0.0" />
-        </linearGradient>
-        <linearGradient id="aLine" x1="0" y1="0" x2="1" y2="0">
-          <stop offset="0%" stopColor="#7FA8FF" />
-          <stop offset="100%" stopColor="#1E63E6" />
-        </linearGradient>
-      </defs>
-      <path d={areaPath} fill="url(#aFill)" />
-      <path d={linePath} fill="none" className="line" stroke="url(#aLine)" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
-      {SPARK.map((p, i) => (
-        <circle key={i} cx={toX(i)} cy={toY(p)} r={i === n-1 ? 4 : 2.3} fill="#fff" stroke="#2B7CFF" strokeWidth={i === n-1 ? 2.5 : 1.5} />
-      ))}
-      <g transform={`translate(${lX}, ${lY - 24})`}>
-        <rect x="-32" y="-13" width="64" height="20" rx="10" fill="#2B7CFF" />
-        <text x="0" y="2" textAnchor="middle" fontSize="11" fontWeight="700" fill="#fff" fontFamily="var(--g-font-display)">
-          ${(SPARK[n-1] * 1000).toLocaleString()}
-        </text>
-      </g>
-    </svg>
+    <div className="glass flex flex-col g-kpi gap-2">
+      <div className="flex items-center justify-between gap-2">
+        <span className="h-label">{label}</span>
+        <span className="orb g-orb-38">{icon}</span>
+      </div>
+      <div className="h-num g-val-28">{value}</div>
+      <span className="h-meta">{detail}</span>
+    </div>
   );
 }
 
-/* ── Donut ── */
-interface DonutSeg { value: number; color: string; label: string; amount: string }
-function Donut({ size = 160, segments, total }: { size?: number; segments: DonutSeg[]; total: string }) {
-  const R = size/2 - 14, C = 2 * Math.PI * R;
-  const sum = segments.reduce((a, b) => a + b.value, 0);
-  const cx = size/2, cy = size/2;
-  let offset = 0;
-  return (
-    <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`}>
-      <circle cx={cx} cy={cy} r={R} stroke="rgba(43,124,255,0.08)" strokeWidth="18" fill="none" />
-      {segments.map((s, i) => {
-        const dash = (s.value / sum) * C;
-        const el = <circle key={i} cx={cx} cy={cy} r={R} stroke={s.color} strokeWidth="18" fill="none"
-          strokeDasharray={`${dash} ${C - dash}`} strokeDashoffset={-offset} strokeLinecap="butt"
-          transform={`rotate(-90 ${cx} ${cy})`} />;
-        offset += dash;
-        return el;
-      })}
-      <text x={cx} y={cy - 4} textAnchor="middle" fontSize="12" fill="#7986A8" fontFamily="var(--g-font-body)">Total</text>
-      <text x={cx} y={cy + 16} textAnchor="middle" fontSize="18" fontWeight="800" fill="#0E1F3D" fontFamily="var(--g-font-display)">{total}</text>
-    </svg>
-  );
-}
-
-/* ── Bar row ── */
 function BarRow({ label, sub, pct, value }: { label: string; sub: string; pct: number; value: string }) {
   return (
     <div className="flex flex-col gap-1.5">
-      <div className="flex justify-between items-baseline">
-        <span className="text-[13px] font-semibold text-ink-900">{label}</span>
-        <span className="g-num-14">{value}</span>
+      <div className="flex justify-between items-baseline gap-2">
+        <span className="text-[13px] font-semibold text-ink-900 truncate">{label}</span>
+        <span className="g-num-14 shrink-0">{value}</span>
       </div>
-      <div className="g-bar"><i ref={(el) => { if (el) el.style.width = `${pct}%`; }} /></div>
+      <div className="g-bar"><i style={{ width: `${Math.max(0, Math.min(100, pct))}%` }} /></div>
       <span className="h-meta">{sub}</span>
     </div>
   );
 }
 
-/* ── KPI card ── */
-interface KPIProps { label: string; value: string; delta?: string; deltaUp?: boolean; sub?: string; icon: React.ReactNode; compact?: boolean }
-function KPICard({ label, value, delta, deltaUp = true, sub, icon, compact = false }: KPIProps) {
-  return (
-    <div className={cn("glass flex flex-col", compact ? "g-kpi g-kpi-compact" : "g-kpi")}>
-      <div className="flex items-center justify-between gap-2.5">
-        <div className={cn("h-label", compact ? "g-val-11" : "g-val-12")}>{label}</div>
-        <div className={cn("orb", compact ? "g-orb-30" : "g-orb-38")}>{icon}</div>
-      </div>
-      <div className={cn("h-num", compact ? "g-val-22" : "g-val-28")}>{value}</div>
-      {(delta || sub) && (
-        <div className="flex items-center gap-2 flex-wrap">
-          {delta && (
-            <span className={cn("inline-flex items-center gap-1 text-[12px] font-bold", deltaUp ? "text-g-ok" : "text-g-bad")}>
-              {deltaUp ? <ArrowUpRight size={11} /> : <ArrowDownRight size={11} />}
-              {delta}
-            </span>
-          )}
-          {sub && <span className="h-meta">{sub}</span>}
-        </div>
-      )}
-    </div>
-  );
+function localDayStart(date: Date) {
+  const value = new Date(date);
+  value.setHours(0, 0, 0, 0);
+  return value;
 }
 
 export default function Dashboard() {
   const { tenantId, branchId, branches } = useTenantContext();
   const branchName = branches.find((b) => b.id === branchId)?.name ?? "—";
 
-  const { data: metrics } = useQuery({
-    queryKey: ["dashboard-metrics", tenantId, branchId],
+  const { data, isLoading, isError, error } = useQuery({
+    queryKey: ["home-real-metrics", tenantId, branchId],
     enabled: !!tenantId && !!branchId,
     refetchInterval: 30_000,
     queryFn: async () => {
-      const today = new Date(); today.setHours(0, 0, 0, 0);
-      const iso = today.toISOString();
-      const [salesRes, paymentsRes, sessionRes, lowStockRes, prodRes] = await Promise.all([
-        supabase.from("sales").select("id,total").eq("branch_id", branchId!).eq("status", "completed").gte("created_at", iso),
-        supabase.from("payments").select("method, amount, sales!inner(branch_id, created_at, status)").eq("sales.branch_id", branchId!).eq("sales.status", "completed").gte("sales.created_at", iso),
-        supabase.from("cash_sessions").select("id, opening_amount, total_cash, total_in, total_out").eq("branch_id", branchId!).eq("status", "open").maybeSingle(),
-        supabase.from("inventory_stocks").select("quantity, products!inner(id, name, min_stock, status, color)").eq("branch_id", branchId!).eq("products.status", "active"),
-        supabase.from("production_orders").select("id, produced_quantity").eq("branch_id", branchId!).gte("created_at", iso),
+      const now = new Date();
+      const todayStart = localDayStart(now);
+      const tomorrow = new Date(todayStart);
+      tomorrow.setDate(tomorrow.getDate() + 1);
+      const monthStart = new Date(now.getFullYear(), now.getMonth(), 1);
+      const [salesRes, itemsRes, stockRes, sessionRes, productionRes, paymentsRes] = await Promise.all([
+        supabase.from("sales").select("id,ticket_number,total,created_at,channel")
+          .eq("branch_id", branchId!).eq("status", "completed")
+          .gte("created_at", monthStart.toISOString()).lt("created_at", tomorrow.toISOString())
+          .order("created_at", { ascending: false }),
+        supabase.from("sale_items").select("product_name,quantity,line_total,sales!inner(branch_id,created_at,status)")
+          .eq("sales.branch_id", branchId!).eq("sales.status", "completed")
+          .gte("sales.created_at", monthStart.toISOString()).lt("sales.created_at", tomorrow.toISOString()),
+        supabase.from("inventory_stocks").select("product_id,quantity,products!inner(name,min_stock,status)")
+          .eq("branch_id", branchId!).eq("products.status", "active"),
+        supabase.from("cash_sessions").select("id,expected_amount,opening_amount,total_cash,total_in,total_out")
+          .eq("branch_id", branchId!).eq("status", "open").maybeSingle(),
+        supabase.from("production_orders").select("produced_quantity,created_at")
+          .eq("branch_id", branchId!).gte("created_at", todayStart.toISOString()).lt("created_at", tomorrow.toISOString()),
+        supabase.from("payments").select("method,amount,sales!inner(branch_id,created_at,status)")
+          .eq("sales.branch_id", branchId!).eq("sales.status", "completed")
+          .gte("sales.created_at", monthStart.toISOString()).lt("sales.created_at", tomorrow.toISOString()),
       ]);
-      const salesCount  = salesRes.data?.length ?? 0;
-      const totalSales  = salesRes.data?.reduce((s, r) => s + Number(r.total), 0) ?? 0;
-      const avgTicket   = salesCount ? totalSales / salesCount : 0;
-      const byMethod: Record<string, number> = {};
-      paymentsRes.data?.forEach((p: any) => { byMethod[p.method] = (byMethod[p.method] ?? 0) + Number(p.amount); });
-      const methodTotal = Object.values(byMethod).reduce((a, b) => a + b, 0);
-      const methodsMix  = Object.entries(byMethod).sort((a, b) => b[1] - a[1]).map(([method, amount]) => ({ method, amount, pct: methodTotal ? Math.round((amount / methodTotal) * 100) : 0 }));
-      const stockItems  = lowStockRes.data ?? [];
-      const lowStock    = stockItems.filter((r: any) => Number(r.quantity) <= Number(r.products.min_stock || 0));
-      const totalSKUs   = stockItems.length;
-      const stockHealth = totalSKUs ? Math.round(((totalSKUs - lowStock.length) / totalSKUs) * 100) : 100;
-      const expectedCash = sessionRes.data
-        ? Number(sessionRes.data.opening_amount) + Number(sessionRes.data.total_cash) + Number(sessionRes.data.total_in) - Number(sessionRes.data.total_out)
-        : 0;
-      const productionToday = prodRes.data?.reduce((s, r) => s + Number(r.produced_quantity ?? 0), 0) ?? 0;
-      return { salesCount, totalSales, avgTicket, methodsMix, lowStock, lowStockCount: lowStock.length, totalSKUs, stockHealth, expectedCash, cashOpen: !!sessionRes.data, productionToday };
+      for (const result of [salesRes, itemsRes, stockRes, sessionRes, productionRes, paymentsRes]) {
+        if (result.error) throw result.error;
+      }
+
+      const sales = (salesRes.data ?? []) as SaleRow[];
+      const todaySales = sales.filter((sale) => new Date(sale.created_at) >= todayStart);
+      const totalToday = todaySales.reduce((sum, sale) => sum + Number(sale.total ?? 0), 0);
+      const totalMonth = sales.reduce((sum, sale) => sum + Number(sale.total ?? 0), 0);
+
+      const dailyTotals = new Map<string, number>();
+      for (const sale of sales) {
+        const key = new Date(sale.created_at).toLocaleDateString("es", { day: "2-digit", month: "short" });
+        dailyTotals.set(key, (dailyTotals.get(key) ?? 0) + Number(sale.total ?? 0));
+      }
+      const dailySales = [...dailyTotals.entries()].slice(-10).map(([day, amount]) => ({ day, amount }));
+      const peakDay = Math.max(1, ...dailySales.map((row) => row.amount));
+
+      const productTotals = new Map<string, { quantity: number; revenue: number }>();
+      for (const item of (itemsRes.data ?? []) as ProductRow[]) {
+        const current = productTotals.get(item.product_name) ?? { quantity: 0, revenue: 0 };
+        current.quantity += Number(item.quantity ?? 0);
+        current.revenue += Number(item.line_total ?? 0);
+        productTotals.set(item.product_name, current);
+      }
+      const topProducts = [...productTotals.entries()]
+        .map(([name, values]) => ({ name, ...values }))
+        .sort((a, b) => b.quantity - a.quantity).slice(0, 5);
+      const maxProductQty = Math.max(1, ...topProducts.map((p) => p.quantity));
+
+      const stockByProduct = new Map<string, { quantity: number; minStock: number; name: string }>();
+      for (const row of (stockRes.data ?? []) as any[]) {
+        const p = row.products;
+        const current = stockByProduct.get(row.product_id) ?? { quantity: 0, minStock: Number(p?.min_stock ?? 0), name: p?.name ?? "" };
+        current.quantity += Number(row.quantity ?? 0);
+        stockByProduct.set(row.product_id, current);
+      }
+      const stockRows = [...stockByProduct.values()];
+      const outOfStock = stockRows.filter((row) => row.quantity <= 0).length;
+      const lowStock = stockRows.filter((row) => row.quantity > 0 && row.quantity <= row.minStock).length;
+
+      const channelTotals = new Map<string, number>();
+      for (const sale of sales) {
+        const channel = sale.channel || "Sin especificar";
+        channelTotals.set(channel, (channelTotals.get(channel) ?? 0) + Number(sale.total ?? 0));
+      }
+      const channels = [...channelTotals.entries()].sort((a, b) => b[1] - a[1]);
+      const paymentTotals = new Map<string, number>();
+      for (const payment of paymentsRes.data ?? []) {
+        const method = String(payment.method ?? "Sin especificar");
+        paymentTotals.set(method, (paymentTotals.get(method) ?? 0) + Number(payment.amount ?? 0));
+      }
+      const payments = [...paymentTotals.entries()].sort((a, b) => b[1] - a[1]);
+      const productionToday = (productionRes.data ?? []).reduce((sum, row) => sum + Number(row.produced_quantity ?? 0), 0);
+      const cash = sessionRes.data;
+      const expectedCash = cash ? Number(cash.expected_amount ?? (Number(cash.opening_amount ?? 0) + Number(cash.total_cash ?? 0) + Number(cash.total_in ?? 0) - Number(cash.total_out ?? 0))) : null;
+
+      return {
+        salesCount: todaySales.length, totalToday, totalMonth, salesMonthCount: sales.length,
+        dailySales, peakDay, topProducts, stockCount: stockRows.length, outOfStock, lowStock,
+        channels, payments, productionToday, expectedCash, cashOpen: !!cash, recentSales: sales.slice(0, 5),
+      };
     },
   });
 
-  const { data: recentSales } = useQuery({
-    queryKey: ["dashboard-feed", branchId],
-    enabled: !!branchId,
-    refetchInterval: 15_000,
-    queryFn: async () => {
-      const { data } = await supabase.from("sales")
-        .select("id, ticket_number, total, created_at, channel, payments(method, amount)")
-        .eq("branch_id", branchId!).eq("status", "completed")
-        .order("created_at", { ascending: false }).limit(5);
-      return (data ?? []) as any[];
-    },
-  });
-
-  const totalSales = metrics?.totalSales ?? 0;
-  const CHANNEL_SEGS: DonutSeg[] = [
-    { value: 52, color: "#1E63E6", label: "Tienda Física", amount: formatCurrency(totalSales * 0.52) },
-    { value: 24, color: "#5B95FF", label: "Web",           amount: formatCurrency(totalSales * 0.24) },
-    { value: 16, color: "#9CC0FF", label: "App Móvil",     amount: formatCurrency(totalSales * 0.16) },
-    { value:  8, color: "#FFB54A", label: "Delivery",      amount: formatCurrency(totalSales * 0.08) },
-  ];
-  const TOP_PRODUCTS = [
-    { name: "Capuchino Clásico",     cat: "Bebidas",   qty: 1245, pct: 96 },
-    { name: "Croissant Mantequilla", cat: "Panadería", qty: 978,  pct: 78 },
-    { name: "Latte Vainilla",        cat: "Bebidas",   qty: 854,  pct: 68 },
-    { name: "Cheesecake de Fresa",   cat: "Postres",   qty: 642,  pct: 51 },
-    { name: "Pan de Masa Madre",     cat: "Panadería", qty: 523,  pct: 41 },
-  ];
-
+  const money = (value: number) => formatCurrency(value);
   return (
     <div className="flex flex-col gap-4">
-
-      {/* KPI row */}
-      <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-3.5">
-        <KPICard label="Ventas del día"  value={formatCurrency(metrics?.totalSales ?? 0)} delta="18.5%" sub="vs. ayer"     icon={<TrendingUp size={16} />} />
-        <KPICard label="Órdenes activas" value={String(metrics?.salesCount ?? 0)}          delta="12%"   sub="vs. ayer"     icon={<ShoppingCart size={16} />} />
-        <KPICard label="Caja actual"     value={formatCurrency(metrics?.expectedCash ?? 0)} sub={metrics?.cashOpen ? "Caja abierta" : "Sin sesión"} icon={<Wallet size={16} />} />
-        <KPICard label="Stock saludable" value={`${metrics?.stockHealth ?? 100}%`}          sub="Inventario"               icon={<Package size={16} />} />
-        <KPICard label="Producción"      value={String(metrics?.productionToday ?? 0)}      sub="Unidades hoy"             icon={<Factory size={16} />} />
-        <KPICard label="Canales activos" value="4 / 5"                                       sub="80% en línea"             icon={<Globe size={16} />} />
+      <div className="flex flex-wrap items-end justify-between gap-2">
+        <div>
+          <h1 className="text-2xl font-bold text-ink-900">Inicio</h1>
+          <p className="h-meta">Resumen real de {branchName}</p>
+        </div>
+        <span className="h-meta">Datos actualizados automáticamente</span>
       </div>
 
-      {/* Middle row */}
-      <div className="grid grid-cols-1 xl:grid-cols-[1.5fr_1fr_1fr] gap-3.5 min-h-[300px]">
-
-        {/* Sales chart */}
-        <div className="glass flex flex-col gap-3.5 g-panel-20">
-          <div className="flex items-center justify-between">
-            <div>
-              <div className="g-title-16">Resumen de ventas</div>
-              <div className="h-meta">Tendencia mensual · {branchName}</div>
-            </div>
-            <span className="g-pill g-pill-ghost g-pill-h28">Este mes <TrendingUp size={12} /></span>
-          </div>
-          <div className="flex-1 flex items-center justify-center min-w-0 overflow-hidden">
-            <AreaChart />
-          </div>
-          <div className="flex items-end justify-between gap-2.5">
-            <div>
-              <div className="g-num-26">{formatCurrency(metrics?.totalSales ?? 0)}</div>
-              <div className="h-meta">Total del día</div>
-            </div>
-            <div className="text-right">
-              <span className="inline-flex items-center gap-1 font-bold text-[14px] text-g-ok">
-                <ArrowUpRight size={12} /> 18.5%
-              </span>
-              <div className="h-meta">vs. mes anterior</div>
-            </div>
-          </div>
+      {isError ? (
+        <div className="glass p-4 text-sm text-destructive">
+          No se pudieron cargar los datos de Inicio: {(error as Error)?.message ?? "Error de consulta"}.
         </div>
+      ) : null}
+      {!branchId ? (
+        <div className="glass p-6 text-center h-meta">Selecciona una sucursal para consultar sus datos.</div>
+      ) : isLoading ? (
+        <div className="glass p-6 text-center h-meta">Cargando datos reales…</div>
+      ) : data ? (
+        <>
+          <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-5 gap-3.5">
+            <Metric label="Ventas de hoy" value={money(data.totalToday)} detail={`${data.salesCount} ventas completadas`} icon={<TrendingUp size={16} />} />
+            <Metric label="Ventas del mes" value={money(data.totalMonth)} detail={`${data.salesMonthCount} ventas completadas`} icon={<ShoppingCart size={16} />} />
+            <Metric label="Caja esperada" value={data.expectedCash === null ? "—" : money(data.expectedCash)} detail={data.cashOpen ? "Sesión de caja abierta" : "No hay caja abierta"} icon={<Wallet size={16} />} />
+            <Metric label="Productos en inventario" value={String(data.stockCount)} detail={`${data.lowStock} con bajo stock · ${data.outOfStock} agotados`} icon={<Package size={16} />} />
+            <Metric label="Producción de hoy" value={String(data.productionToday)} detail="Unidades registradas hoy" icon={<Factory size={16} />} />
+          </div>
 
-        {/* Top products */}
-        <div className="glass flex flex-col gap-3.5 g-panel-20">
-          <div className="flex items-center justify-between">
-            <div className="g-title-16">Top productos</div>
-            <span className="g-pill g-pill-ghost g-pill-h28">Este mes</span>
-          </div>
-          <div className="flex flex-col gap-3 flex-1">
-            {TOP_PRODUCTS.map((r, i) => (
-              <BarRow key={i} label={r.name} sub={r.cat} pct={r.pct} value={r.qty.toLocaleString()} />
-            ))}
-          </div>
-          <Link to="/products" className="g-link justify-between">
-            Ver todos los productos <ArrowUpRight size={12} />
-          </Link>
-        </div>
-
-        {/* Channel donut */}
-        <div className="glass flex flex-col gap-3.5 g-panel-20">
-          <div className="flex items-center justify-between">
-            <div className="g-title-16">Canal de ventas</div>
-            <span className="g-pill g-pill-ghost g-pill-h28">Este mes</span>
-          </div>
-          <div className="flex items-center gap-4 flex-1">
-            <Donut size={160} segments={CHANNEL_SEGS} total={formatCurrency(totalSales)} />
-            <div className="flex flex-col gap-2.5 flex-1 min-w-0">
-              {CHANNEL_SEGS.map((s, i) => (
-                <div key={i} className="flex items-center justify-between gap-1.5">
-                  <div className="flex items-center gap-2">
-                    <span className="g-dot-color" ref={(el) => { if (el) el.style.background = s.color; }} />
-                    <span className="text-[13px] font-semibold text-ink-900 truncate">{s.label}</span>
-                  </div>
-                  <div className="text-right shrink-0">
-                    <div className="g-num-13">{s.value}%</div>
-                    <div className="h-meta g-val-10">{s.amount}</div>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
-          <Link to="/reports" className="g-link justify-between">
-            Ver detalle <ArrowUpRight size={12} />
-          </Link>
-        </div>
-      </div>
-
-      {/* Bottom row */}
-      <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-5 gap-3.5">
-
-        {/* Inventory */}
-        <div className="glass flex flex-col gap-3.5 g-panel">
-          <div className="flex justify-between items-center">
-            <div className="g-title-15">Inventario</div>
-            <Link to="/inventory" className="g-link g-val-12">Ver todo</Link>
-          </div>
-          <div className="grid grid-cols-3 gap-2.5">
-            <div>
-              <div className="h-meta mb-1">Total SKUs</div>
-              <div className="g-num-20">{metrics?.totalSKUs ?? 1248}</div>
-            </div>
-            <div>
-              <div className="h-meta mb-1">Bajo stock</div>
-              <div className="g-num-20 text-g-warn">{metrics?.lowStockCount ?? 0}</div>
-            </div>
-            <div>
-              <div className="h-meta mb-1">Sin stock</div>
-              <div className="g-num-20 text-g-bad">12</div>
-            </div>
-          </div>
-          <div>
-            <div className="flex justify-between mb-1.5">
-              <span className="h-meta">Salud del inventario</span>
-              <span className="text-[12px] font-bold text-g-ok">{metrics?.stockHealth ?? 100}%</span>
-            </div>
-            <div className="g-bar">
-              <i ref={(el) => { if (el) el.style.width = `${metrics?.stockHealth ?? 100}%`; }} />
-            </div>
-          </div>
-        </div>
-
-        {/* Payments */}
-        <div className="glass flex flex-col gap-3 g-panel">
-          <div className="flex justify-between items-center">
-            <div className="g-title-15">Pagos</div>
-            <Link to="/sales" className="g-link g-val-12">Ver todos</Link>
-          </div>
-          <div className="flex flex-col gap-2">
-            {(metrics?.methodsMix ?? []).slice(0, 4).map((m, i) => (
-              <div key={i} className="flex items-center justify-between">
-                <div className="flex items-center gap-2.5">
-                  <Wallet size={16} className="text-ink-500" />
-                  <span className="text-[13px] font-semibold text-ink-900">{m.method}</span>
-                </div>
-                <span className="g-num-13">{formatCurrency(m.amount)}</span>
+          <div className="grid grid-cols-1 xl:grid-cols-3 gap-3.5">
+            <section className="glass flex flex-col gap-3.5 g-panel-20 xl:col-span-1">
+              <div>
+                <h2 className="g-title-16">Ventas por día</h2>
+                <p className="h-meta">Desde el inicio del mes · {branchName}</p>
               </div>
-            ))}
-            {(metrics?.methodsMix ?? []).length === 0 && (
-              <p className="h-meta text-center py-2">Sin pagos hoy</p>
-            )}
-          </div>
-          <div className="g-hairline" />
-          <div className="flex justify-between items-center">
-            <span className="text-[14px] font-bold text-ink-900">Total</span>
-            <span className="g-num-18">{formatCurrency(metrics?.totalSales ?? 0)}</span>
-          </div>
-        </div>
-
-        {/* Live feed */}
-        <div className="glass flex flex-col gap-3 g-panel">
-          <div className="flex justify-between items-center">
-            <div className="g-title-15">Ventas recientes</div>
-            <span className="g-pill g-pill-ok g-pill-h22">
-              <span className="g-dot g-dot-ok" /> Live
-            </span>
-          </div>
-          <div className="flex flex-col gap-2 flex-1">
-            {(recentSales ?? []).length === 0 ? (
-              <p className="h-meta text-center py-4">Sin ventas aún hoy</p>
-            ) : (recentSales ?? []).slice(0, 4).map((s: any) => (
-              <div key={s.id} className="flex items-center justify-between gap-2">
-                <div className="flex items-center gap-2 min-w-0">
-                  <span className="g-dot g-dot-brand" />
-                  <div className="min-w-0">
-                    <div className="text-[12px] font-semibold text-ink-900 truncate">#{s.ticket_number ?? s.id.slice(0, 6)}</div>
-                    <div className="h-meta g-val-10">
-                      {new Date(s.created_at).toLocaleTimeString("es-CO", { hour: "2-digit", minute: "2-digit" })}
-                    </div>
-                  </div>
+              {data.dailySales.length ? (
+                <div className="flex flex-col gap-3">
+                  {data.dailySales.map((row) => (
+                    <BarRow key={row.day} label={row.day} sub="Total vendido" pct={(row.amount / data.peakDay) * 100} value={money(row.amount)} />
+                  ))}
                 </div>
-                <span className="g-num-13 shrink-0">{formatCurrency(Number(s.total))}</span>
-              </div>
-            ))}
-          </div>
-        </div>
+              ) : <p className="h-meta py-6 text-center">No hay ventas registradas este mes.</p>}
+              <div className="g-hairline" />
+              <div className="flex justify-between items-center"><span className="font-semibold text-ink-900">Total del mes</span><span className="g-num-18">{money(data.totalMonth)}</span></div>
+            </section>
 
-        {/* Branches */}
-        <div className="glass flex flex-col gap-3 g-panel">
-          <div className="flex justify-between items-center">
-            <div className="g-title-15">Sucursales</div>
-            <Link to="/branches" className="g-link g-val-12">Ver todas</Link>
-          </div>
-          <div className="flex flex-col gap-2">
-            {branches.slice(0, 4).map((b, i) => (
-              <div key={b.id} className="flex items-center justify-between">
-                <div className="flex items-center gap-2.5">
-                  <BarChart3 size={16} className="text-ink-500 shrink-0" />
-                  <span className="text-[13px] font-semibold text-ink-900 truncate max-w-[100px]">{b.name}</span>
+            <section className="glass flex flex-col gap-3.5 g-panel-20">
+              <div className="flex justify-between items-center gap-2">
+                <div><h2 className="g-title-16">Productos más vendidos</h2><p className="h-meta">Según ventas de este mes</p></div>
+                <Link to="/products" className="g-link">Productos <ArrowUpRight size={12} /></Link>
+              </div>
+              {data.topProducts.length ? data.topProducts.map((p) => (
+                <BarRow key={p.name} label={p.name} sub={`${money(p.revenue)} vendidos`} pct={(p.quantity / Math.max(1, data.topProducts[0].quantity)) * 100} value={p.quantity.toLocaleString("es")} />
+              )) : <p className="h-meta py-6 text-center">Todavía no hay productos vendidos este mes.</p>}
+            </section>
+
+            <section className="glass flex flex-col gap-3.5 g-panel-20">
+              <div><h2 className="g-title-16">Canales de venta</h2><p className="h-meta">Distribución real de ventas del mes</p></div>
+              {data.channels.length ? data.channels.map(([channel, amount]) => (
+                <div key={channel} className="flex items-center justify-between gap-3 border-b border-border/50 pb-2">
+                  <span className="text-[13px] font-semibold text-ink-900">{channel}</span>
+                  <span className="g-num-14">{money(amount)}</span>
                 </div>
-                <span className={cn("g-pill g-pill-h18", i === 0 ? "g-pill-ok" : "g-pill-ghost")}>
-                  {i === 0 ? "En línea" : "Activa"}
-                </span>
-              </div>
-            ))}
-            {branches.length === 0 && <p className="h-meta text-center py-4">Sin sucursales</p>}
+              )) : <p className="h-meta py-6 text-center">No hay ventas por canal este mes.</p>}
+              <Link to="/reports" className="g-link justify-between">Ver reportes <ArrowUpRight size={12} /></Link>
+            </section>
           </div>
-        </div>
 
-        {/* Sync */}
-        <div className="glass flex flex-col gap-3 g-panel items-center text-center">
-          <div className="flex justify-between items-center w-full">
-            <div className="g-title-15">Sincronización</div>
-          </div>
-          <div className="orb g-orb-64 g-sync-orb-wrap">
-            <Cloud size={28} />
-          </div>
-          <div>
-            <div className="font-bold g-val-14 text-g-ok flex items-center justify-center gap-1">
-              <CheckCircle size={14} /> Todo sincronizado
-            </div>
-            <div className="h-meta mt-1">Última: hace &lt; 1 min</div>
-          </div>
-          <button type="button" className="g-btn g-btn-ghost g-val-12 w-full h-8">
-            Ver historial <ArrowUpRight size={12} />
-          </button>
-        </div>
-      </div>
+          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3.5">
+            <section className="glass flex flex-col gap-3 g-panel">
+              <div className="flex justify-between items-center"><h2 className="g-title-15">Pagos recibidos</h2><Link to="/sales" className="g-link">Ventas</Link></div>
+              {data.payments.length ? data.payments.map(([method, amount]) => (
+                <div key={method} className="flex justify-between items-center gap-2"><span className="text-[13px] font-semibold text-ink-900">{method}</span><span className="g-num-13">{money(amount)}</span></div>
+              )) : <p className="h-meta text-center py-4">No hay pagos registrados este mes.</p>}
+            </section>
 
-      <p className="g-footer-note">
-        POS-S360T © 2026 — POS S360T Contributors · Apache 2.0
-      </p>
+            <section className="glass flex flex-col gap-3 g-panel">
+              <div className="flex justify-between items-center"><h2 className="g-title-15">Ventas recientes</h2><span className="h-meta">Últimas 5</span></div>
+              {data.recentSales.length ? data.recentSales.slice(0, 5).map((sale) => (
+                <div key={sale.id} className="flex justify-between items-center gap-2">
+                  <div className="min-w-0"><div className="text-[13px] font-semibold text-ink-900">#{sale.ticket_number ?? sale.id.slice(0, 6)}</div><div className="h-meta">{new Date(sale.created_at).toLocaleString("es", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" })}</div></div>
+                  <span className="g-num-13 shrink-0">{money(Number(sale.total))}</span>
+                </div>
+              )) : <p className="h-meta text-center py-4">Todavía no hay ventas completadas.</p>}
+            </section>
+
+            <section className="glass flex flex-col gap-3 g-panel">
+              <div className="flex justify-between items-center"><h2 className="g-title-15">Sucursales</h2><Link to="/branches" className="g-link">Ver todas</Link></div>
+              {branches.length ? branches.map((branch) => (
+                <div key={branch.id} className={cn("flex justify-between items-center gap-2", branch.id === branchId && "font-bold")}>
+                  <span className="text-[13px] text-ink-900 truncate">{branch.name}</span>
+                  {branch.id === branchId ? <span className="h-meta">Seleccionada</span> : null}
+                </div>
+              )) : <p className="h-meta text-center py-4">No hay sucursales configuradas.</p>}
+            </section>
+          </div>
+        </>
+      ) : null}
     </div>
   );
 }
