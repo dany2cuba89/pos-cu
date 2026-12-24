@@ -1,10 +1,10 @@
-import { useState, type CSSProperties } from "react";
+import { useEffect, useState, type CSSProperties } from "react";
 import { Outlet, useNavigate } from "react-router-dom";
 import { SidebarProvider, useSidebar } from "@/components/ui/sidebar";
 import { AppSidebar } from "./AppSidebar";
 import { WhatsAppNotifsProvider } from "@/contexts/WhatsAppNotifsContext";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { GitBranch, SlidersHorizontal, FlaskConical, Menu, X, PanelLeft, Search, Bell, Calendar, ChevronDown } from "lucide-react";
+import { FlaskConical, Menu, X, Search, Bell, Calendar, ChevronDown } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useTenantContext } from "@/hooks/useTenantContext";
 import { useDevMode } from "@/hooks/useDevMode";
@@ -14,14 +14,29 @@ import { cn } from "@/lib/utils";
 import { NetworkStatusBadge } from "./NetworkStatusBadge";
 import { TweaksPanel } from "@/components/shared/TweaksPanel";
 import { LiveDot } from "@/components/shared/LiveDot";
-import { GearMark } from "@/components/shared/GearMark";
+import { GlobalSearch } from "@/components/shared/GlobalSearch";
+import { useWhatsAppNotifs } from "@/contexts/WhatsAppNotifsContext";
+import { ROLE_LABEL } from "@/lib/roles";
 
 function Shell() {
   const navigate = useNavigate();
   const [tweaksOpen, setTweaksOpen] = useState(false);
+  const [searchOpen, setSearchOpen] = useState(false);
+  const { unreadCount, clearUnread } = useWhatsAppNotifs();
   const { branchId, setBranch, branches, roles } = useTenantContext();
   const { devMode } = useDevMode();
   const { toggleSidebar, isMobile, openMobile } = useSidebar();
+
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "k") {
+        event.preventDefault();
+        setSearchOpen(true);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, []);
 
   const { data: openSession } = useQuery({
     queryKey: ["open-session", branchId],
@@ -47,6 +62,7 @@ function Shell() {
       <AppSidebar />
 
       <div className="g-shell-main">
+        <GlobalSearch open={searchOpen} onOpenChange={setSearchOpen} />
         <header className="g-topbar">
           <div className="g-topbar-row">
             {/* Sidebar toggle */}
@@ -60,11 +76,11 @@ function Shell() {
             </button>
 
             {/* Search */}
-            <div className="glass g-topbar-search">
+            <button type="button" className="glass g-topbar-search" onClick={() => setSearchOpen(true)} aria-label="Buscar productos, órdenes y clientes">
               <Search size={18} />
               <span className="g-topbar-search-text">Buscar productos, órdenes, clientes…</span>
-              <span className="g-topbar-kbd">⌘K</span>
-            </div>
+              <span className="g-topbar-kbd">Ctrl K</span>
+            </button>
 
             {/* Branch / Date */}
             <div className={cn("glass g-topbar-date", "hidden sm:flex")}>
@@ -83,10 +99,10 @@ function Shell() {
             </div>
 
             {/* Notifications */}
-            <div className="glass g-topbar-bell">
+            <button type="button" className="glass g-topbar-bell" aria-label="Notificaciones de WhatsApp" title="Mensajes de WhatsApp" onClick={() => { clearUnread(); navigate("/whatsapp"); }}>
               <Bell size={18} />
-              <span className="g-topbar-bell-dot">!</span>
-            </div>
+              {unreadCount > 0 && <span className="g-topbar-bell-dot">{unreadCount > 9 ? "9+" : unreadCount}</span>}
+            </button>
 
             {/* Network */}
             <NetworkStatusBadge />
@@ -100,7 +116,7 @@ function Shell() {
                     <div className="g-topbar-user-name">{branchName}</div>
                     <div className={cn("g-topbar-user-role", openSession ? "g-topbar-user-role-ok" : "g-topbar-user-role-off")}>
                       <span className={cn("g-dot", openSession ? "g-dot-ok" : "")} />
-                      {roles[0] ?? "Usuario"}
+                      {ROLE_LABEL[roles[0] as keyof typeof ROLE_LABEL] ?? "Usuario"}
                     </div>
                   </div>
                   <ChevronDown size={14} className="hidden md:block shrink-0 text-[--ink-500]" />
