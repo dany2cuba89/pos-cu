@@ -223,9 +223,13 @@ export default function POS() {
     },
   });
 
+  // Aggregate stock across every inventory center in the active branch.
+  // A product is sellable in POS only while its real branch-wide stock is positive.
   const stockMap = useMemo(() => {
     const m: Record<string, number> = {};
-    (stocks ?? []).forEach((s) => { m[s.product_id] = Number(s.quantity); });
+    (stocks ?? []).forEach((s) => {
+      m[s.product_id] = (m[s.product_id] ?? 0) + Number(s.quantity ?? 0);
+    });
     return m;
   }, [stocks]);
 
@@ -242,6 +246,7 @@ export default function POS() {
     const list = products ?? [];
     return list
       .filter((p) => branchAvailability[p.id] !== false) // hidden only if explicitly disabled
+      .filter((p) => (stockMap[p.id] ?? 0) > 0) // do not offer products with no branch inventory
       .map((p) => ({
         ...p,
         price: resolvePrice(
@@ -253,7 +258,7 @@ export default function POS() {
           branchProducts ?? []
         ),
       }));
-  }, [products, branchAvailability, branchProducts, channelPrices, branchId, channel]);
+  }, [products, branchAvailability, branchProducts, channelPrices, branchId, channel, stockMap]);
 
   const filtered = useMemo(() => {
     let list = priced;
