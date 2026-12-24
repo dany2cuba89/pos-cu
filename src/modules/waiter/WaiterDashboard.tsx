@@ -202,8 +202,6 @@ export default function WaiterDashboard() {
 
   const [activeTab, setActiveTab] = useState<"mesas" | "comandas">("mesas");
   const [drawerTable, setDrawerTable] = useState<any | null>(null);
-  const seenOrderItemsRef = useRef<Set<string> | null>(null);
-  const audioContextRef = useRef<AudioContext | null>(null);
 
   const branchName = branches.find((b) => b.id === branchId)?.name ?? "—";
 
@@ -283,87 +281,6 @@ export default function WaiterDashboard() {
       .subscribe();
     return () => { supabase.removeChannel(ch); };
   }, [tenantId, branchId, qc]);
-
-  // Unlock browser audio after the first real user gesture. Browsers block
-  // unsolicited audio until the waiter has interacted with the page.
-  useEffect(() => {
-    const unlockAudio = () => {
-      const AudioContextCtor = window.AudioContext;
-      if (!AudioContextCtor) return;
-      if (!audioContextRef.current) audioContextRef.current = new AudioContextCtor();
-      if (audioContextRef.current.state === "suspended") {
-        void audioContextRef.current.resume();
-      }
-    };
-    window.addEventListener("pointerdown", unlockAudio);
-    window.addEventListener("keydown", unlockAudio);
-    return () => {
-      window.removeEventListener("pointerdown", unlockAudio);
-      window.removeEventListener("keydown", unlockAudio);
-    };
-  }, []);
-
-  const playOrderAlert = () => {
-    const ctx = audioContextRef.current;
-    if (!ctx || ctx.state !== "running") return;
-    const now = ctx.currentTime;
-    [0, 0.22].forEach((offset) => {
-      const oscillator = ctx.createOscillator();
-      const gain = ctx.createGain();
-      oscillator.type = "sine";
-      oscillator.frequency.setValueAtTime(880, now + offset);
-      gain.gain.setValueAtTime(0.0001, now + offset);
-      gain.gain.exponentialRampToValueAtTime(0.22, now + offset + 0.015);
-      gain.gain.exponentialRampToValueAtTime(0.0001, now + offset + 0.16);
-      oscillator.connect(gain);
-      gain.connect(ctx.destination);
-      oscillator.start(now + offset);
-      oscillator.stop(now + offset + 0.17);
-    });
-  };
-
-  // Compare item IDs, not only order IDs: a QR order can append products to
-  // an already-open table order without inserting a new table_orders row.
-  useEffect(() => {
-    if (!openOrders || !ordersFetchedAfterMount) return;
-    const currentIds = new Set<string>();
-    const additions: Array<{ order: any; item: any }> = [];
-    for (const order of openOrders as any[]) {
-      for (const item of order.table_order_items ?? []) {
-        if (!item.id) continue;
-        currentIds.add(item.id);
-        if (seenOrderItemsRef.current && !seenOrderItemsRef.current.has(item.id)) {
-          additions.push({ order, item });
-        }
-      }
-    }
-    if (seenOrderItemsRef.current === null) {
-      seenOrderItemsRef.current = currentIds;
-      return;
-    }
-    seenOrderItemsRef.current = currentIds;
-    if (additions.length === 0) return;
-
-    const byOrder = new Map<string, { order: any; items: any[] }>();
-    for (const addition of additions) {
-      const group = byOrder.get(addition.order.id) ?? { order: addition.order, items: [] };
-      group.items.push(addition.item);
-      byOrder.set(addition.order.id, group);
-    }
-    for (const { order, items } of byOrder.values()) {
-      const tableName = order.tables?.name ?? "Mesa";
-      const itemNames = items.map((item: any) => {
-        const name = item.product_name ?? item.products?.name ?? "Artículo";
-        return `${item.quantity ?? 1}× ${name}`;
-      }).join(", ");
-      toast("🔔 Nuevo pedido recibido", {
-        description: `${tableName} · ${itemNames}`,
-        duration: 10000,
-        action: { label: "Ver comanda", onClick: () => navigate(`/tables/${order.id}`) },
-      });
-      playOrderAlert();
-    }
-  }, [openOrders, ordersFetchedAfterMount, navigate]);
 
   const orderByTable = useMemo(() => {
     const m: Record<string, any> = {};
