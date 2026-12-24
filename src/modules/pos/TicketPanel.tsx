@@ -2,16 +2,18 @@ import { Button } from "@/components/ui/button";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { useCart } from "@/stores/cart";
 import { formatCurrency } from "@/lib/format";
-import { Minus, Plus, Trash2, ShoppingBag, X, Send } from "lucide-react";
+import { Trash2, ShoppingBag, X, Send } from "lucide-react";
+import { QuantityStepper } from "@/components/shared/QuantityStepper";
 
 interface TicketPanelProps {
   canCharge: boolean;
   onCharge: () => void;
   onSendToTable?: () => void;
   reasonDisabled?: string;
+  stockMap?: Record<string, number>;
 }
 
-export function TicketPanel({ canCharge, onCharge, onSendToTable, reasonDisabled }: TicketPanelProps) {
+export function TicketPanel({ canCharge, onCharge, onSendToTable, reasonDisabled, stockMap = {} }: TicketPanelProps) {
   const { lines, remove, setQty, clear, subtotal, taxTotal, total } = useCart();
   const subtotalNum = subtotal();
   const taxNum = taxTotal();
@@ -74,15 +76,14 @@ export function TicketPanel({ canCharge, onCharge, onSendToTable, reasonDisabled
                   </button>
                 </div>
                 <div className="flex items-center justify-between mt-2.5">
-                  <div className="flex items-center gap-1.5 bg-muted rounded-lg p-0.5">
-                    <Button size="icon" variant="ghost" className="h-9 w-9 rounded-md" onClick={() => setQty(l.id, l.quantity - 1)}>
-                      <Minus className="h-4 w-4" />
-                    </Button>
-                    <span className="w-8 text-center font-semibold tabular-nums">{l.quantity}</span>
-                    <Button size="icon" variant="ghost" className="h-9 w-9 rounded-md" onClick={() => setQty(l.id, l.quantity + 1)}>
-                      <Plus className="h-4 w-4" />
-                    </Button>
-                  </div>
+                  <QuantityStepper
+                    value={l.quantity}
+                    min={0.01}
+                    max={stockMap[l.product.id]}
+                    step={["unit", "box", "pack"].includes(l.product.unit_code ?? "") ? 1 : 0.1}
+                    onChange={(quantity) => setQty(l.id, quantity)}
+                    label={`Cantidad de ${l.product.name}`}
+                  />
                   <div className="font-bold tabular-nums">{formatCurrency(Number(l.product.price) * l.quantity)}</div>
                 </div>
               </li>
