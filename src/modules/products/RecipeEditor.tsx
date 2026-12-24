@@ -28,7 +28,7 @@ export function RecipeEditor({ tenantId, parentProductId }: RecipeEditorProps) {
     queryKey: ["recipe-candidates", tenantId],
     queryFn: async () => (await supabase.from("products")
       .select("id, name, cost, unit_code, product_type")
-      .eq("tenant_id", tenantId).in("product_type", ["ingredient", "simple", "production", "composite"])
+      .eq("tenant_id", tenantId).eq("product_type", "ingredient").eq("status", "active")
       .order("name")).data ?? [],
   });
 
@@ -74,7 +74,7 @@ export function RecipeEditor({ tenantId, parentProductId }: RecipeEditorProps) {
           <div className="space-y-1">
             <Label className="text-xs">Componente</Label>
             <Select value={componentId} onValueChange={setComponentId}>
-              <SelectTrigger><SelectValue placeholder="Producto..." /></SelectTrigger>
+              <SelectTrigger><SelectValue placeholder="Selecciona una materia prima..." /></SelectTrigger>
               <SelectContent>
                 {(candidates ?? []).map((c) => (
                   <SelectItem key={c.id} value={c.id}>
