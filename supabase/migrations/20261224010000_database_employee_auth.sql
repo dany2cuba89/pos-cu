@@ -167,7 +167,7 @@ CREATE POLICY profiles_self_update ON public.profiles
   USING (id = current_app_user_id())
   WITH CHECK (id = current_app_user_id());
 
-DO $
+DO $grant$
 DECLARE t record;
 BEGIN
   FOR t IN
@@ -178,7 +178,6 @@ BEGIN
     EXECUTE format('GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE %I.%I TO anon',
       t.schemaname, t.tablename);
   END LOOP;
-END $;
-
+END $grant$;
 COMMENT ON TABLE public.app_users IS 'Password-based operational users; never mirrored into Supabase Auth.';
 COMMENT ON TABLE public.app_sessions IS 'Hashed opaque sessions for operational users; raw tokens are only returned at login.';
