@@ -1,4 +1,4 @@
-/* POS360T — product-specific styles, layered over s360t.css tokens */
+/* BARYKA — product-specific styles, layered over s360t.css tokens */
 
 * { box-sizing: border-box; }
 
@@ -494,7 +494,7 @@ html, body { margin: 0; padding: 0; }
 [data-theme="light"] .lockup-text { color: var(--s360-ink); }
 
 /* =====================================================================
-   LIGHT THEME — papel S360T (#FFFFFF + #F6F8FB) sobre tinta navy
+   LIGHT THEME — papel BARYKA (#FFFFFF + #F6F8FB) sobre tinta navy
    Activado con [data-theme="light"] en el root del artboard.
    ===================================================================== */
 [data-theme="light"] {
