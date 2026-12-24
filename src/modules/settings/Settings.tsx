@@ -10,11 +10,12 @@ import WhatsAppSettings from "./WhatsAppSettings";
 import AiAgentSettings from "./AiAgentSettings";
 import { DataManagement } from "./DataManagement";
 import { SystemMaintenance } from "./SystemMaintenance";
+import UnitsSettings from "./UnitsSettings";
 import { cn } from "@/lib/utils";
 import {
   Building2, GitBranch, UtensilsCrossed, Users, Globe,
   MessageCircle, Bot, Receipt, Palette, Database, Wrench,
-  ChevronRight,
+  ChevronRight, Ruler,
 } from "lucide-react";
 
 const TABS = [
@@ -28,6 +29,7 @@ const TABS = [
   { id: "receipt",    label: "Recibo",            icon: Receipt },
   { id: "apariencia", label: "Apariencia",        icon: Palette },
   { id: "datos",      label: "Datos",             icon: Database },
+  { id: "units",      label: "Unidades de medida", icon: Ruler },
   { id: "ops",        label: "Operaciones",       icon: Wrench },
 ] as const;
 
@@ -74,6 +76,7 @@ export default function Settings() {
         {active === "receipt"    && <ReceiptSettings />}
         {active === "apariencia" && <AppearanceSettings />}
         {active === "datos"      && <DataManagement />}
+        {active === "units"      && <UnitsSettings />}
         {active === "ops"        && <SystemMaintenance />}
       </div>
     </div>
