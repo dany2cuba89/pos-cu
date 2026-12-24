@@ -352,14 +352,15 @@ export default function Tables() {
   const { data: openOrders } = useQuery({
     queryKey: ["table-orders-open", tenantId, branchId],
     enabled: !!tenantId && !!branchId,
-    refetchInterval: 15000,
+    refetchInterval: 2500,
     queryFn: async () => {
       const { data, error } = await supabase
         .from("table_orders")
-        .select("*, table_order_items(id, status)")
+        .select("*, table_order_items(id, status, product_name, quantity)")
         .eq("tenant_id", tenantId!)
         .eq("branch_id", branchId!)
-        .in("status", ["open", "sent_to_cashier"]);
+        .in("status", ["open", "sent_to_cashier"])
+        .order("opened_at", { ascending: true });
       if (error) throw error;
       return data as unknown as TableOrder[];
     },
@@ -390,7 +391,10 @@ export default function Tables() {
   const orderByTable = useMemo(() => {
     const m: Record<string, TableOrder> = {};
     (openOrders ?? []).forEach((o) => {
-      m[o.table_id] = o;
+      const current = m[o.table_id];
+      const currentHasItems = (current?.table_order_items?.length ?? 0) > 0;
+      const candidateHasItems = (o.table_order_items?.length ?? 0) > 0;
+      if (!current || (candidateHasItems && !currentHasItems)) m[o.table_id] = o;
     });
     return m;
   }, [openOrders]);
@@ -410,15 +414,23 @@ export default function Tables() {
           filter: `branch_id=eq.${branchId}`,
         },
         () => {
-          qc.invalidateQueries({ queryKey: ["table-orders-open"] });
-          qc.invalidateQueries({ queryKey: ["tables"] });
+          qc.invalidateQueries({ queryKey: ["table-orders-open", tenantId, branchId] });
+          qc.invalidateQueries({ queryKey: ["tables", tenantId, branchId] });
         },
       )
+      .on("postgres_changes", {
+        event: "INSERT",
+        schema: "public",
+        table: "table_order_items",
+        filter: `tenant_id=eq.${tenantId}`,
+      }, () => {
+        qc.invalidateQueries({ queryKey: ["table-orders-open", tenantId, branchId] });
+      })
       .subscribe();
     return () => {
       supabase.removeChannel(ch);
     };
-  }, [branchId, qc]);
+  }, [tenantId, branchId, qc]);
 
   // ── Actions ───────────────────────────────────────────────────────────────────
 
@@ -429,21 +441,15 @@ export default function Tables() {
       navigate(`/tables/${existing.id}`);
       return;
     }
-    const { data, error } = await supabase
-      .from("table_orders")
-      .insert({
-        tenant_id: tenantId,
-        branch_id: branchId,
-        table_id: tableId,
-        waiter_id: user!.id,
-        status: "open",
-      })
-      .select()
-      .single();
-    if (error) return toast.error(error.message);
-    qc.invalidateQueries({ queryKey: ["table-orders-open"] });
-    qc.invalidateQueries({ queryKey: ["tables"] });
-    navigate(`/tables/${data.id}`);
+    const { data, error } = await supabase.rpc("open_table_order" as any, {
+      _table_id: tableId,
+    } as any);
+    if (error || !data) return toast.error(error?.message ?? "No se pudo abrir la mesa");
+    await Promise.all([
+      qc.invalidateQueries({ queryKey: ["table-orders-open", tenantId, branchId] }),
+      qc.invalidateQueries({ queryKey: ["tables", tenantId, branchId] }),
+    ]);
+    navigate(`/tables/${data}`);
   };
 
   const handleModeChange = async (mode: string) => {
