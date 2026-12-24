@@ -63,15 +63,15 @@ export default function ReceiptSettings() {
             <div className="space-y-2">
               <Label>Texto de Encabezado (Debajo del nombre)</Label>
               <Input
-                placeholder="NIT: 123456789-0 | Calle 123 # 45-67"
+                placeholder="Dirección | Teléfono | Datos comerciales"
                 value={config.header_text}
                 onChange={(e) => setConfig({ ...config, header_text: e.target.value })}
               />
-              <p className="h-meta">Suele incluirse el NIT, dirección y resolución de facturación.</p>
+              <p className="h-meta">Añade los datos de contacto y la información comercial que quieras mostrar.</p>
             </div>
 
             <div className="space-y-2">
-              <Label>Texto de Pie de Página (Footer)</Label>
+              <Label>Texto de Pie de Página</Label>
               <Textarea
                 placeholder="¡Gracias por su compra! Vuelva pronto."
                 value={config.footer_text}
@@ -84,7 +84,7 @@ export default function ReceiptSettings() {
               <div className="flex items-center justify-between gap-2">
                 <div>
                   <Label>Mostrar Logo</Label>
-                  <p className="h-meta">Incluir logo de la empresa en el ticket</p>
+                  <p className="h-meta">Incluir logo del negocio en el ticket</p>
                 </div>
                 <Switch
                   checked={config.show_logo}
@@ -94,8 +94,8 @@ export default function ReceiptSettings() {
 
               <div className="flex items-center justify-between gap-2">
                 <div>
-                  <Label>Detalle de Impuestos</Label>
-                  <p className="h-meta">Desglosar base e IVA</p>
+                  <Label>Desglose de impuestos</Label>
+                  <p className="h-meta">Mostrar los impuestos configurados en los productos</p>
                 </div>
                 <Switch
                   checked={config.show_tax_details}
@@ -137,13 +137,15 @@ export default function ReceiptSettings() {
               </div>
             )}
             <div className="font-bold text-sm uppercase">{tenant?.name || "MI NEGOCIO"}</div>
-            <div className="whitespace-pre-line text-slate-600">{config.header_text || "NIT 000.000.000-0\nCalle Falsa 123\nTel: 555-5555"}</div>
+            <div className="whitespace-pre-line text-slate-600">
+              {config.header_text || "Dirección del negocio\nTeléfono de contacto"}
+            </div>
           </div>
 
           <div className="border-t border-b border-dashed py-2 mb-2 space-y-1">
             <div className="flex justify-between">
-              <span>ORDEN #1234</span>
-              <span>06/05/2026 10:00</span>
+              <span>VENTA #1234</span>
+              <span>23/12/2026 10:00</span>
             </div>
             {config.show_customer_info && (
               <div className="text-[9px]">CLIENTE: CONSUMIDOR FINAL</div>
@@ -152,36 +154,32 @@ export default function ReceiptSettings() {
 
           <div className="space-y-1 mb-4">
             <div className="flex justify-between">
-              <span>2.0 x PRODUCTO A</span>
-              <span>$20.000</span>
+              <span>2 x PRODUCTO A</span>
+              <span>2.000 CUP</span>
             </div>
             <div className="flex justify-between">
-              <span>1.0 x PRODUCTO B</span>
-              <span>$10.000</span>
+              <span>1 x PRODUCTO B</span>
+              <span>1.000 CUP</span>
             </div>
           </div>
 
           <div className="border-t border-dashed pt-2 space-y-1">
             <div className="flex justify-between font-bold text-xs">
               <span>TOTAL</span>
-              <span>$30.000</span>
+              <span>3.000 CUP</span>
             </div>
             {config.show_tax_details && (
               <div className="text-[8px] opacity-60">
                 <div className="flex justify-between">
-                  <span>Base Gravable:</span>
-                  <span>$25.210</span>
-                </div>
-                <div className="flex justify-between">
-                  <span>IVA (19%):</span>
-                  <span>$4.790</span>
+                  <span>Impuestos configurados:</span>
+                  <span>0 CUP</span>
                 </div>
               </div>
             )}
           </div>
 
           <div className="mt-6 text-center whitespace-pre-line italic opacity-70">
-            {config.footer_text || "¡Gracias por su compra!\nDesarrollado por S360T"}
+            {config.footer_text || "¡Gracias por su compra!\nVuelva pronto."}
           </div>
         </div>
       </div>
