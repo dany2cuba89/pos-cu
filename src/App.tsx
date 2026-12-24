@@ -100,9 +100,9 @@ const App = () => {
                 <Route element={<ProtectedRoute />}>
                   <Route path="/onboarding" element={<Onboarding />} />
                   <Route path="/pos" element={<POS />} />
-                  <Route path="/tables/:id" element={<TableOrder />} />
                   <Route element={<AppShell />}>
                     <Route path="/tables" element={<Tables />} />
+                    <Route path="/tables/:id" element={<TableOrder />} />
                     <Route path="/waiter" element={<WaiterDashboard />} />
                     <Route path="/courier" element={<CourierDashboard />} />
                     <Route path="/dashboard" element={<Dashboard />} />
