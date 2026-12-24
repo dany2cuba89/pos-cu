@@ -9,7 +9,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Plus, Users } from "lucide-react";
 import { toast } from "sonner";
 
-const ROLES = ["waiter", "cashier", "kitchen", "courier", "inventory", "staff"] as const;
+const ROLES = ["admin", "manager", "waiter", "cashier", "kitchen", "courier", "inventory", "staff"] as const;
 
 export default function Employees() {
   const { tenantId, branchId } = useTenantContext();
@@ -69,7 +69,7 @@ export default function Employees() {
 }
 
 function EmployeeForm({ tenantId, branchId, onClose }: { tenantId: string; branchId: string | null; onClose: () => void }) {
-  const [form, setForm] = useState({ full_name: "", email: "", password: "", phone: "", role: "waiter" });
+  const [form, setForm] = useState({ full_name: "", username: "", password: "", phone: "", role: "waiter" });
   const [saving, setSaving] = useState(false);
 
   const submit = async (event: React.FormEvent) => {
@@ -79,7 +79,7 @@ function EmployeeForm({ tenantId, branchId, onClose }: { tenantId: string; branc
     const { data, error } = await supabase.functions.invoke("create-user", {
       body: {
         full_name: form.full_name,
-        email: form.email,
+        username: form.username,
         password: form.password,
         phone: form.phone,
         role: form.role,
@@ -111,8 +111,8 @@ function EmployeeForm({ tenantId, branchId, onClose }: { tenantId: string; branc
         </div>
         <div className="space-y-1.5">
           <Label>Usuario de acceso</Label>
-          <Input required type="email" autoComplete="off" placeholder="usuario@empresa.com" value={form.email} onChange={(event) => setForm({ ...form, email: event.target.value })} />
-          <p className="text-xs text-muted-foreground">Se usa como nombre de usuario; no se envía ningún correo.</p>
+          <Input required type="text" autoComplete="off" placeholder="usuario" value={form.username} onChange={(event) => setForm({ ...form, username: event.target.value })} />
+          <p className="text-xs text-muted-foreground">Usuario interno de POS-CU; no necesita correo ni cuenta de Supabase Auth.</p>
         </div>
         <div className="space-y-1.5">
           <Label>Contraseña inicial</Label>
