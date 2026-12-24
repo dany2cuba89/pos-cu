@@ -427,7 +427,7 @@ export function ProductForm({ tenantId, categories, editing, onClose }: Props) {
               />
               {form.image_url ? (
                 <div className="relative w-full h-40 rounded-lg overflow-hidden border bg-muted">
-                  <img src={form.image_url} alt="Foto del producto" className="w-full h-full object-cover" />
+                  <img src={form.image_url} alt="Foto del producto" className="w-full h-full object-contain bg-white" />
                   <button
                     type="button"
                     onClick={() => setForm((f: any) => ({ ...f, image_url: null }))}
