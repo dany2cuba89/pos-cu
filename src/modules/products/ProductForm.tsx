@@ -504,7 +504,7 @@ export function ProductForm({ tenantId, categories, editing, onClose }: Props) {
               <div className="space-y-1.5">
                 <Label>Unidad de medida</Label>
                 <Select
-                  value={form.unit_id ?? "legacy"}
+                  value={form.unit_id ?? (units.find((u: any) => u.code === form.unit_code)?.id ?? "legacy")}
                   onValueChange={(v) => {
                     const selected = units.find((u: any) => u.id === v);
                     if (selected) setForm({ ...form, unit_id: selected.id, unit_code: selected.code });
