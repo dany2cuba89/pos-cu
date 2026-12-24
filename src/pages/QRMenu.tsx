@@ -76,7 +76,7 @@ export default function QRMenu() {
   const [done, setDone] = useState<string | null>(null);
 
   // Table occupancy state
-  const [tableStatus, setTableStatus] = useState<"free" | "open" | "cashier" | null>(null);
+  const [tableStatus, setTableStatus] = useState<"free" | "open" | "bill_requested" | "cashier" | null>(null);
   const [waiterCallBusy, setWaiterCallBusy] = useState(false);
   const [waiterCallSent, setWaiterCallSent] = useState(false);
 
@@ -101,18 +101,33 @@ export default function QRMenu() {
 
   useEffect(() => {
     if (!tableId) return;
-    supabase
-      .from("table_orders")
-      .select("status")
-      .eq("table_id", tableId)
-      .in("status", ["open", "sent_to_cashier"])
-      .order("opened_at", { ascending: false })
-      .limit(1)
-      .maybeSingle()
-      .then(({ data }) => {
-        if (!data) { setTableStatus("free"); return; }
-        setTableStatus(data.status === "sent_to_cashier" ? "cashier" : "open");
-      });
+    let active = true;
+    const refreshTableStatus = async () => {
+      const { data } = await supabase
+        .from("table_orders")
+        .select("status, bill_requested_at")
+        .eq("table_id", tableId)
+        .in("status", ["open", "sent_to_cashier"])
+        .order("opened_at", { ascending: false })
+        .limit(1)
+        .maybeSingle();
+      if (!active) return;
+      if (!data) { setTableStatus("free"); return; }
+      setTableStatus(data.status === "sent_to_cashier"
+        ? "cashier"
+        : data.bill_requested_at ? "bill_requested" : "open");
+    };
+    void refreshTableStatus();
+    const timer = window.setInterval(() => { void refreshTableStatus(); }, 4000);
+    const channel = supabase.channel("qr-table-status-" + tableId)
+      .on("postgres_changes", { event: "*", schema: "public", table: "table_orders", filter: "table_id=eq." + tableId }, () => {
+        void refreshTableStatus();
+      }).subscribe();
+    return () => {
+      active = false;
+      window.clearInterval(timer);
+      void supabase.removeChannel(channel);
+    };
   }, [tableId]);
 
   const requestWaiter = async () => {
@@ -134,7 +149,28 @@ export default function QRMenu() {
     }
   };
 
+  const requestBill = async () => {
+    if (!branchId || !tableId || !qrToken || waiterCallBusy || tableStatus !== "open") return;
+    setWaiterCallBusy(true);
+    try {
+      const { error } = await supabase.rpc("request_table_bill" as any, {
+        _branch_id: branchId,
+        _table_id: tableId,
+        _qr_token: qrToken,
+      } as any);
+      if (error) throw error;
+      setCart([]);
+      setTableStatus("bill_requested");
+      toast.success("Solicitud de cuenta enviada. El camarero ya fue avisado.");
+    } catch (error: any) {
+      toast.error(error?.message ?? "No se pudo solicitar la cuenta");
+    } finally {
+      setWaiterCallBusy(false);
+    }
+  };
+
   const addToCart = (product: Product) => {
+    if (tableStatus === "bill_requested" || tableStatus === "cashier") return;
     if (isOutOfStock(product)) return;
     setCart(prev => {
       const existing = prev.find(i => i.product.id === product.id);
@@ -159,7 +195,7 @@ export default function QRMenu() {
   const cartCount = cart.reduce((s, i) => s + i.quantity, 0);
 
   const submit = async () => {
-    if (cart.length === 0) return;
+    if (cart.length === 0 || tableStatus === "bill_requested" || tableStatus === "cashier") return;
     setSubmitting(true);
     try {
       const items = cart.map(i => ({
@@ -205,10 +241,17 @@ export default function QRMenu() {
   if (tableId && tableStatus === "cashier") return (
     <div className="min-h-screen flex flex-col items-center justify-center gap-4 p-6 text-center bg-background">
       <AlertCircle className="h-16 w-16 text-amber-500" />
-      <h1 className="text-2xl font-bold">Mesa con pedido pendiente</h1>
-      <p className="text-muted-foreground max-w-xs">
-        Ya hay un pedido en curso y pendiente de pago en esta mesa. Por favor solicita la cuenta a tu mesero.
-      </p>
+      <h1 className="text-2xl font-bold">Cuenta en caja</h1>
+      <p className="text-muted-foreground max-w-xs">El personal está procesando el pago de esta mesa.</p>
+    </div>
+  );
+
+  if (tableId && tableStatus === "bill_requested") return (
+    <div className="min-h-screen flex flex-col items-center justify-center gap-4 p-6 text-center bg-background">
+      <CheckCircle2 className="h-16 w-16 text-emerald-500" />
+      <h1 className="text-2xl font-bold">Cuenta solicitada</h1>
+      <p className="text-muted-foreground max-w-xs">El camarero recibió tu solicitud y pronto te atenderá. No se cerrará la mesa hasta confirmar el pago.</p>
+      <Badge variant="secondary">Esperando al camarero</Badge>
     </div>
   );
 
@@ -261,15 +304,15 @@ export default function QRMenu() {
           </div>
         )}
 
-        {/* Llamada al camarero: el QR firmado por mesa es obligatorio. */}
+        {/* Acciones QR de mesa */}
         {tableId && qrToken && (
-          <div className="px-4 py-2 border-b bg-background">
+          <div className="px-4 py-2 border-b bg-background space-y-2">
             <Button
               type="button"
               variant={waiterCallSent ? "secondary" : "outline"}
               className="w-full"
               onClick={requestWaiter}
-              disabled={waiterCallBusy || waiterCallSent}
+              disabled={waiterCallBusy || waiterCallSent || tableStatus === "bill_requested" || tableStatus === "cashier"}
             >
               {waiterCallBusy ? (
                 <><Loader2 className="h-4 w-4 mr-2 animate-spin" /> Enviando llamada…</>
@@ -279,9 +322,16 @@ export default function QRMenu() {
                 "Llamar al camarero"
               )}
             </Button>
-            <p className="text-[11px] text-muted-foreground text-center mt-1">
-              El personal recibirá tu solicitud para esta mesa.
-            </p>
+            {tableStatus === "open" && (
+              <Button type="button" className="w-full text-white" style={{ backgroundColor: brandColor }} onClick={requestBill} disabled={waiterCallBusy}>
+                {waiterCallBusy ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <CheckCircle2 className="h-4 w-4 mr-2" />}
+                Pedir la cuenta
+              </Button>
+            )}
+            {tableStatus === "free" && (
+              <p className="text-[11px] text-muted-foreground text-center">Envía tu primer pedido para abrir la comanda.</p>
+            )}
+            <p className="text-[11px] text-muted-foreground text-center">El equipo recibirá tu solicitud en su panel de atención.</p>
           </div>
         )}
 
@@ -415,7 +465,7 @@ export default function QRMenu() {
       </div>
 
       {/* ── Cart bottom sheet ───────────────────────────────── */}
-      {cart.length > 0 && (
+      {cart.length > 0 && tableStatus !== "bill_requested" && tableStatus !== "cashier" && (
         <div className="fixed bottom-0 left-0 right-0 max-w-lg mx-auto bg-background border-t shadow-2xl p-4 space-y-3">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2">
