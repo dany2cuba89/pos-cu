@@ -47,6 +47,11 @@ export function TicketPanel({ canCharge, onCharge, onSendToTable, reasonDisabled
             {lines.map((l) => (
               <li key={l.id} className="p-3 hover:bg-muted/30">
                 <div className="flex items-start justify-between gap-2">
+                  <div className="h-11 w-11 shrink-0 rounded-md bg-muted overflow-hidden flex items-center justify-center text-xs font-bold text-muted-foreground">
+                    {l.product.image_url ? (
+                      <img src={l.product.image_url} alt={l.product.name} loading="lazy" className="h-full w-full object-contain bg-white" onError={(e) => { e.currentTarget.style.display = "none"; }} />
+                    ) : l.product.name.charAt(0).toUpperCase()}
+                  </div>
                   <div className="flex-1 min-w-0">
                     <div className="font-medium text-sm leading-tight truncate">{l.product.name}</div>
                     {(l.product._modifiers ?? []).length > 0 && (
