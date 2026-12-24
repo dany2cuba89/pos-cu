@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630">
+<defs><linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#10243a"/><stop offset="1" stop-color="#173e61"/></linearGradient><linearGradient id="blue" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#20a0ff"/><stop offset="1" stop-color="#0877d1"/></linearGradient></defs>
+<rect width="1200" height="630" fill="url(#bg)"/>
+<circle cx="1000" cy="70" r="340" fill="#0877d1" opacity=".12"/><circle cx="80" cy="600" r="300" fill="#28c58b" opacity=".07"/>
+<rect x="116" y="154" width="250" height="250" rx="58" fill="#0c1d30" stroke="#ffffff" stroke-opacity=".15" stroke-width="4"/>
+<path d="M182 202h70c50 0 77 22 77 59 0 23-12 40-32 50 27 9 42 29 42 57 0 48-37 76-95 76h-62V202zm57 48v43h22c18 0 27-8 27-22 0-14-9-21-27-21h-22zm0 91v50h28c20 0 31-9 31-25 0-16-11-25-31-25h-28z" fill="url(#blue)"/>
+<path d="m278 386 22 22 45-52" fill="none" stroke="#28c58b" stroke-width="15" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="420" y="290" font-family="Arial,Helvetica,sans-serif" font-size="112" font-weight="800" letter-spacing="-4" fill="#ffffff">BARYKA</text>
+<text x="426" y="365" font-family="Arial,Helvetica,sans-serif" font-size="34" font-weight="500" fill="#b9d0e3">Punto de venta y gestión comercial</text>
+<rect x="426" y="420" width="112" height="7" rx="3.5" fill="#28c58b"/>
+</svg>
