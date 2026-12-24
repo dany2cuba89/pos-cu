@@ -40,9 +40,40 @@ export default function Auth() {
     e.preventDefault();
     setLoading(true);
     try {
-      const { error } = await supabase.auth.signInWithPassword({ email, password });
-      if (error) throw error;
-      toast.success("Bienvenido de vuelta");
+      // Supabase Auth is reserved for owner and super_admin accounts.
+      const { data: authData, error: authError } = await supabase.auth.signInWithPassword({
+        email: email.trim(), password,
+      });
+      if (!authError && authData.user) {
+        const { data: roles, error: rolesError } = await supabase.from("user_roles")
+          .select("role").eq("user_id", authData.user.id);
+        if (rolesError) throw rolesError;
+        if ((roles ?? []).some((row) => ["owner", "super_admin"].includes(row.role))) {
+          toast.success("Bienvenido de vuelta");
+          navigate("/dashboard", { replace: true });
+          return;
+        }
+        await supabase.auth.signOut();
+      }
+
+      // All other roles authenticate against public.app_users, not auth.users.
+      const { data, error } = await supabase.functions.invoke("employee-auth", {
+        body: { action: "login", username: email.trim(), password },
+      });
+      if (error) {
+        let message = error.message;
+        try {
+          const details = await (error as any).context?.json?.();
+          if (details?.error) message = details.error;
+        } catch { /* use the function error */ }
+        throw new Error(data?.error ?? message);
+      }
+      if (data?.error || !data?.token || !data?.user?.id) {
+        throw new Error(data?.error ?? "Credenciales no válidas");
+      }
+      const { setEmployeeSessionToken } = await import("@/lib/employeeSession");
+      setEmployeeSessionToken(data.token);
+      toast.success("Bienvenido");
       navigate("/dashboard", { replace: true });
     } catch (err: any) {
       toast.error(err.message ?? "Error de autenticación");
@@ -155,12 +186,12 @@ export default function Auth() {
 
             <form onSubmit={onSubmit} className="space-y-4">
               <div className="space-y-1.5">
-                <Label htmlFor="email" className="text-sm font-medium">Email</Label>
+                <Label htmlFor="email" className="text-sm font-medium">Usuario</Label>
                 <Input
-                  id="email" type="email" required
-                  inputMode="email" autoComplete="email"
+                  id="email" type="text" required
+                  autoComplete="username"
                   className="h-11 text-base"
-                  placeholder="usuario@empresa.com"
+                  placeholder="Nombre de usuario"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                 />
