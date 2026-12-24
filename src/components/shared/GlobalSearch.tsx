@@ -21,8 +21,8 @@ export function GlobalSearch({ open, onOpenChange }: { open: boolean; onOpenChan
       const q = term.trim().replace(/[,%()]/g, " ").slice(0, 60);
       const pattern = `%${q}%`;
       const [products, customers, sales] = await Promise.all([
-        supabase.from("products").select("id,name,sku").eq("tenant_id", tenantId!).ilike("name", pattern).limit(6),
-        supabase.from("customers").select("id,name,phone,email").eq("tenant_id", tenantId!).ilike("name", pattern).limit(6),
+        supabase.from("products").select("id,name,sku").eq("tenant_id", tenantId!).or(`name.ilike.${pattern},sku.ilike.${pattern}`).limit(6),
+        supabase.from("customers").select("id,name,phone,email").eq("tenant_id", tenantId!).or(`name.ilike.${pattern},phone.ilike.${pattern},email.ilike.${pattern}`).limit(6),
         supabase.from("sales").select("id,ticket_number,total,status,created_at").eq("branch_id", branchId!).order("created_at", { ascending: false }).limit(50),
       ]);
       if (products.error) throw products.error;
@@ -31,7 +31,7 @@ export function GlobalSearch({ open, onOpenChange }: { open: boolean; onOpenChan
       const productResults: Result[] = (products.data ?? []).map((p: any) => ({ id:p.id, title:p.name, detail:p.sku ? `Código: ${p.sku}` : "Producto", path:"/products", kind:"product" }));
       const customerResults: Result[] = (customers.data ?? []).map((c: any) => ({ id:c.id, title:c.name, detail:c.phone || c.email || "Cliente", path:"/customers", kind:"customer" }));
       const numeric = Number(q.replace(/^#/, ""));
-      const saleResults: Result[] = (sales.data ?? []).filter((s: any) => Number.isFinite(numeric) && numeric > 0 ? Number(s.ticket_number) === numeric : String(s.id).toLowerCase().includes(q.toLowerCase())).slice(0,6).map((s: any) => ({ id:s.id, title:`Orden #${s.ticket_number}`, detail:`${s.status} · ${new Intl.NumberFormat("es-CU").format(Number(s.total))}`, path:"/sales", kind:"sale" }));
+      const saleResults: Result[] = (sales.data ?? []).filter((s: any) => Number.isFinite(numeric) && numeric > 0 ? Number(s.ticket_number) === numeric : String(s.id).toLowerCase().startsWith(q.toLowerCase())).slice(0,6).map((s: any) => ({ id:s.id, title:`Orden #${s.ticket_number}`, detail:`${s.status} · ${new Intl.NumberFormat("es-CU").format(Number(s.total))}`, path:"/sales", kind:"sale" }));
       return [...productResults, ...saleResults, ...customerResults].slice(0,15);
     },
   });
