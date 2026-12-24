@@ -5,8 +5,8 @@ import { Badge } from "@/components/ui/badge";
 import { ScrollArea, ScrollBar } from "@/components/ui/scroll-area";
 import { formatCurrency } from "@/lib/format";
 import {
-  ArrowLeft, Search, Plus, Minus, Trash2, Send, CreditCard,
-  RotateCcw, ShoppingBag, Grid3x3, ChefHat, Bell, FlaskConical,
+  ArrowLeft, Search, Plus, Minus, Trash2, CreditCard,
+  RotateCcw, ShoppingBag, Grid3x3, FlaskConical,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { ITEM_STATUS_META, deriveOrderState, ORDER_STATE_META, countByStatus, type TableItemStatus } from "./itemStatus";
@@ -47,11 +47,6 @@ export function TableOrderMobile(props: Props) {
     () => items.filter((i: any) => i.status !== "cancelled").length,
     [items]
   );
-  const pendingCount = useMemo(
-    () => items.filter((i: any) => i.status === "pending").length,
-    [items]
-  );
-
   const handleAdd = (p: any) => {
     onAdd(p);
     // si ya hay 3+ items, sugerimos saltar al pedido
