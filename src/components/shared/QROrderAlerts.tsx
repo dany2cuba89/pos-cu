@@ -1,36 +1,93 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useTenantContext } from "@/hooks/useTenantContext";
 import { toast } from "sonner";
 import { useNavigate } from "react-router-dom";
+import { Bell, Volume2, VolumeX, ExternalLink } from "lucide-react";
 
-/**
- * Global QR-order listener. It lives in AppShell so it remains mounted while
- * navigating between the tables board and an individual table order.
- */
+/** QR order inbox + audible and browser notifications for the active waiter session. */
 export function QROrderAlerts() {
   const { tenantId, branchId } = useTenantContext();
   const qc = useQueryClient();
   const navigate = useNavigate();
   const seenItems = useRef<Set<string> | null>(null);
   const audio = useRef<AudioContext | null>(null);
+  const [soundEnabled, setSoundEnabled] = useState(() => {
+    try { return localStorage.getItem("baryka-qr-sound") === "on"; } catch { return false; }
+  });
+  const [open, setOpen] = useState(false);
 
-  const { data: orders } = useQuery({
+  const { data: orders = [] } = useQuery({
     queryKey: ["global-qr-order-alerts", tenantId, branchId],
     enabled: !!tenantId && !!branchId,
     refetchInterval: 2000,
     queryFn: async () => {
       const { data, error } = await supabase
         .from("table_orders")
-        .select("id, table_id, notes, status, tables(name), table_order_items(id, product_name, quantity)")
+        .select("id, table_id, notes, status, opened_at, tables(name), table_order_items(id, product_name, quantity)")
         .eq("tenant_id", tenantId!)
         .eq("branch_id", branchId!)
-        .in("status", ["open", "sent_to_cashier"]);
+        .in("status", ["open", "sent_to_cashier"])
+        .order("opened_at", { ascending: false });
       if (error) throw error;
-      return data ?? [];
+      return (data ?? []).filter((o: any) => String(o.notes ?? "").includes("[QR]") || (o.table_order_items ?? []).some((i: any) => i.source === "qr"));
     },
   });
+
+  const enableSound = async () => {
+    const Ctx = window.AudioContext;
+    if (!Ctx) { toast.error("Este navegador no admite audio web"); return; }
+    try {
+      if (!audio.current) audio.current = new Ctx();
+      await audio.current.resume();
+      const ctx = audio.current;
+      const oscillator = ctx.createOscillator();
+      const gain = ctx.createGain();
+      oscillator.type = "sine";
+      oscillator.frequency.value = 880;
+      gain.gain.setValueAtTime(0.0001, ctx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.18, ctx.currentTime + 0.02);
+      gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 0.24);
+      oscillator.connect(gain);
+      gain.connect(ctx.destination);
+      oscillator.start();
+      oscillator.stop(ctx.currentTime + 0.25);
+      localStorage.setItem("baryka-qr-sound", "on");
+      setSoundEnabled(true);
+      if ("Notification" in window && Notification.permission === "default") {
+        try { await Notification.requestPermission(); } catch { /* browser may deny prompt */ }
+      }
+      toast.success("Sonido de pedidos activado");
+    } catch {
+      toast.error("No se pudo activar el sonido. Comprueba el volumen y los permisos del navegador.");
+    }
+  };
+
+  const disableSound = () => {
+    localStorage.setItem("baryka-qr-sound", "off");
+    setSoundEnabled(false);
+    toast.info("Sonido de pedidos desactivado");
+  };
+
+  const playAlert = () => {
+    const ctx = audio.current;
+    if (!soundEnabled || !ctx || ctx.state !== "running") return;
+    const start = ctx.currentTime;
+    [0, 0.22, 0.44].forEach((offset) => {
+      const oscillator = ctx.createOscillator();
+      const gain = ctx.createGain();
+      oscillator.type = "sine";
+      oscillator.frequency.value = 880;
+      gain.gain.setValueAtTime(0.0001, start + offset);
+      gain.gain.exponentialRampToValueAtTime(0.22, start + offset + 0.02);
+      gain.gain.exponentialRampToValueAtTime(0.0001, start + offset + 0.18);
+      oscillator.connect(gain);
+      gain.connect(ctx.destination);
+      oscillator.start(start + offset);
+      oscillator.stop(start + offset + 0.19);
+    });
+  };
 
   useEffect(() => {
     if (!tenantId || !branchId) return;
@@ -47,22 +104,16 @@ export function QROrderAlerts() {
   }, [tenantId, branchId, qc]);
 
   useEffect(() => {
-    const unlock = () => {
-      const Ctx = window.AudioContext;
-      if (!Ctx) return;
-      if (!audio.current) audio.current = new Ctx();
-      if (audio.current.state === "suspended") void audio.current.resume();
+    const resume = () => {
+      if (document.visibilityState === "visible" && soundEnabled && audio.current?.state === "suspended") {
+        void audio.current.resume();
+      }
     };
-    window.addEventListener("pointerdown", unlock);
-    window.addEventListener("keydown", unlock);
-    return () => {
-      window.removeEventListener("pointerdown", unlock);
-      window.removeEventListener("keydown", unlock);
-    };
-  }, []);
+    document.addEventListener("visibilitychange", resume);
+    return () => document.removeEventListener("visibilitychange", resume);
+  }, [soundEnabled]);
 
   useEffect(() => {
-    if (!orders) return;
     const current = new Set<string>();
     const fresh: Array<{ order: any; item: any }> = [];
     for (const order of orders as any[]) {
@@ -72,13 +123,9 @@ export function QROrderAlerts() {
         if (seenItems.current && !seenItems.current.has(item.id)) fresh.push({ order, item });
       }
     }
-    if (seenItems.current === null) {
-      seenItems.current = current;
-      return;
-    }
+    if (seenItems.current === null) { seenItems.current = current; return; }
     seenItems.current = current;
     if (!fresh.length) return;
-
     const grouped = new Map<string, { order: any; items: any[] }>();
     for (const { order, item } of fresh) {
       const group = grouped.get(order.id) ?? { order, items: [] };
@@ -86,31 +133,57 @@ export function QROrderAlerts() {
       grouped.set(order.id, group);
     }
     for (const { order, items } of grouped.values()) {
+      const tableName = order.tables?.name ?? "Mesa";
       const products = items.map(i => `${i.quantity ?? 1}× ${i.product_name ?? "Producto"}`).join(", ");
+      const message = `${tableName} · ${products}`;
       toast("🔔 Nuevo pedido por QR", {
-        description: `${order.tables?.name ?? "Mesa"} · ${products}`,
+        description: message,
         duration: 12000,
         action: { label: "Abrir pedido", onClick: () => navigate(`/tables/${order.id}`) },
       });
-      const ctx = audio.current;
-      if (ctx?.state === "running") {
-        const start = ctx.currentTime;
-        [0, 0.24, 0.48].forEach((offset) => {
-          const oscillator = ctx.createOscillator();
-          const gain = ctx.createGain();
-          oscillator.type = "sine";
-          oscillator.frequency.value = 880;
-          gain.gain.setValueAtTime(0.0001, start + offset);
-          gain.gain.exponentialRampToValueAtTime(0.2, start + offset + 0.02);
-          gain.gain.exponentialRampToValueAtTime(0.0001, start + offset + 0.18);
-          oscillator.connect(gain);
-          gain.connect(ctx.destination);
-          oscillator.start(start + offset);
-          oscillator.stop(start + offset + 0.19);
-        });
+      playAlert();
+      if ("Notification" in window && Notification.permission === "granted" && document.visibilityState !== "visible") {
+        try {
+          const notification = new Notification("Nuevo pedido por QR", { body: message, tag: `qr-${order.id}`, icon: "/favicon.ico" });
+          notification.onclick = () => { window.focus(); navigate(`/tables/${order.id}`); notification.close(); };
+        } catch { /* system notifications may be unavailable in installed browsers */ }
       }
     }
-  }, [orders, navigate]);
+  }, [orders, navigate, soundEnabled]);
 
-  return null;
+  const qrOrders = orders as any[];
+  return (
+    <div className="relative">
+      <button type="button" className="glass g-topbar-bell relative" aria-label="Notificaciones de pedidos QR" title="Pedidos QR" onClick={() => setOpen(v => !v)}>
+        <Bell size={18} />
+        {qrOrders.length > 0 && <span className="g-topbar-bell-dot">{qrOrders.length > 9 ? "9+" : qrOrders.length}</span>}
+      </button>
+      {open && (
+        <div className="absolute right-0 top-full mt-2 z-[100] w-[min(92vw,380px)] rounded-xl border border-border bg-card text-card-foreground shadow-2xl overflow-hidden">
+          <div className="p-3 border-b border-border flex items-center justify-between gap-2">
+            <div><div className="font-semibold text-sm">Notificaciones</div><div className="text-xs text-muted-foreground">Pedidos recibidos por QR</div></div>
+            <button type="button" onClick={soundEnabled ? disableSound : enableSound} className="inline-flex items-center gap-1.5 rounded-lg border border-border px-2.5 py-2 text-xs font-medium">
+              {soundEnabled ? <Volume2 size={15} /> : <VolumeX size={15} />}
+              {soundEnabled ? "Sonido activo" : "Activar sonido"}
+            </button>
+          </div>
+          <div className="max-h-[min(60vh,420px)] overflow-y-auto">
+            {qrOrders.length === 0 ? <div className="p-5 text-center text-sm text-muted-foreground">No hay pedidos QR pendientes.</div> :
+              qrOrders.map((order: any) => (
+                <button key={order.id} type="button" onClick={() => { setOpen(false); navigate(`/tables/${order.id}`); }} className="w-full text-left p-3 border-b border-border last:border-0 hover:bg-muted/60 flex items-start gap-3">
+                  <span className="mt-0.5 rounded-full bg-primary/10 text-primary p-2"><Bell size={15} /></span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block font-semibold text-sm">Mesa {order.tables?.name ?? "—"}</span>
+                    <span className="block text-xs text-muted-foreground mt-0.5">{(order.table_order_items ?? []).map((i: any) => `${i.quantity ?? 1}× ${i.product_name ?? "Producto"}`).join(", ") || "Pedido recibido"}</span>
+                  </span>
+                  <ExternalLink size={14} className="shrink-0 text-muted-foreground" />
+                </button>
+              ))
+            }
+          </div>
+          <div className="p-2 border-t border-border text-[11px] text-muted-foreground text-center">Las comandas activas permanecen aquí hasta cerrarse.</div>
+        </div>
+      )}
+    </div>
+  );
 }
