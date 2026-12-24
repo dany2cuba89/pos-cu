@@ -6,7 +6,7 @@ import { Loader2 } from "lucide-react";
 import {
   ShoppingCart, UtensilsCrossed, BarChart3, Wifi, Zap, Shield,
   Bike, ChefHat, Smartphone, Package, Receipt, TrendingUp,
-  CheckCircle, ArrowRight, Star,
+  CheckCircle, ArrowRight,
 } from "lucide-react";
 
 /* ── Features ── */
@@ -69,34 +69,6 @@ const STATS = [
   { value: "8", unit: "roles", label: "de acceso granular" },
 ];
 
-/* ── Plans ── */
-const PLANS = [
-  {
-    name: "Starter",
-    price: "Gratis",
-    sub: "Para empezar",
-    features: ["1 sucursal", "Terminal POS", "Caja & ventas", "Reportes básicos"],
-    cta: "Comenzar gratis",
-    accent: false,
-  },
-  {
-    name: "Pro",
-    price: "$149k",
-    sub: "COP / mes",
-    features: ["Sucursales ilimitadas", "Todo Starter +", "Mesas & comandas", "Domicilios & KDS", "Pedidos digitales", "WhatsApp IA", "Inventario avanzado"],
-    cta: "Empezar gratis 14 días",
-    accent: true,
-  },
-  {
-    name: "Enterprise",
-    price: "Custom",
-    sub: "Cotización",
-    features: ["Todo Pro +", "SLA garantizado", "Onboarding dedicado", "Integraciones a medida"],
-    cta: "Hablar con ventas",
-    accent: false,
-  },
-];
-
 export default function Landing() {
   const { user, loading } = useAuth();
 
@@ -126,7 +98,7 @@ export default function Landing() {
           </div>
           <nav className="hidden md:flex items-center gap-6 text-sm font-medium text-muted-foreground">
             <a href="#features" className="hover:text-foreground transition-colors">Funciones</a>
-            <a href="#planes" className="hover:text-foreground transition-colors">Planes</a>
+            <a href="#licencia" className="hover:text-foreground transition-colors">Licencia</a>
             <a href="#contacto" className="hover:text-foreground transition-colors">Contacto</a>
           </nav>
           <div className="flex items-center gap-3">
@@ -182,8 +154,8 @@ export default function Landing() {
           {/* Social proof */}
           <div className="flex items-center justify-center gap-6 mt-10 text-sm text-muted-foreground flex-wrap">
             <span className="flex items-center gap-1.5"><CheckCircle className="h-4 w-4 text-primary" /> Sin tarjeta requerida</span>
-            <span className="flex items-center gap-1.5"><CheckCircle className="h-4 w-4 text-primary" /> 14 días gratis</span>
-            <span className="flex items-center gap-1.5"><CheckCircle className="h-4 w-4 text-primary" /> Cancela cuando quieras</span>
+            <span className="flex items-center gap-1.5"><CheckCircle className="h-4 w-4 text-primary" /> Sin período de prueba</span>
+            <span className="flex items-center gap-1.5"><CheckCircle className="h-4 w-4 text-primary" /> Sin suscripción ni caducidad</span>
           </div>
         </div>
       </section>
@@ -320,49 +292,22 @@ export default function Landing() {
         </div>
       </section>
 
-      {/* ── Planes ────────────────────────────────────────────── */}
-      <section id="planes" className="landing-section">
-        <div className="landing-container">
-          <div className="text-center mb-12">
-            <div className="eyebrow eyebrow-blue mb-3">PLANES Y PRECIOS</div>
-            <h2 className="landing-section-title">
-              Crece con <span className="gradient-text">tu negocio.</span>
-            </h2>
-            <p className="landing-section-sub">Sin contratos anuales. Cancela cuando quieras.</p>
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-6 max-w-4xl mx-auto">
-            {PLANS.map(({ name, price, sub, features, cta, accent }) => (
-              <div key={name} className={`landing-plan-card ${accent ? "landing-plan-card-accent" : ""}`}>
-                {accent && (
-                  <div className="landing-plan-badge">
-                    <Star className="h-3 w-3 fill-current" /> Más popular
-                  </div>
-                )}
-                <div className="mb-6">
-                  <div className="eyebrow mb-2">{name}</div>
-                  <div className="flex items-baseline gap-1">
-                    <span className="text-3xl font-black">{price}</span>
-                    <span className="text-sm text-muted-foreground">{sub}</span>
-                  </div>
-                </div>
-                <ul className="space-y-2.5 mb-8 flex-1">
-                  {features.map((f) => (
-                    <li key={f} className="flex items-center gap-2 text-sm">
-                      <CheckCircle className="h-4 w-4 text-primary shrink-0" />
-                      {f}
-                    </li>
-                  ))}
-                </ul>
-                <Link
-                  to="/auth"
-                  className={accent ? "landing-btn-primary w-full justify-center" : "landing-btn-ghost w-full justify-center"}
-                >
-                  {cta}
-                </Link>
-              </div>
-            ))}
-          </div>
+      {/* ── Licencia ───────────────────────────────────────────── */}
+      <section id="licencia" className="landing-section">
+        <div className="landing-container max-w-3xl text-center">
+          <div className="eyebrow eyebrow-blue mb-3">SOFTWARE LIBRE · LICENCIA MIT</div>
+          <h2 className="landing-section-title">
+            Sin pruebas temporales. <span className="gradient-text">Sin cuotas de licencia.</span>
+          </h2>
+          <p className="landing-section-sub mx-auto">
+            POS-CU puede utilizarse con todas sus funciones, sin límite de tiempo,
+            planes de pago ni suscripciones. Puedes instalarlo, modificarlo y
+            alojarlo en tu propia infraestructura bajo los términos de la licencia MIT.
+          </p>
+          <p className="text-sm text-muted-foreground mt-5">
+            Los proveedores de hosting y servicios externos mantienen sus propias cuotas
+            y condiciones, independientes de la licencia del software.
+          </p>
         </div>
       </section>
 
@@ -394,7 +339,7 @@ export default function Landing() {
               </span>
               <span className="text-muted-foreground text-xs">· Open Source</span>
             </div>
-            <p className="text-xs text-muted-foreground">© 2026 POS S360T Contributors · Apache 2.0</p>
+            <p className="text-xs text-muted-foreground">© 2026 POS S360T Contributors · Licencia MIT</p>
             <Link to="/auth" className="text-sm font-semibold text-primary hover:underline">
               Iniciar sesión →
             </Link>
