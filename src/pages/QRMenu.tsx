@@ -64,6 +64,7 @@ export default function QRMenu() {
   const { branchId } = useParams<{ branchId: string }>();
   const [searchParams] = useSearchParams();
   const tableId = searchParams.get("table") ?? undefined;
+  const qrToken = searchParams.get("token") ?? undefined;
 
   const [menu, setMenu] = useState<{ branch: BranchInfo; categories: Category[] } | null>(null);
   const [loading, setLoading] = useState(true);
@@ -76,6 +77,8 @@ export default function QRMenu() {
 
   // Table occupancy state
   const [tableStatus, setTableStatus] = useState<"free" | "open" | "cashier" | null>(null);
+  const [waiterCallBusy, setWaiterCallBusy] = useState(false);
+  const [waiterCallSent, setWaiterCallSent] = useState(false);
 
   useEffect(() => {
     if (!branchId) return;
@@ -111,6 +114,25 @@ export default function QRMenu() {
         setTableStatus(data.status === "sent_to_cashier" ? "cashier" : "open");
       });
   }, [tableId]);
+
+  const requestWaiter = async () => {
+    if (!branchId || !tableId || !qrToken || waiterCallBusy || waiterCallSent) return;
+    setWaiterCallBusy(true);
+    try {
+      const { error } = await supabase.rpc("request_waiter_call" as any, {
+        _branch_id: branchId,
+        _table_id: tableId,
+        _qr_token: qrToken,
+      } as any);
+      if (error) throw error;
+      setWaiterCallSent(true);
+      toast.success("Avisamos al equipo. Enseguida te atienden.");
+    } catch (error: any) {
+      toast.error(error?.message ?? "No se pudo llamar al camarero");
+    } finally {
+      setWaiterCallBusy(false);
+    }
+  };
 
   const addToCart = (product: Product) => {
     if (isOutOfStock(product)) return;
@@ -235,6 +257,30 @@ export default function QRMenu() {
             <Info className="h-4 w-4 text-blue-600 dark:text-blue-400 shrink-0" />
             <p className="text-xs text-blue-700 dark:text-blue-300">
               Hay un pedido abierto en esta mesa. Tus items se agregarán al pedido en curso.
+            </p>
+          </div>
+        )}
+
+        {/* Llamada al camarero: el QR firmado por mesa es obligatorio. */}
+        {tableId && qrToken && (
+          <div className="px-4 py-2 border-b bg-background">
+            <Button
+              type="button"
+              variant={waiterCallSent ? "secondary" : "outline"}
+              className="w-full"
+              onClick={requestWaiter}
+              disabled={waiterCallBusy || waiterCallSent}
+            >
+              {waiterCallBusy ? (
+                <><Loader2 className="h-4 w-4 mr-2 animate-spin" /> Enviando llamada…</>
+              ) : waiterCallSent ? (
+                <><CheckCircle2 className="h-4 w-4 mr-2" /> Camarero avisado</>
+              ) : (
+                "Llamar al camarero"
+              )}
+            </Button>
+            <p className="text-[11px] text-muted-foreground text-center mt-1">
+              El personal recibirá tu solicitud para esta mesa.
             </p>
           </div>
         )}

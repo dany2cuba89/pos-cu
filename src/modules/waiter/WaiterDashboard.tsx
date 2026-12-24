@@ -6,7 +6,7 @@ import { useTenantContext } from "@/hooks/useTenantContext";
 import { useAuth } from "@/hooks/useAuth";
 import { formatCurrency } from "@/lib/format";
 import {
-  Plus, Bike, ScanLine, Receipt, Users, UtensilsCrossed,
+  Plus, Bike, ScanLine, Receipt, Users, UtensilsCrossed, BellRing,
   ChevronRight, X, Send, AlertTriangle, CheckCircle2,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -234,6 +234,35 @@ export default function WaiterDashboard() {
     },
   });
 
+  const { data: waiterCalls } = useQuery({
+    queryKey: ["waiter-calls-open", branchId],
+    enabled: !!branchId,
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("waiter_calls" as any)
+        .select("id, status, created_at, table_id, tables(name)")
+        .eq("branch_id", branchId!)
+        .in("status", ["pending", "accepted"])
+        .order("created_at", { ascending: true });
+      if (error) throw error;
+      return (data ?? []) as any[];
+    },
+  });
+
+  const updateWaiterCall = async (callId: string, status: "accepted" | "attended") => {
+    const expectedStatus = status === "accepted" ? "pending" : "accepted";
+    const { data, error } = await supabase
+      .from("waiter_calls" as any)
+      .update({ status } as any)
+      .eq("id", callId)
+      .eq("status", expectedStatus)
+      .select("id")
+      .single();
+    if (error || !data) return toast.error(error?.message ?? "La llamada ya fue actualizada por otro empleado");
+    qc.invalidateQueries({ queryKey: ["waiter-calls-open", branchId] });
+    toast.success(status === "accepted" ? "Llamada tomada" : "Solicitud atendida");
+  };
+
   useEffect(() => {
     if (!branchId) return;
     const ch = supabase
@@ -241,6 +270,9 @@ export default function WaiterDashboard() {
       .on("postgres_changes", { event: "*", schema: "public", table: "table_orders", filter: `branch_id=eq.${branchId}` }, () => {
         qc.invalidateQueries({ queryKey: ["waiter-orders-open"] });
         qc.invalidateQueries({ queryKey: ["waiter-tables"] });
+      })
+      .on("postgres_changes", { event: "*", schema: "public", table: "waiter_calls", filter: `branch_id=eq.${branchId}` }, () => {
+        qc.invalidateQueries({ queryKey: ["waiter-calls-open", branchId] });
       })
       .subscribe();
     return () => { supabase.removeChannel(ch); };
@@ -346,6 +378,48 @@ export default function WaiterDashboard() {
           </Link>
         ))}
       </div>
+
+      {/* ── QR waiter calls ───────────────────────────────── */}
+      <section className="px-4 py-2">
+        <div className="flex items-center justify-between mb-2">
+          <div className="flex items-center gap-2">
+            <BellRing className="h-4 w-4 text-amber-500" />
+            <h2 className="text-sm font-semibold">Llamadas desde QR</h2>
+          </div>
+          {(waiterCalls ?? []).length > 0 && (
+            <span className="s-pill s-pill-warn">{waiterCalls!.length} pendientes</span>
+          )}
+        </div>
+        {(waiterCalls ?? []).length === 0 ? (
+          <div className="rounded-xl border border-dashed border-border px-3 py-3 text-xs text-muted-foreground">
+            No hay solicitudes de atención pendientes.
+          </div>
+        ) : (
+          <div className="space-y-2">
+            {waiterCalls!.map((call: any) => (
+              <div key={call.id} className="rounded-xl border border-amber-500/30 bg-amber-500/5 p-3 flex items-center justify-between gap-3">
+                <div className="min-w-0">
+                  <div className="font-semibold text-sm truncate">
+                    Mesa {call.tables?.name ?? "—"}
+                  </div>
+                  <div className="text-[11px] text-muted-foreground">
+                    {call.status === "pending" ? "Solicita un camarero" : "Un camarero tomó la llamada"} · {new Date(call.created_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
+                  </div>
+                </div>
+                {call.status === "pending" ? (
+                  <button type="button" className="btn btn-primary h-9 px-3 rounded-lg text-xs shrink-0" onClick={() => updateWaiterCall(call.id, "accepted")}>
+                    Tomar
+                  </button>
+                ) : (
+                  <button type="button" className="btn btn-ghost h-9 px-3 rounded-lg text-xs shrink-0 border border-border" onClick={() => updateWaiterCall(call.id, "attended")}>
+                    Atendida
+                  </button>
+                )}
+              </div>
+            ))}
+          </div>
+        )}
+      </section>
 
       {/* ── Tab selector ─────────────────────────────────── */}
       <div className="px-4 pb-2 flex gap-2">

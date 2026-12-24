@@ -1,3 +1,4 @@
+-- Optional manual demo seed. Do not run automatically in production.
 -- ═══════════════════════════════════════════════════════════════════════════════
 -- Tenant seed: La Panadería
 -- Instancia de producción desplegada en Dokploy, proyecto poss360t.

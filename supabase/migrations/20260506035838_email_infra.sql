@@ -39,23 +39,23 @@ ALTER TABLE public.email_send_log ENABLE ROW LEVEL SECURITY;
 
 DO $$ BEGIN
   CREATE POLICY "Service role can read send log"
-    ON public.email_send_log FOR SELECT
-    USING (auth.role() = 'service_role');
+    ON public.email_send_log FOR SELECT TO service_role
+    USING (true);
 EXCEPTION WHEN duplicate_object THEN NULL;
 END $$;
 
 DO $$ BEGIN
   CREATE POLICY "Service role can insert send log"
-    ON public.email_send_log FOR INSERT
-    WITH CHECK (auth.role() = 'service_role');
+    ON public.email_send_log FOR INSERT TO service_role
+    WITH CHECK (true);
 EXCEPTION WHEN duplicate_object THEN NULL;
 END $$;
 
 DO $$ BEGIN
   CREATE POLICY "Service role can update send log"
-    ON public.email_send_log FOR UPDATE
-    USING (auth.role() = 'service_role')
-    WITH CHECK (auth.role() = 'service_role');
+    ON public.email_send_log FOR UPDATE TO service_role
+    USING (true)
+    WITH CHECK (true);
 EXCEPTION WHEN duplicate_object THEN NULL;
 END $$;
 
@@ -118,9 +118,9 @@ ALTER TABLE public.email_send_state ENABLE ROW LEVEL SECURITY;
 
 DO $$ BEGIN
   CREATE POLICY "Service role can manage send state"
-    ON public.email_send_state FOR ALL
-    USING (auth.role() = 'service_role')
-    WITH CHECK (auth.role() = 'service_role');
+    ON public.email_send_state FOR ALL TO service_role
+    USING (true)
+    WITH CHECK (true);
 EXCEPTION WHEN duplicate_object THEN NULL;
 END $$;
 
@@ -130,7 +130,7 @@ END $$;
 -- are never lost if the queue was dropped (extension upgrade, restore, etc.).
 CREATE OR REPLACE FUNCTION public.enqueue_email(queue_name TEXT, payload JSONB)
 RETURNS BIGINT
-LANGUAGE plpgsql SECURITY DEFINER
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp
 AS $$
 BEGIN
   RETURN pgmq.send(queue_name, payload);
@@ -142,7 +142,7 @@ $$;
 
 CREATE OR REPLACE FUNCTION public.read_email_batch(queue_name TEXT, batch_size INT, vt INT)
 RETURNS TABLE(msg_id BIGINT, read_ct INT, message JSONB)
-LANGUAGE plpgsql SECURITY DEFINER
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp
 AS $$
 BEGIN
   RETURN QUERY SELECT r.msg_id, r.read_ct, r.message FROM pgmq.read(queue_name, vt, batch_size) r;
@@ -154,7 +154,7 @@ $$;
 
 CREATE OR REPLACE FUNCTION public.delete_email(queue_name TEXT, message_id BIGINT)
 RETURNS BOOLEAN
-LANGUAGE plpgsql SECURITY DEFINER
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp
 AS $$
 BEGIN
   RETURN pgmq.delete(queue_name, message_id);
@@ -167,7 +167,7 @@ CREATE OR REPLACE FUNCTION public.move_to_dlq(
   source_queue TEXT, dlq_name TEXT, message_id BIGINT, payload JSONB
 )
 RETURNS BIGINT
-LANGUAGE plpgsql SECURITY DEFINER
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp
 AS $$
 DECLARE new_id BIGINT;
 BEGIN
@@ -192,16 +192,16 @@ $$;
 
 -- Restrict queue RPC wrappers to service_role only (SECURITY DEFINER runs as owner,
 -- so without this any authenticated user could manipulate the email queues)
-REVOKE EXECUTE ON FUNCTION public.enqueue_email(TEXT, JSONB) FROM PUBLIC;
+REVOKE EXECUTE ON FUNCTION public.enqueue_email(TEXT, JSONB) FROM PUBLIC, authenticated;
 GRANT EXECUTE ON FUNCTION public.enqueue_email(TEXT, JSONB) TO service_role;
 
-REVOKE EXECUTE ON FUNCTION public.read_email_batch(TEXT, INT, INT) FROM PUBLIC;
+REVOKE EXECUTE ON FUNCTION public.read_email_batch(TEXT, INT, INT) FROM PUBLIC, authenticated;
 GRANT EXECUTE ON FUNCTION public.read_email_batch(TEXT, INT, INT) TO service_role;
 
-REVOKE EXECUTE ON FUNCTION public.delete_email(TEXT, BIGINT) FROM PUBLIC;
+REVOKE EXECUTE ON FUNCTION public.delete_email(TEXT, BIGINT) FROM PUBLIC, authenticated;
 GRANT EXECUTE ON FUNCTION public.delete_email(TEXT, BIGINT) TO service_role;
 
-REVOKE EXECUTE ON FUNCTION public.move_to_dlq(TEXT, TEXT, BIGINT, JSONB) FROM PUBLIC;
+REVOKE EXECUTE ON FUNCTION public.move_to_dlq(TEXT, TEXT, BIGINT, JSONB) FROM PUBLIC, authenticated;
 GRANT EXECUTE ON FUNCTION public.move_to_dlq(TEXT, TEXT, BIGINT, JSONB) TO service_role;
 
 -- Suppressed emails table (tracks unsubscribes, bounces, complaints)
@@ -219,15 +219,15 @@ ALTER TABLE public.suppressed_emails ENABLE ROW LEVEL SECURITY;
 
 DO $$ BEGIN
   CREATE POLICY "Service role can read suppressed emails"
-    ON public.suppressed_emails FOR SELECT
-    USING (auth.role() = 'service_role');
+    ON public.suppressed_emails FOR SELECT TO service_role
+    USING (true);
 EXCEPTION WHEN duplicate_object THEN NULL;
 END $$;
 
 DO $$ BEGIN
   CREATE POLICY "Service role can insert suppressed emails"
-    ON public.suppressed_emails FOR INSERT
-    WITH CHECK (auth.role() = 'service_role');
+    ON public.suppressed_emails FOR INSERT TO service_role
+    WITH CHECK (true);
 EXCEPTION WHEN duplicate_object THEN NULL;
 END $$;
 
@@ -247,23 +247,23 @@ ALTER TABLE public.email_unsubscribe_tokens ENABLE ROW LEVEL SECURITY;
 
 DO $$ BEGIN
   CREATE POLICY "Service role can read tokens"
-    ON public.email_unsubscribe_tokens FOR SELECT
-    USING (auth.role() = 'service_role');
+    ON public.email_unsubscribe_tokens FOR SELECT TO service_role
+    USING (true);
 EXCEPTION WHEN duplicate_object THEN NULL;
 END $$;
 
 DO $$ BEGIN
   CREATE POLICY "Service role can insert tokens"
-    ON public.email_unsubscribe_tokens FOR INSERT
-    WITH CHECK (auth.role() = 'service_role');
+    ON public.email_unsubscribe_tokens FOR INSERT TO service_role
+    WITH CHECK (true);
 EXCEPTION WHEN duplicate_object THEN NULL;
 END $$;
 
 DO $$ BEGIN
   CREATE POLICY "Service role can mark tokens as used"
-    ON public.email_unsubscribe_tokens FOR UPDATE
-    USING (auth.role() = 'service_role')
-    WITH CHECK (auth.role() = 'service_role');
+    ON public.email_unsubscribe_tokens FOR UPDATE TO service_role
+    USING (true)
+    WITH CHECK (true);
 EXCEPTION WHEN duplicate_object THEN NULL;
 END $$;
 

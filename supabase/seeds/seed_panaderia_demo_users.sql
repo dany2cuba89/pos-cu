@@ -1,3 +1,4 @@
+-- Optional manual demo seed. Do not run automatically in production.
 -- ═══════════════════════════════════════════════════════════════════════════════
 -- Usuarios demo por rol — instancia panadería
 -- Contraseña común: Demo2026!   (owner: CambiarEsta2026!)
