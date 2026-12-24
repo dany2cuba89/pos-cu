@@ -101,6 +101,17 @@ export default function Inventory() {
     },
   });
 
+  const { data: units = [] } = useQuery({
+    queryKey: ["units", tenantId],
+    enabled: !!tenantId,
+    queryFn: async () => {
+      const { data, error } = await supabase.from("units")
+        .select("id, code, name, category").eq("tenant_id", tenantId!).order("category").order("name");
+      if (error) throw error;
+      return data ?? [];
+    },
+  });
+
   const { data: catalogProducts } = useQuery({
     queryKey: ["inventory-catalog-products", tenantId],
     enabled: !!tenantId,
@@ -506,7 +517,32 @@ export default function Inventory() {
                     </div>
 
                     {/* Unit */}
-                    <div className="h-meta">{s.products?.unit_code ?? "—"}</div>
+                    <div>
+                      {units.length > 0 ? (
+                        <Select
+                          value={s.products?.unit_id ?? (units.find((u: any) => u.code === s.products?.unit_code)?.id ?? "none")}
+                          onValueChange={async (unitId) => {
+                            const selected = units.find((u: any) => u.id === unitId);
+                            if (!selected) return;
+                            const { error } = await supabase.from("products").update({
+                              unit_id: selected.id, unit_code: selected.code,
+                            }).eq("id", s.product_id).eq("tenant_id", tenantId!);
+                            if (error) return toast.error(error.message);
+                            toast.success(`Unidad actualizada: ${selected.code}`);
+                            qc.invalidateQueries({ queryKey: ["stocks"] });
+                            qc.invalidateQueries({ queryKey: ["products"] });
+                            qc.invalidateQueries({ queryKey: ["inventory-catalog-products"] });
+                          }}
+                        >
+                          <SelectTrigger className="h-8 w-24 text-xs"><SelectValue placeholder={s.products?.unit_code ?? "Unidad"} /></SelectTrigger>
+                          <SelectContent>
+                            {units.map((unit: any) => (
+                              <SelectItem key={unit.id} value={unit.id}>{unit.name} ({unit.code})</SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                      ) : <span className="h-meta">{s.products?.unit_code ?? "—"}</span>}
+                    </div>
 
                     {/* Status badge */}
                     <div>
