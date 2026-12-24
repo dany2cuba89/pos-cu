@@ -4,13 +4,13 @@ import {
   LayoutDashboard, ShoppingCart, Package, Boxes, ChefHat, Factory,
   Wallet, Receipt, Users, Calendar, BarChart3, Settings, Store,
   Bike, UtensilsCrossed, UserRound, Truck,
-  LogOut, ChevronRight, Sparkles, Bot,
+  LogOut, ChevronRight, Bot,
 } from "lucide-react";
 import {
   Sidebar, SidebarContent, useSidebar,
 } from "@/components/ui/sidebar";
 import { useTenantContext } from "@/hooks/useTenantContext";
-import { canAccessRoles, type AppRole } from "@/lib/roles";
+import { canAccessRoles, ROLE_LABEL, type AppRole } from "@/lib/roles";
 import { useWhatsAppNotifs } from "@/contexts/WhatsAppNotifsContext";
 import { cn } from "@/lib/utils";
 import { signOutFully } from "@/lib/signOut";
@@ -44,6 +44,7 @@ const sections: Section[] = [
       { title: "Caja",        url: "/cash",           icon: Wallet,          roles: ["owner","admin","manager","cashier"] },
       { title: "Ventas",      url: "/sales",          icon: Receipt,         roles: ["owner","admin","manager","cashier"] },
       { title: "Clientes",    url: "/customers",      icon: UserRound,       roles: ["owner","admin","manager","cashier"] },
+      { title: "WhatsApp",     url: "/whatsapp",        icon: Bot,              roles: ["owner","admin","manager","cashier"] },
     ],
   },
   {
@@ -176,28 +177,6 @@ export function AppSidebar() {
               })}
             </nav>
 
-            {/* Plan card (only expanded) */}
-            {!collapsed && (
-              <div className="glass-thin g-sb-plan">
-                <div className="g-sb-plan-row">
-                  <div className="g-sb-plan-orb">
-                    <Sparkles size={14} color="white" />
-                  </div>
-                  <div>
-                    <div className="g-sb-plan-title">Plan Premium</div>
-                    <div className="g-sb-plan-sub">Tu plan está activo</div>
-                  </div>
-                </div>
-                <button
-                  type="button"
-                  className="g-sb-plan-btn"
-                  onClick={() => navigate("/settings")}
-                >
-                  Ver beneficios <ChevronRight size={12} />
-                </button>
-              </div>
-            )}
-
             {/* User / logout */}
             <div className={cn("glass-thin g-sb-nav-item g-sb-user-row", collapsed && "g-sb-nav-item-collapsed")}>
               <div className="g-sb-user-avatar">{initials}</div>
@@ -205,7 +184,7 @@ export function AppSidebar() {
                 <>
                   <div className="flex-1 min-w-0">
                     <div className="g-sb-user-name truncate">{branchName}</div>
-                    <div className="g-sb-user-sub">{userRole}</div>
+                    <div className="g-sb-user-sub">{ROLE_LABEL[userRole as AppRole] ?? userRole}</div>
                   </div>
                   <button
                     type="button"
