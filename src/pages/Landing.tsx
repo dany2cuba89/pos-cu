@@ -106,7 +106,7 @@ export default function Landing() {
               Iniciar sesión
             </Link>
             <Link to="/auth" className="landing-btn-primary">
-              Empezar gratis <ArrowRight className="h-4 w-4" />
+              Acceder <ArrowRight className="h-4 w-4" />
             </Link>
           </div>
         </div>
@@ -144,19 +144,14 @@ export default function Landing() {
           {/* CTAs */}
           <div className="flex flex-col sm:flex-row items-center justify-center gap-3 mt-8">
             <Link to="/auth" className="landing-btn-primary landing-btn-lg">
-              Empezar gratis — sin tarjeta <ArrowRight className="h-4 w-4" />
+              Acceder al sistema <ArrowRight className="h-4 w-4" />
             </Link>
             <a href="#features" className="landing-btn-ghost landing-btn-lg">
               Ver funciones
             </a>
           </div>
 
-          {/* Social proof */}
-          <div className="flex items-center justify-center gap-6 mt-10 text-sm text-muted-foreground flex-wrap">
-            <span className="flex items-center gap-1.5"><CheckCircle className="h-4 w-4 text-primary" /> Sin tarjeta requerida</span>
-            <span className="flex items-center gap-1.5"><CheckCircle className="h-4 w-4 text-primary" /> Sin período de prueba</span>
-            <span className="flex items-center gap-1.5"><CheckCircle className="h-4 w-4 text-primary" /> Sin suscripción ni caducidad</span>
-          </div>
+
         </div>
       </section>
 
@@ -236,7 +231,7 @@ export default function Landing() {
                 ))}
               </ul>
               <Link to="/auth" className="landing-btn-primary landing-btn-lg mt-8 inline-flex">
-                Ver demo <ArrowRight className="h-4 w-4" />
+                Acceder al sistema <ArrowRight className="h-4 w-4" />
               </Link>
             </div>
 
@@ -297,12 +292,11 @@ export default function Landing() {
         <div className="landing-container max-w-3xl text-center">
           <div className="eyebrow eyebrow-blue mb-3">SOFTWARE LIBRE · LICENCIA MIT</div>
           <h2 className="landing-section-title">
-            Sin pruebas temporales. <span className="gradient-text">Sin cuotas de licencia.</span>
+            Software libre. <span className="gradient-text">Licencia MIT.</span>
           </h2>
           <p className="landing-section-sub mx-auto">
-            POS-CU puede utilizarse con todas sus funciones, sin límite de tiempo,
-            planes de pago ni suscripciones. Puedes instalarlo, modificarlo y
-            alojarlo en tu propia infraestructura bajo los términos de la licencia MIT.
+            POS-CU es software libre. Puedes instalarlo, modificarlo y alojarlo
+            en tu propia infraestructura bajo los términos de la licencia MIT.
           </p>
           <p className="text-sm text-muted-foreground mt-5">
             Los proveedores de hosting y servicios externos mantienen sus propias cuotas
@@ -316,15 +310,34 @@ export default function Landing() {
         <div className="landing-container text-center relative z-10">
           <div className="eyebrow mb-4">¿LISTO PARA EMPEZAR?</div>
           <h2 className="landing-section-title mb-4">
-            Empieza hoy —<br />
-            <span className="gradient-text">gratis, sin tarjeta.</span>
+            Gestiona tu negocio<br />
+            <span className="gradient-text">con POS-CU.</span>
           </h2>
           <p className="landing-section-sub mb-8">
-            Configura tu primer negocio en menos de 5 minutos.
+            Accede a tu cuenta para continuar trabajando con tu negocio.
           </p>
           <Link to="/auth" className="landing-btn-primary landing-btn-lg">
-            Crear cuenta gratis <ArrowRight className="h-4 w-4" />
+            Iniciar sesión <ArrowRight className="h-4 w-4" />
           </Link>
+        </div>
+      </section>
+
+      {/* ── Contacto ──────────────────────────────────────────── */}
+      <section id="contacto" className="landing-section">
+        <div className="landing-container max-w-3xl text-center">
+          <div className="eyebrow eyebrow-blue mb-3">CONTACTO</div>
+          <h2 className="landing-section-title mb-4">
+            ¿Necesitas información o asistencia?
+          </h2>
+          <p className="landing-section-sub mx-auto mb-6">
+            Escríbeme directamente y te responderé por correo electrónico.
+          </p>
+          <a
+            href="mailto:dany2cuba89@gmail.com"
+            className="landing-btn-primary landing-btn-lg inline-flex"
+          >
+            dany2cuba89@gmail.com <ArrowRight className="h-4 w-4" />
+          </a>
         </div>
       </section>
 
@@ -340,9 +353,9 @@ export default function Landing() {
               <span className="text-muted-foreground text-xs">· Open Source</span>
             </div>
             <p className="text-xs text-muted-foreground">© 2026 POS S360T Contributors · Licencia MIT</p>
-            <Link to="/auth" className="text-sm font-semibold text-primary hover:underline">
-              Iniciar sesión →
-            </Link>
+            <a href="mailto:dany2cuba89@gmail.com" className="text-sm font-semibold text-primary hover:underline">
+              Contacto
+            </a>
           </div>
         </div>
       </footer>
