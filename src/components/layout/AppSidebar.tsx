@@ -129,9 +129,9 @@ export function AppSidebar() {
               {!collapsed && (
                 <div>
                   <div className="g-sb-brand-name">
-                    POS<span>-S360T</span>
+                    BARYKA
                   </div>
-                  <div className="g-sb-brand-sub">POS / ERP Omnicanal</div>
+                  <div className="g-sb-brand-sub">Punto de venta</div>
                 </div>
               )}
             </div>
