@@ -6,13 +6,8 @@ import { useDevMode } from "@/hooks/useDevMode";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
-import {
-  Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
-} from "@/components/ui/select";
 import { toast } from "sonner";
 import { Save, FlaskConical } from "lucide-react";
-
-const CURRENCIES = ["COP", "USD", "MXN", "ARS", "EUR", "PEN", "CLP", "BRL"];
 
 export default function BusinessSettings() {
   const { tenantId, hasRole } = useTenantContext();
@@ -26,7 +21,7 @@ export default function BusinessSettings() {
     queryFn: async () => {
       const { data, error } = await supabase
         .from("tenants")
-        .select("id, name, currency, tax_rate")
+        .select("id, name")
         .eq("id", tenantId!)
         .single();
       if (error) throw error;
@@ -34,28 +29,18 @@ export default function BusinessSettings() {
     },
   });
 
-  const [form, setForm] = useState({ name: "", currency: "COP", tax_rate: 19 });
+  const [name, setName] = useState("");
 
   useEffect(() => {
-    if (tenant) {
-      setForm({
-        name: tenant.name ?? "",
-        currency: tenant.currency ?? "COP",
-        tax_rate: Number(tenant.tax_rate ?? 0),
-      });
-    }
+    if (tenant) setName(tenant.name ?? "");
   }, [tenant]);
 
   const save = async () => {
     if (!tenantId) return;
-    if (!form.name.trim()) return toast.error("El nombre es requerido");
+    if (!name.trim()) return toast.error("El nombre es requerido");
     const { error } = await supabase
       .from("tenants")
-      .update({
-        name: form.name.trim(),
-        currency: form.currency,
-        tax_rate: form.tax_rate,
-      })
+      .update({ name: name.trim() })
       .eq("id", tenantId);
     if (error) return toast.error(error.message);
     toast.success("Datos del negocio actualizados");
@@ -69,43 +54,23 @@ export default function BusinessSettings() {
     <div className="space-y-6">
       <div className="glass p-6 rounded-2xl max-w-2xl space-y-5">
         <div className="space-y-1.5">
-          <Label>Nombre del bar</Label>
+          <Label>Nombre del negocio</Label>
           <Input
-            placeholder="Mi Bar"
-            value={form.name}
+            placeholder="Mi negocio"
+            value={name}
             disabled={!canEdit}
-            onChange={(e) => setForm({ ...form, name: e.target.value })}
+            onChange={(e) => setName(e.target.value)}
           />
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          <div className="space-y-1.5">
-            <Label>Moneda</Label>
-            <Select
-              value={form.currency}
-              disabled={!canEdit}
-              onValueChange={(v) => setForm({ ...form, currency: v })}
-            >
-              <SelectTrigger><SelectValue /></SelectTrigger>
-              <SelectContent>
-                {CURRENCIES.map((c) => (
-                  <SelectItem key={c} value={c}>{c}</SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+        <div className="space-y-1.5">
+          <Label>Moneda de operación</Label>
+          <div className="rounded-md border border-input bg-muted/40 px-3 py-2 text-sm font-medium">
+            CUP — Peso cubano
           </div>
-          <div className="space-y-1.5">
-            <Label>IVA por defecto (%)</Label>
-            <Input
-              type="number"
-              min={0}
-              max={100}
-              step="0.01"
-              disabled={!canEdit}
-              value={form.tax_rate}
-              onChange={(e) => setForm({ ...form, tax_rate: Number(e.target.value) })}
-            />
-          </div>
+          <p className="h-meta">
+            Moneda configurada para las operaciones de esta instancia en Cuba.
+          </p>
         </div>
 
         {canEdit ? (
