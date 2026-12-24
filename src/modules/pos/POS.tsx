@@ -753,6 +753,7 @@ export default function POS() {
           reasonDisabled={isPos && !openSession ? "Abre caja para cobrar" : undefined}
           onCharge={() => setPaymentOpen(true)}
           onSendToTable={channel === "tables" ? handleSendToTable : undefined}
+          stockMap={stockMap}
         />
       </div>
 
