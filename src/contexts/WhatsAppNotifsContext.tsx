@@ -20,6 +20,7 @@ export function useWhatsAppNotifs() {
 
 export function WhatsAppNotifsProvider({ children }: { children: React.ReactNode }) {
   const { tenantId } = useTenantContext();
+  const navigate = useNavigate();
   const [unreadCount, setUnreadCount] = useState(0);
 
   useEffect(() => {
