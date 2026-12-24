@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, Link } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
@@ -202,13 +202,15 @@ export default function WaiterDashboard() {
 
   const [activeTab, setActiveTab] = useState<"mesas" | "comandas">("mesas");
   const [drawerTable, setDrawerTable] = useState<any | null>(null);
+  const seenOrderItemsRef = useRef<Set<string> | null>(null);
+  const audioContextRef = useRef<AudioContext | null>(null);
 
   const branchName = branches.find((b) => b.id === branchId)?.name ?? "—";
 
   const { data: tables } = useQuery({
     queryKey: ["waiter-tables", tenantId, branchId],
     enabled: !!tenantId && !!branchId,
-    refetchInterval: 15000,
+    refetchInterval: 5000,
     queryFn: async () => {
       const { data, error } = await supabase
         .from("tables").select("*")
@@ -219,16 +221,17 @@ export default function WaiterDashboard() {
     },
   });
 
-  const { data: openOrders } = useQuery({
+  const { data: openOrders, isFetchedAfterMount: ordersFetchedAfterMount } = useQuery({
     queryKey: ["waiter-orders-open", branchId],
     enabled: !!branchId,
-    refetchInterval: 10000,
+    refetchInterval: 2500,
     queryFn: async () => {
       const { data, error } = await supabase
         .from("table_orders")
         .select("*, tables(name, capacity), table_order_items(id, status, quantity, unit_price, product_name, products(name))")
         .eq("branch_id", branchId!)
-        .in("status", ["open", "sent_to_cashier"]);
+        .in("status", ["open", "sent_to_cashier"])
+        .order("opened_at", { ascending: true });
       if (error) throw error;
       return data ?? [];
     },
@@ -268,15 +271,99 @@ export default function WaiterDashboard() {
     const ch = supabase
       .channel(`waiter-orders-rt-${branchId}`)
       .on("postgres_changes", { event: "*", schema: "public", table: "table_orders", filter: `branch_id=eq.${branchId}` }, () => {
-        qc.invalidateQueries({ queryKey: ["waiter-orders-open"] });
-        qc.invalidateQueries({ queryKey: ["waiter-tables"] });
+        qc.invalidateQueries({ queryKey: ["waiter-orders-open", branchId] });
+        qc.invalidateQueries({ queryKey: ["waiter-tables", tenantId, branchId] });
+      })
+      .on("postgres_changes", { event: "INSERT", schema: "public", table: "table_order_items", filter: `tenant_id=eq.${tenantId}` }, () => {
+        qc.invalidateQueries({ queryKey: ["waiter-orders-open", branchId] });
       })
       .on("postgres_changes", { event: "*", schema: "public", table: "waiter_calls", filter: `branch_id=eq.${branchId}` }, () => {
         qc.invalidateQueries({ queryKey: ["waiter-calls-open", branchId] });
       })
       .subscribe();
     return () => { supabase.removeChannel(ch); };
-  }, [branchId, qc]);
+  }, [tenantId, branchId, qc]);
+
+  // Unlock browser audio after the first real user gesture. Browsers block
+  // unsolicited audio until the waiter has interacted with the page.
+  useEffect(() => {
+    const unlockAudio = () => {
+      const AudioContextCtor = window.AudioContext;
+      if (!AudioContextCtor) return;
+      if (!audioContextRef.current) audioContextRef.current = new AudioContextCtor();
+      if (audioContextRef.current.state === "suspended") {
+        void audioContextRef.current.resume();
+      }
+    };
+    window.addEventListener("pointerdown", unlockAudio);
+    window.addEventListener("keydown", unlockAudio);
+    return () => {
+      window.removeEventListener("pointerdown", unlockAudio);
+      window.removeEventListener("keydown", unlockAudio);
+    };
+  }, []);
+
+  const playOrderAlert = () => {
+    const ctx = audioContextRef.current;
+    if (!ctx || ctx.state !== "running") return;
+    const now = ctx.currentTime;
+    [0, 0.22].forEach((offset) => {
+      const oscillator = ctx.createOscillator();
+      const gain = ctx.createGain();
+      oscillator.type = "sine";
+      oscillator.frequency.setValueAtTime(880, now + offset);
+      gain.gain.setValueAtTime(0.0001, now + offset);
+      gain.gain.exponentialRampToValueAtTime(0.22, now + offset + 0.015);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + offset + 0.16);
+      oscillator.connect(gain);
+      gain.connect(ctx.destination);
+      oscillator.start(now + offset);
+      oscillator.stop(now + offset + 0.17);
+    });
+  };
+
+  // Compare item IDs, not only order IDs: a QR order can append products to
+  // an already-open table order without inserting a new table_orders row.
+  useEffect(() => {
+    if (!openOrders || !ordersFetchedAfterMount) return;
+    const currentIds = new Set<string>();
+    const additions: Array<{ order: any; item: any }> = [];
+    for (const order of openOrders as any[]) {
+      for (const item of order.table_order_items ?? []) {
+        if (!item.id) continue;
+        currentIds.add(item.id);
+        if (seenOrderItemsRef.current && !seenOrderItemsRef.current.has(item.id)) {
+          additions.push({ order, item });
+        }
+      }
+    }
+    if (seenOrderItemsRef.current === null) {
+      seenOrderItemsRef.current = currentIds;
+      return;
+    }
+    seenOrderItemsRef.current = currentIds;
+    if (additions.length === 0) return;
+
+    const byOrder = new Map<string, { order: any; items: any[] }>();
+    for (const addition of additions) {
+      const group = byOrder.get(addition.order.id) ?? { order: addition.order, items: [] };
+      group.items.push(addition.item);
+      byOrder.set(addition.order.id, group);
+    }
+    for (const { order, items } of byOrder.values()) {
+      const tableName = order.tables?.name ?? "Mesa";
+      const itemNames = items.map((item: any) => {
+        const name = item.product_name ?? item.products?.name ?? "Artículo";
+        return `${item.quantity ?? 1}× ${name}`;
+      }).join(", ");
+      toast("🔔 Nuevo pedido recibido", {
+        description: `${tableName} · ${itemNames}`,
+        duration: 10000,
+        action: { label: "Ver comanda", onClick: () => navigate(`/tables/${order.id}`) },
+      });
+      playOrderAlert();
+    }
+  }, [openOrders, ordersFetchedAfterMount, navigate]);
 
   const orderByTable = useMemo(() => {
     const m: Record<string, any> = {};
@@ -300,7 +387,7 @@ export default function WaiterDashboard() {
 
   const myTables    = (tables ?? []).filter((t: any) => t.assigned_waiter_id === user.id);
   const myOrders    = (openOrders ?? []).filter(
-    (o: any) => o.waiter_id === user.id || myTables.some((t: any) => t.id === o.table_id),
+    (o: any) => o.waiter_id === user.id || myTables.some((t: any) => t.id === o.table_id) || String(o.notes ?? "").includes("[QR]"),
   );
   const occupiedCount  = (tables ?? []).filter((t: any) => orderByTable[t.id]).length;
   const attentionCount = (openOrders ?? []).filter((o: any) => {
@@ -312,15 +399,17 @@ export default function WaiterDashboard() {
   const openTable = async (tableId: string) => {
     const existing = orderByTable[tableId];
     if (existing) { navigate(`/tables/${existing.id}`); return; }
-    const { data, error } = await supabase.from("table_orders").insert({
-      tenant_id: tenantId, branch_id: branchId, table_id: tableId,
-      waiter_id: user.id, status: "open",
-    }).select().single();
-    if (error) return toast.error(error.message);
-    await supabase.from("tables").update({ status: "occupied" }).eq("id", tableId);
-    qc.invalidateQueries({ queryKey: ["waiter-orders-open"] });
-    qc.invalidateQueries({ queryKey: ["waiter-tables"] });
-    navigate(`/tables/${data.id}`);
+    // The database function locks the table row and reuses any QR-created
+    // open order instead of creating a competing empty order.
+    const { data, error } = await supabase.rpc("open_table_order" as any, {
+      _table_id: tableId,
+    } as any);
+    if (error || !data) return toast.error(error?.message ?? "No se pudo abrir la mesa");
+    await Promise.all([
+      qc.invalidateQueries({ queryKey: ["waiter-orders-open", branchId] }),
+      qc.invalidateQueries({ queryKey: ["waiter-tables", tenantId, branchId] }),
+    ]);
+    navigate(`/tables/${data}`);
   };
 
   const drawerOrder = drawerTable ? orderByTable[drawerTable.id] : null;
