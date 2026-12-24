@@ -12,7 +12,7 @@ export function QROrderAlerts() {
   const qc = useQueryClient();
   const navigate = useNavigate();
   const seenItems = useRef<Set<string> | null>(null);
-  const seenCalls = useRef<Set<string> | null>(null);
+  const seenCalls = useRef<Map<string, boolean> | null>(null);
   const audio = useRef<AudioContext | null>(null);
   const [soundEnabled, setSoundEnabled] = useState(() => {
     try { return localStorage.getItem("baryka-qr-sound") === "on"; } catch { return false; }
@@ -183,9 +183,14 @@ export function QROrderAlerts() {
   }, [orders, navigate, soundEnabled]);
 
   useEffect(() => {
-    const current = new Set((waiterCalls as any[]).map((call) => call.id));
+    const current = new Map<string, boolean>((waiterCalls as any[]).map((call) => [call.id, !!call.is_bill_request]));
     if (seenCalls.current === null) { seenCalls.current = current; return; }
-    const fresh = (waiterCalls as any[]).filter((call) => !seenCalls.current!.has(call.id) && call.status === "pending");
+    const fresh = (waiterCalls as any[]).filter((call) => {
+      const previousBillFlag = seenCalls.current!.get(call.id);
+      return previousBillFlag === undefined
+        ? call.status === "pending"
+        : call.is_bill_request && !previousBillFlag;
+    });
     seenCalls.current = current;
     for (const call of fresh) {
       const tableName = call.tables?.name ?? "Mesa";
