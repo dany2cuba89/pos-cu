@@ -1974,6 +1974,7 @@ export type Database = {
       }
       units: {
         Row: {
+          category: string
           code: string
           created_at: string
           id: string
@@ -1981,6 +1982,7 @@ export type Database = {
           tenant_id: string
         }
         Insert: {
+          category?: string
           code: string
           created_at?: string
           id?: string
@@ -1988,6 +1990,7 @@ export type Database = {
           tenant_id: string
         }
         Update: {
+          category?: string
           code?: string
           created_at?: string
           id?: string
