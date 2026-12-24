@@ -33,10 +33,10 @@ export default defineConfig(async ({ mode }) => {
           enabled: false,
         },
         manifest: {
-          name: "POS S360T",
-          short_name: "POS S360T",
+          name: "BARYKA",
+          short_name: "BARYKA",
           description:
-            "Multi-branch POS system. Sales, cash register, inventory, production, and reports.",
+            "Punto de venta y gestión comercial para restaurantes y comercios.",
           theme_color: "#1469A1",
           background_color: "#ffffff",
           display: "standalone",
@@ -46,21 +46,21 @@ export default defineConfig(async ({ mode }) => {
           lang: "es",
           icons: [
             {
-              src: "/pwa-192x192.png",
+              src: "/baryka-icon.svg",
               sizes: "192x192",
-              type: "image/png",
+              type: "image/svg+xml",
               purpose: "any",
             },
             {
-              src: "/pwa-512x512.png",
+              src: "/baryka-icon.svg",
               sizes: "512x512",
-              type: "image/png",
+              type: "image/svg+xml",
               purpose: "any",
             },
             {
-              src: "/pwa-maskable-512x512.png",
+              src: "/baryka-icon.svg",
               sizes: "512x512",
-              type: "image/png",
+              type: "image/svg+xml",
               purpose: "maskable",
             },
           ],
