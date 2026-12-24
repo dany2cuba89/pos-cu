@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Loader2, ArrowRightLeft } from "lucide-react";
+import { Loader2, ArrowRightLeft, PackageCheck } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 
@@ -14,9 +14,10 @@ export function TransferDialog({ tenantId, products, allowedBranchIds, onClose }
   const [fromCenterId, setFromCenterId] = useState<string>("");
   const [toCenterId, setToCenterId] = useState<string>("");
   const [qty, setQty] = useState("");
+  const [reason, setReason] = useState("");
   const [saving, setSaving] = useState(false);
 
-  const { data: centers = [] } = useQuery({
+  const { data: centers = [], isLoading: loadingCenters } = useQuery({
     queryKey: ["transfer-centers", tenantId, allowedBranchIds.join(",")],
     enabled: !!tenantId && allowedBranchIds.length > 0,
     queryFn: async () => {
@@ -31,18 +32,43 @@ export function TransferDialog({ tenantId, products, allowedBranchIds, onClose }
     },
   });
 
+  const fromCenter = centers.find((center: any) => center.id === fromCenterId);
+  const toCenter = centers.find((center: any) => center.id === toCenterId);
+
+  const { data: availableStock, isFetching: loadingStock, error: stockError } = useQuery({
+    queryKey: ["transfer-available-stock", tenantId, fromCenterId, productId],
+    enabled: !!tenantId && !!fromCenterId && !!productId,
+    queryFn: async () => {
+      const { data, error } = await supabase.rpc("get_transferable_inventory_stock" as any, {
+        _tenant_id: tenantId,
+        _center_id: fromCenterId,
+        _product_id: productId,
+      } as any);
+      if (error) throw error;
+      return Number(data ?? 0);
+    },
+  });
+
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
+    const quantity = Number(qty);
+    if (!fromCenter || !toCenter || !productId || !Number.isFinite(quantity) || quantity <= 0) {
+      toast.error("Completa todos los datos de la transferencia");
+      return;
+    }
     if (fromCenterId === toCenterId) {
-      toast.error("El centro de origen y destino deben ser diferentes");
+      toast.error("El almacén de origen y destino deben ser diferentes");
+      return;
+    }
+    if (availableStock === undefined || loadingStock || quantity > availableStock) {
+      toast.error(availableStock === undefined
+        ? "No se pudo verificar el inventario disponible"
+        : `Solo hay ${availableStock} unidades disponibles en el almacén de origen`);
       return;
     }
 
     setSaving(true);
     try {
-      const fromCenter = centers.find((center: any) => center.id === fromCenterId);
-      const toCenter = centers.find((center: any) => center.id === toCenterId);
-      if (!fromCenter || !toCenter) throw new Error("Selecciona centros válidos");
       const { error } = await supabase.rpc("transfer_inventory_between_branches" as any, {
         _tenant_id: tenantId,
         _from_branch_id: fromCenter.branch_id,
@@ -50,67 +76,128 @@ export function TransferDialog({ tenantId, products, allowedBranchIds, onClose }
         _product_id: productId,
         _from_center_id: fromCenterId,
         _to_center_id: toCenterId,
-        _quantity: Number(qty),
-        _reason: `Transferencia ${fromCenter.name} (${fromCenter.branches?.name ?? "Sucursal"}) → ${toCenter.name} (${toCenter.branches?.name ?? "Sucursal"})`,
+        _quantity: quantity,
+        _reason: reason.trim() || `Transferencia ${fromCenter.name} (${fromCenter.branches?.name ?? "Sucursal"}) → ${toCenter.name} (${toCenter.branches?.name ?? "Sucursal"})`,
       } as any);
       if (error) throw error;
 
-      toast.success("Transferencia completada");
+      toast.success(`${quantity} unidades transferidas correctamente`);
       onClose();
     } catch (err: any) {
-      toast.error(err.message);
+      toast.error(err.message || "No se pudo completar la transferencia");
     } finally {
       setSaving(false);
     }
   };
 
+  const productName = products.find((product: any) => product.id === productId)?.name;
+
   return (
-    <DialogContent className="max-w-md">
+    <DialogContent className="max-w-lg">
       <DialogHeader>
         <DialogTitle className="flex items-center gap-2">
           <ArrowRightLeft className="h-5 w-5 text-primary" />
-          Transferir Stock
+          Transferir inventario entre sucursales
         </DialogTitle>
       </DialogHeader>
       <form onSubmit={submit} className="space-y-4 py-2">
         <div className="space-y-1.5">
           <Label>Producto</Label>
-          <Select value={productId} onValueChange={setProductId}>
-            <SelectTrigger><SelectValue placeholder="Selecciona..." /></SelectTrigger>
+          <Select value={productId} onValueChange={(value) => { setProductId(value); setQty(""); }}>
+            <SelectTrigger><SelectValue placeholder="Selecciona un producto..." /></SelectTrigger>
             <SelectContent>
-              {products.map((p: any) => <SelectItem key={p.id} value={p.id}>{p.name}</SelectItem>)}
+              {products.map((product: any) => (
+                <SelectItem key={product.id} value={product.id}>{product.name}</SelectItem>
+              ))}
             </SelectContent>
           </Select>
         </div>
 
-        <div className="grid grid-cols-2 gap-4">
-          <div className="space-y-1.5">
-            <Label>Origen</Label>
-            <Select value={fromCenterId} onValueChange={setFromCenterId}>
-              <SelectTrigger><SelectValue placeholder="Desde..." /></SelectTrigger>
-              <SelectContent>
-                {centers.map((c: any) => <SelectItem key={c.id} value={c.id}>{c.branches?.name ?? "Sucursal"} · {c.name}</SelectItem>)}
-              </SelectContent>
-            </Select>
+        <div className="space-y-1.5">
+          <Label>Almacén de origen</Label>
+          <Select value={fromCenterId} onValueChange={(value) => { setFromCenterId(value); setQty(""); }}>
+            <SelectTrigger><SelectValue placeholder={loadingCenters ? "Cargando almacenes..." : "Desde qué sucursal y almacén"} /></SelectTrigger>
+            <SelectContent>
+              {centers.map((center: any) => (
+                <SelectItem key={center.id} value={center.id}>
+                  {center.branches?.name ?? "Sucursal"} · {center.name}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+
+        {fromCenterId && productId && (
+          <div className="rounded-lg border bg-muted/40 px-3 py-2.5 flex items-center justify-between gap-3">
+            <div className="flex items-center gap-2 min-w-0">
+              <PackageCheck className="h-4 w-4 text-muted-foreground shrink-0" />
+              <div className="min-w-0">
+                <p className="text-xs text-muted-foreground">Disponible para transferir</p>
+                <p className="text-sm font-medium truncate">{productName} · {fromCenter?.name}</p>
+              </div>
+            </div>
+            <span className="text-lg font-semibold tabular-nums shrink-0">
+              {loadingStock ? "…" : stockError ? "—" : (availableStock ?? 0).toLocaleString("es-ES", { maximumFractionDigits: 3 })}
+            </span>
           </div>
-          <div className="space-y-1.5">
-            <Label>Destino</Label>
-            <Select value={toCenterId} onValueChange={setToCenterId}>
-              <SelectTrigger><SelectValue placeholder="Hacia..." /></SelectTrigger>
-              <SelectContent>
-                {centers.map((c: any) => <SelectItem key={c.id} value={c.id}>{c.branches?.name ?? "Sucursal"} · {c.name}</SelectItem>)}
-              </SelectContent>
-            </Select>
-          </div>
+        )}
+
+        <div className="space-y-1.5">
+          <Label>Almacén de destino</Label>
+          <Select value={toCenterId} onValueChange={setToCenterId}>
+            <SelectTrigger><SelectValue placeholder="Hacia qué sucursal y almacén" /></SelectTrigger>
+            <SelectContent>
+              {centers.map((center: any) => (
+                <SelectItem key={center.id} value={center.id} disabled={center.id === fromCenterId}>
+                  {center.branches?.name ?? "Sucursal"} · {center.name}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
         </div>
 
         <div className="space-y-1.5">
-          <Label>Cantidad</Label>
-          <Input type="number" step="0.01" required value={qty} onChange={(e) => setQty(e.target.value)} placeholder="0.00" className="h-12 text-lg" />
+          <Label>Cantidad a transferir</Label>
+          <Input
+            type="number"
+            min="0.001"
+            max={availableStock ?? undefined}
+            step="0.001"
+            required
+            value={qty}
+            onChange={(event) => setQty(event.target.value)}
+            placeholder="0.000"
+            className="h-12 text-lg"
+          />
+          {availableStock !== undefined && (
+            <p className="text-xs text-muted-foreground">
+              Máximo disponible: {availableStock.toLocaleString("es-ES", { maximumFractionDigits: 3 })}.
+              Las unidades reservadas por pedidos no se pueden transferir.
+            </p>
+          )}
         </div>
 
-        <Button type="submit" className="w-full h-12" disabled={saving || !productId || !qty || !fromCenterId || !toCenterId}>
-          {saving ? <><Loader2 className="h-4 w-4 mr-2 animate-spin" /> Procesando...</> : "Transferir"}
+        <div className="space-y-1.5">
+          <Label>Motivo (opcional)</Label>
+          <Input value={reason} onChange={(event) => setReason(event.target.value)} placeholder="Ej. Reposición de cerveza para el hotel" maxLength={240} />
+        </div>
+
+        {fromCenter && toCenter && (
+          <div className="rounded-lg border px-3 py-3 text-sm flex items-center justify-between gap-2">
+            <span className="min-w-0 truncate">{fromCenter.branches?.name} · {fromCenter.name}</span>
+            <ArrowRightLeft className="h-4 w-4 text-muted-foreground shrink-0" />
+            <span className="min-w-0 truncate text-right">{toCenter.branches?.name} · {toCenter.name}</span>
+          </div>
+        )}
+
+        <Button
+          type="submit"
+          className="w-full h-12"
+          disabled={saving || loadingStock || !productId || !qty || !fromCenterId || !toCenterId || fromCenterId === toCenterId || availableStock === undefined || Number(qty) > availableStock}
+        >
+          {saving
+            ? <><Loader2 className="h-4 w-4 mr-2 animate-spin" /> Procesando...</>
+            : "Confirmar transferencia"}
         </Button>
       </form>
     </DialogContent>
