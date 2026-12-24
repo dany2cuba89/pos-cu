@@ -3,7 +3,7 @@ import type { Database } from "@/integrations/supabase/types";
 export type AppRole = Database["public"]["Enums"]["app_role"];
 
 export const ROLE_LABEL: Record<AppRole, string> = {
-  super_admin: "Super admin",
+  super_admin: "Superadministrador",
   owner: "Dueño",
   admin: "Administrador",
   manager: "Gerente",
