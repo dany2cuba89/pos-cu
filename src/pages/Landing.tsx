@@ -4,9 +4,8 @@ import { LiveDot } from "@/components/shared/LiveDot";
 import { useAuth } from "@/hooks/useAuth";
 import { Loader2 } from "lucide-react";
 import {
-  ShoppingCart, UtensilsCrossed, BarChart3, Wifi, Zap, Shield,
-  Bike, ChefHat, Smartphone, Package, Receipt, TrendingUp,
-  ArrowRight,
+  ShoppingCart, UtensilsCrossed, BarChart3, Wifi,
+  Bike, ChefHat, Smartphone, Package,
 } from "lucide-react";
 
 /* ── Features ── */
