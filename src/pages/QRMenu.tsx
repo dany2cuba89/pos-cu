@@ -82,15 +82,40 @@ export default function QRMenu() {
 
   useEffect(() => {
     if (!branchId) return;
-    supabase.rpc("get_branch_menu", { _branch_id: branchId } as any)
-      .then(({ data, error }) => {
-        if (error || !data) { toast.error("No se pudo cargar el menú"); setLoading(false); return; }
-        const parsed = data as any;
-        const activeCats = (parsed.categories ?? []).filter((c: Category) => isCatActive(c) && c.products.length > 0);
-        setMenu({ branch: parsed.branch, categories: activeCats });
-        if (activeCats.length > 0) setActiveTab(activeCats[0].id);
+    let active = true;
+    let refreshTimer: ReturnType<typeof setTimeout> | undefined;
+
+    const refreshMenu = async (initial = false) => {
+      const { data, error } = await supabase.rpc("get_branch_menu", { _branch_id: branchId } as any);
+      if (!active) return;
+      if (error || !data) {
+        if (initial) toast.error("No se pudo cargar el menú");
         setLoading(false);
-      });
+        return;
+      }
+      const parsed = data as any;
+      const activeCats = (parsed.categories ?? []).filter((c: Category) => isCatActive(c) && c.products.length > 0);
+      setMenu({ branch: parsed.branch, categories: activeCats });
+      setActiveTab(current => activeCats.some((cat: Category) => cat.id === current)
+        ? current
+        : (activeCats[0]?.id ?? ""));
+      setLoading(false);
+    };
+
+    void refreshMenu(true);
+    const channel = supabase
+      .channel("qr-stock:" + branchId, { config: { private: false } })
+      .on("broadcast", { event: "stock_changed" }, () => {
+        if (refreshTimer) clearTimeout(refreshTimer);
+        refreshTimer = setTimeout(() => { void refreshMenu(); }, 100);
+      })
+      .subscribe();
+
+    return () => {
+      active = false;
+      if (refreshTimer) clearTimeout(refreshTimer);
+      void supabase.removeChannel(channel);
+    };
   }, [branchId]);
 
   useEffect(() => {
@@ -171,19 +196,39 @@ export default function QRMenu() {
 
   const addToCart = (product: Product) => {
     if (tableStatus === "bill_requested" || tableStatus === "cashier") return;
-    if (isOutOfStock(product)) return;
+    const liveProduct = menu?.categories.flatMap(c => c.products).find(p => p.id === product.id);
+    const available = Number(liveProduct?.stock ?? 0);
+    const currentQty = cart.find(i => i.product.id === product.id)?.quantity ?? 0;
+    if (!liveProduct || available <= 0) {
+      toast.error(`${product.name}: producto agotado`);
+      return;
+    }
+    if (currentQty + 1 > available) {
+      toast.error(`Solo quedan ${available} ${product.name}`);
+      return;
+    }
     setCart(prev => {
       const existing = prev.find(i => i.product.id === product.id);
-      if (existing) return prev.map(i => i.product.id === product.id ? { ...i, quantity: i.quantity + 1 } : i);
-      return [...prev, { product, quantity: 1, notes: "" }];
+      if (existing) return prev.map(i => i.product.id === product.id ? { ...i, quantity: i.quantity + 1, product: liveProduct } : i);
+      return [...prev, { product: liveProduct, quantity: 1, notes: "" }];
     });
     toast.success(`${product.name} agregado`, { duration: 1000 });
   };
 
   const updateQty = (productId: string, delta: number) => {
+    const liveProduct = menu?.categories.flatMap(c => c.products).find(p => p.id === productId);
+    const currentQty = cart.find(i => i.product.id === productId)?.quantity ?? 0;
+    if (delta > 0 && (!liveProduct || currentQty + delta > Number(liveProduct.stock ?? 0))) {
+      toast.error(liveProduct
+        ? `Solo quedan ${Number(liveProduct.stock ?? 0)} ${liveProduct.name}`
+        : "Este producto se agotó. Elimínalo del carrito.");
+      return;
+    }
     setCart(prev =>
-      prev.map(i => i.product.id === productId ? { ...i, quantity: Math.max(0, i.quantity + delta) } : i)
-        .filter(i => i.quantity > 0)
+      prev.map(i => i.product.id === productId
+        ? { ...i, quantity: Math.max(0, i.quantity + delta), product: liveProduct ?? i.product }
+        : i
+      ).filter(i => i.quantity > 0)
     );
   };
 
@@ -193,9 +238,18 @@ export default function QRMenu() {
 
   const cartTotal = cart.reduce((s, i) => s + Number(i.product.price) * i.quantity, 0);
   const cartCount = cart.reduce((s, i) => s + i.quantity, 0);
+  const liveProducts = new Map((menu?.categories ?? []).flatMap(c => c.products).map(p => [p.id, p]));
+  const cartStockIssues = cart.filter(i => {
+    const current = liveProducts.get(i.product.id);
+    return !current || i.quantity > Number(current.stock ?? 0);
+  });
 
   const submit = async () => {
     if (cart.length === 0 || tableStatus === "bill_requested" || tableStatus === "cashier") return;
+    if (cartStockIssues.length > 0) {
+      toast.error("Actualiza las cantidades: el inventario disponible cambió.");
+      return;
+    }
     setSubmitting(true);
     try {
       const items = cart.map(i => ({
@@ -502,11 +556,16 @@ export default function QRMenu() {
           <Input placeholder="Tu nombre (opcional)" value={customerName} onChange={e => setCustomerName(e.target.value)} className="h-9 text-sm" />
           <Textarea placeholder="Notas generales para la cocina (opcional)" value={notes} onChange={e => setNotes(e.target.value)} className="text-sm min-h-0 h-9 resize-none" />
 
+          {cartStockIssues.length > 0 && (
+            <p className="text-xs text-destructive" role="alert">
+              El inventario cambió. Ajusta o elimina: {cartStockIssues.map(i => i.product.name).join(", ")}.
+            </p>
+          )}
           <Button
             className="w-full text-white"
             {...({ style: { backgroundColor: brandColor } } as any)}
             onClick={submit}
-            disabled={submitting}
+            disabled={submitting || cartStockIssues.length > 0}
           >
             {submitting ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : <ShoppingCart className="h-4 w-4 mr-2" />}
             Enviar pedido · {formatCurrency(cartTotal)}
