@@ -163,7 +163,7 @@ export default function TableOrder() {
   };
 
   const insertProduct = async (p: any, notes?: string) => {
-    if (!tenantId || !orderId) return;
+    if (!tenantId || !orderId || order?.bill_requested_at) return;
     const existing = items?.find((i) => i.product_id === p.id && i.status === "pending" && !notes);
     if (existing) {
       const newQty = Number(existing.quantity) + 1;
@@ -188,7 +188,7 @@ export default function TableOrder() {
   };
 
   const addProduct = async (p: any) => {
-    if (!tenantId || !orderId || order?.status !== "open") return;
+    if (!tenantId || !orderId || order?.status !== "open" || order?.bill_requested_at) return;
     if (p.requires_detail) {
       setPendingDetailProduct(p);
       setDetailInput("");
@@ -218,18 +218,6 @@ export default function TableOrder() {
     await recalc();
   };
 
-  const startPreparing = async (item: any) => {
-    const { error } = await supabase.rpc("start_preparing_table_item", { _item_id: item.id });
-    if (error) return toast.error(error.message);
-    await refetchItems();
-  };
-
-  const markReady = async (item: any) => {
-    const { error } = await supabase.rpc("mark_table_item_ready", { _item_id: item.id });
-    if (error) return toast.error(error.message);
-    await refetchItems();
-  };
-
   const dispatchItem = async (item: any) => {
     const { error } = await supabase.rpc("dispatch_table_item", { _item_id: item.id });
     if (error) return toast.error(error.message);
@@ -244,85 +232,7 @@ export default function TableOrder() {
   };
 
   const setItemStatus = async (item: any, target: TableItemStatus) => {
-    if (item.status === target) return;
-    if (target === "preparing") return startPreparing(item);
-    if (target === "ready") return markReady(item);
-    if (target === "dispatched") return dispatchItem(item);
-  };
-
-  const sendKitchenMutation = useOfflineMutation({
-    type: 'SEND_TO_KITCHEN',
-    mutationFn: async (payload: { _order_id: string }) => {
-      const { data, error } = await supabase.rpc("send_table_order_to_kitchen", payload);
-      if (error) throw error;
-      return data;
-    }
-  });
-
-  const sendAllToKitchen = async () => {
-    if (!orderId) return;
-    try {
-      const data = await sendKitchenMutation.mutateAsync({ _order_id: orderId });
-      toast.success(`${data ?? 0} item(s) enviados a cocina`);
-    } catch (err: any) {
-      toast.error(err.message);
-    }
-    await refetchItems();
-    qc.invalidateQueries({ queryKey: ["table-order", orderId] });
-    qc.invalidateQueries({ queryKey: ["table-orders-open"] });
-    qc.invalidateQueries({ queryKey: ["pending-table-orders"] });
-    qc.invalidateQueries({ queryKey: ["tables"] });
-  };
-
-  const markReadyMutation = useOfflineMutation({
-    type: 'MARK_ORDER_READY',
-    mutationFn: async (payload: { _order_id: string }) => {
-      const { data, error } = await supabase.rpc("mark_table_order_ready", payload);
-      if (error) throw error;
-      return data;
-    }
-  });
-
-  const markAllReady = async () => {
-    if (!orderId) return;
-    try {
-      const data = await markReadyMutation.mutateAsync({ _order_id: orderId });
-      toast.success(`${data ?? 0} item(s) listos`);
-    } catch (err: any) {
-      toast.error(err.message);
-    }
-    await refetchItems();
-  };
-
-  const sendCashierMutation = useOfflineMutation({
-    type: 'SEND_TO_CASHIER',
-    mutationFn: async (payload: { _order_id: string }) => {
-      const { error } = await supabase.rpc("send_table_order_to_cashier", payload);
-      if (error) throw error;
-    }
-  });
-
-  const sendToCashier = async () => {
-    if (!orderId) return;
-    const activeItems = (items ?? []).filter((i: any) => i.status !== "cancelled");
-    if (activeItems.length === 0) return toast.error("Agrega al menos un producto");
-    const ready = activeItems.some((i: any) => i.status === "ready" || i.status === "dispatched");
-    if (!ready) {
-      const ok = confirm("Aún no marcas items como listos o servidos. ¿Enviar igualmente a caja?");
-      if (!ok) return;
-    }
-
-    try {
-      await sendCashierMutation.mutateAsync({ _order_id: orderId });
-      toast.success("Enviado a caja · El cajero podrá cobrar desde su pantalla");
-    } catch (err: any) {
-      toast.error(err.message);
-    }
-
-    qc.invalidateQueries({ queryKey: ["table-order", orderId] });
-    qc.invalidateQueries({ queryKey: ["table-orders-open"] });
-    qc.invalidateQueries({ queryKey: ["pending-table-orders"] });
-    navigate("/tables");
+    if (target === "dispatched" && item.status === "ready") return dispatchItem(item);
   };
 
   const checkoutTableMutation = useOfflineMutation({
@@ -360,6 +270,15 @@ export default function TableOrder() {
     } catch (err: any) {
       toast.error(err.message ?? "Error al cobrar");
     } finally { setSubmitting(false); }
+  };
+
+  const reopenBillRequest = async () => {
+    if (!orderId) return;
+    const { error } = await supabase.rpc("cancel_table_bill_request" as any, { _order_id: orderId } as any);
+    if (error) return toast.error(error.message);
+    toast.success("Comanda reabierta. Ya se pueden agregar productos.");
+    await qc.invalidateQueries({ queryKey: ["table-order", orderId] });
+    await qc.invalidateQueries({ queryKey: ["global-waiter-calls", branchId] });
   };
 
   const cancelOrder = async () => {
@@ -408,6 +327,7 @@ export default function TableOrder() {
 
   const isOpen = order.status === "open";
   const sent = order.status === "sent_to_cashier";
+  const billRequested = !!order.bill_requested_at;
 
   if (isMobile) {
     return (
@@ -423,16 +343,15 @@ export default function TableOrder() {
           categories={categories ?? []}
           isOpen={isOpen}
           sent={sent}
+          billRequested={billRequested}
           devMode={devMode}
           onBack={() => navigate("/tables")}
           onAdd={addProduct}
           onSetQty={setQty}
           onSetItemStatus={setItemStatus}
           onUndispatch={undispatchItem}
-          onSendToKitchen={sendAllToKitchen}
-          onMarkAllReady={markAllReady}
-          onSendToCashier={sendToCashier}
           onCancel={cancelOrder}
+          onReopenBill={reopenBillRequest}
           onPay={() => setPayOpen(true)}
         />
         <PaymentDialog
@@ -477,7 +396,7 @@ export default function TableOrder() {
         </button>
         <div className="g-title-18">{(order as any).tables?.name ?? "Mesa"}</div>
         {sent && <span className="g-pill g-pill-warn g-pill-h22">Enviado a caja</span>}
-        {isOpen && <span className="g-pill g-pill-brand g-pill-h22">Abierto</span>}
+        {isOpen && <span className="g-pill g-pill-brand g-pill-h22">{billRequested ? "Cuenta solicitada" : "Abierto"}</span>}
         {waiterName ? (
           <span className="h-meta">
             Mesero: <span className="font-semibold text-[var(--ink-700)]">{waiterName}</span>
@@ -486,7 +405,7 @@ export default function TableOrder() {
           <span className="text-xs font-semibold text-[var(--brand-600)]">📱 Pedido QR</span>
         ) : null}
         <div className="flex-1" />
-        {isOpen && (
+        {isOpen && !billRequested && (
           <div className="relative w-full max-w-sm">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-[var(--ink-400)]" />
             <Input
@@ -503,7 +422,7 @@ export default function TableOrder() {
 
         {/* Left: Product picker (only when open) */}
         <div className="overflow-hidden min-h-0 border-r border-[var(--g-hairline)] flex flex-col">
-          {isOpen ? (
+          {isOpen && !billRequested ? (
             <>
               {/* Category filter bar */}
               <div className="px-4 py-2 border-b border-[var(--g-hairline)] glass-thin shrink-0">
@@ -553,7 +472,7 @@ export default function TableOrder() {
             </>
           ) : (
             <div className="flex-1 grid place-items-center h-meta p-8 text-center">
-              Pedido enviado a caja. Pendiente de cobro por el cajero.
+              {billRequested ? "El cliente solicitó la cuenta. Revisa el total y registra el pago." : "Pedido enviado a caja. Pendiente de cobro por el cajero."}
             </div>
           )}
         </div>
@@ -588,30 +507,6 @@ export default function TableOrder() {
               );
             })()}
 
-            {/* Kitchen / ready action buttons */}
-            {isOpen && (() => {
-              const c = countByStatus(items ?? []);
-              return (
-                <div className="grid grid-cols-2 gap-1.5">
-                  <button
-                    type="button"
-                    className="g-btn g-btn-ghost text-xs h-8"
-                    disabled={c.pending === 0}
-                    onClick={sendAllToKitchen}
-                  >
-                    <ChefHat className="h-3 w-3 mr-1" /> A cocina
-                  </button>
-                  <button
-                    type="button"
-                    className="g-btn g-btn-ghost text-xs h-8"
-                    disabled={c.preparing === 0 && c.pending === 0}
-                    onClick={markAllReady}
-                  >
-                    <Bell className="h-3 w-3 mr-1" /> Marcar listo
-                  </button>
-                </div>
-              );
-            })()}
           </div>
 
           {/* Order item list */}
@@ -655,40 +550,15 @@ export default function TableOrder() {
                       </div>
                     </div>
 
-                    {/* Status stepper */}
-                    {!cancelled && (isOpen || sent) && (
-                      <div className="flex gap-1">
-                        {steps.map((s, i) => {
-                          const stepMeta = ITEM_STATUS_META[s];
-                          const active = i === idx;
-                          const done = i < idx;
-                          const reachable = i === idx + 1 && isOpen;
-                          return (
-                            <button
-                              key={s}
-                              type="button"
-                              disabled={!reachable && !active}
-                              onClick={() => reachable && setItemStatus(it, s)}
-                              className={cn(
-                                "flex-1 h-8 rounded text-[10px] font-bold uppercase tracking-wider transition-all border",
-                                active
-                                  ? `${stepMeta.tone} border-transparent`
-                                  : done
-                                    ? "bg-[var(--g-hairline)] text-[var(--ink-400)] border-transparent line-through"
-                                    : reachable
-                                      ? "border-dashed border-[var(--brand-600)]/40 text-[var(--brand-600)] hover:bg-[var(--brand-50)]"
-                                      : "border-dashed border-[var(--g-hairline)] text-[var(--ink-400)]/40 cursor-not-allowed"
-                              )}
-                            >
-                              {stepMeta.short}
-                            </button>
-                          );
-                        })}
-                      </div>
+                    {/* Solo el camarero sirve productos que cocina ya marcó como listos. */}
+                    {!cancelled && status === "ready" && isOpen && (
+                      <button type="button" className="g-btn g-btn-primary h-9 w-full" onClick={() => setItemStatus(it, "dispatched")}>
+                        Marcar como servido
+                      </button>
                     )}
 
                     {/* Qty / delete / revert controls */}
-                    {isOpen && !cancelled && status !== "dispatched" && (
+                    {isOpen && !billRequested && !cancelled && status !== "dispatched" && (
                       <div className="flex items-center justify-end gap-1">
                         <button type="button" aria-label="Reducir cantidad" className="g-btn g-btn-ghost h-7 w-7 p-0" onClick={() => setQty(it, Number(it.quantity) - 1)}>
                           <Minus className="h-3 w-3" />
@@ -702,7 +572,7 @@ export default function TableOrder() {
                         </button>
                       </div>
                     )}
-                    {dispatched && isOpen && (
+                    {dispatched && isOpen && !billRequested && (
                       <div className="flex justify-end">
                         <button type="button" className="g-btn g-btn-ghost h-7 text-xs" onClick={() => undispatchItem(it)}>
                           <RotateCcw className="h-3 w-3 mr-1" /> Revertir
@@ -734,17 +604,18 @@ export default function TableOrder() {
                 <button type="button" className="g-btn g-btn-ghost" onClick={cancelOrder}>
                   <Trash2 className="h-4 w-4 mr-2" /> Cancelar
                 </button>
-                <button
-                  type="button"
-                  className="g-btn g-btn-primary"
-                  onClick={sendToCashier}
-                  disabled={(items ?? []).length === 0}
-                >
-                  <Send className="h-4 w-4 mr-2" /> Enviar a caja
-                </button>
+                {billRequested ? (
+                  <button type="button" className="g-btn g-btn-ghost" onClick={reopenBillRequest}>
+                    <RotateCcw className="h-4 w-4 mr-2" /> Reabrir pedidos
+                  </button>
+                ) : (
+                  <div className="text-xs text-muted-foreground flex items-center justify-center text-center px-2">
+                    Esperando solicitud de cuenta del cliente
+                  </div>
+                )}
               </div>
             )}
-            {(isOpen || sent) && (
+            {(billRequested || sent) && (
               <button
                 type="button"
                 className="g-btn g-btn-primary g-btn-touch w-full"
