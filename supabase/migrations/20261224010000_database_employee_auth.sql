@@ -11,7 +11,7 @@ CREATE TABLE public.app_users (
   failed_attempts integer NOT NULL DEFAULT 0,
   locked_until timestamptz,
   created_at timestamptz NOT NULL DEFAULT now(),
-  updated_at timestamptz NOT NULL DEFAULT now(),
+  updated_at timestamptz NOT NULL DEFAULT now()
 );
 CREATE UNIQUE INDEX app_users_username_unique ON public.app_users (lower(username));
 
