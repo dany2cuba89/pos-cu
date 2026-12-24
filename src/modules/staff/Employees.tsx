@@ -7,6 +7,7 @@ import { Label } from "@/components/ui/label";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Plus, Users } from "lucide-react";
+import { ROLE_LABEL } from "@/lib/roles";
 import { toast } from "sonner";
 
 const ROLES = ["admin", "manager", "waiter", "cashier", "kitchen", "courier", "inventory", "staff"] as const;
@@ -58,7 +59,7 @@ export default function Employees() {
               <span className="font-medium text-sm text-ink-900">{employee.full_name}</span>
               <span className="text-sm text-ink-700">{employee.email ?? "—"}</span>
               <span className="text-sm text-ink-700">{employee.phone ?? "—"}</span>
-              <span className="g-pill g-pill-ghost capitalize">{employee.role}</span>
+              <span className="g-pill g-pill-ghost capitalize">{ROLE_LABEL[employee.role as keyof typeof ROLE_LABEL] ?? employee.role}</span>
               <span>{employee.status === "active" ? <span className="g-pill g-pill-ok">Activo</span> : <span className="g-pill g-pill-ghost">{employee.status}</span>}</span>
             </div>
           ))}
@@ -112,7 +113,7 @@ function EmployeeForm({ tenantId, branchId, onClose }: { tenantId: string; branc
         <div className="space-y-1.5">
           <Label>Usuario de acceso</Label>
           <Input required type="text" autoComplete="off" placeholder="usuario" value={form.username} onChange={(event) => setForm({ ...form, username: event.target.value })} />
-          <p className="text-xs text-muted-foreground">Usuario interno de POS-CU; no necesita correo ni cuenta de Supabase Auth.</p>
+          <p className="text-xs text-muted-foreground">Usuario de acceso interno. No necesita correo electrónico.</p>
         </div>
         <div className="space-y-1.5">
           <Label>Contraseña inicial</Label>
@@ -124,7 +125,7 @@ function EmployeeForm({ tenantId, branchId, onClose }: { tenantId: string; branc
             <Label>Rol</Label>
             <Select value={form.role} onValueChange={(value) => setForm({ ...form, role: value })}>
               <SelectTrigger><SelectValue /></SelectTrigger>
-              <SelectContent>{ROLES.map((role) => <SelectItem key={role} value={role} className="capitalize">{role}</SelectItem>)}</SelectContent>
+              <SelectContent>{ROLES.map((role) => <SelectItem key={role} value={role}>{ROLE_LABEL[role as keyof typeof ROLE_LABEL] ?? role}</SelectItem>)}</SelectContent>
             </Select>
           </div>
           <div className="space-y-1.5">
