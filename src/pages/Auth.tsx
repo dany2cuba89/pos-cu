@@ -41,8 +41,8 @@ export default function Auth() {
     e.preventDefault();
     setLoading(true);
     clearEmployeeSessionToken();
-    await supabase.auth.signOut();
     try {
+      await supabase.auth.signOut();
       // Supabase Auth is reserved for owner and super_admin accounts.
       const { data: authData, error: authError } = await supabase.auth.signInWithPassword({
         email: email.trim(), password,
