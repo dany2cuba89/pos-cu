@@ -18,7 +18,7 @@ function homeForRoles(roles: string[]): string {
 export function ProtectedRoute() {
   const location = useLocation();
   const { user, loading } = useAuth();
-  const { needsOnboarding, isLoading, roles } = useTenantContext();
+  const { needsOnboarding, isLoading, roles, rolesError, retryRoles } = useTenantContext();
 
   if (loading || (user && isLoading)) {
     return (
@@ -29,6 +29,22 @@ export function ProtectedRoute() {
   }
 
   if (!user) return <Navigate to="/auth" replace />;
+
+  // A failed membership lookup is not evidence that the account needs onboarding.
+  // Keep the user out of the tenant-creation flow until roles can be verified.
+  if (rolesError) {
+    return (
+      <div className="min-h-screen flex items-center justify-center p-6">
+        <div className="w-full max-w-md space-y-3 text-center">
+          <h1 className="text-lg font-semibold">No se pudieron verificar tus permisos</h1>
+          <p className="text-sm text-muted-foreground">No se pudo cargar tu acceso al negocio. Esto no significa que debas configurar BARYKA de nuevo.</p>
+          <button type="button" className="g-btn g-btn-primary w-full" onClick={() => void retryRoles()}>
+            Reintentar
+          </button>
+        </div>
+      </div>
+    );
+  }
 
   if (needsOnboarding && location.pathname !== "/onboarding") {
     return <Navigate to="/onboarding" replace />;
