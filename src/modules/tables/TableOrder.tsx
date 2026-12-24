@@ -522,8 +522,6 @@ export default function TableOrder() {
                 const cancelled = status === "cancelled";
                 const dispatched = status === "dispatched";
                 const meta = ITEM_STATUS_META[status];
-                const steps: TableItemStatus[] = ["pending", "preparing", "ready", "dispatched"];
-                const idx = steps.indexOf(status);
                 return (
                   <div
                     key={it.id}
