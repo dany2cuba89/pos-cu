@@ -6,13 +6,26 @@ import { getEmployeeSessionToken } from '@/lib/employeeSession';
 const SUPABASE_URL = import.meta.env.VITE_SUPABASE_URL;
 const SUPABASE_PUBLISHABLE_KEY = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY;
 
-// Employee sessions are opaque random tokens. The database validates them in RLS;
-// privileged owner/super_admin sessions continue to use Supabase Auth JWTs.
+// The REST API CORS allowlist includes x-client-info. Carry the opaque employee
+// token there; the database validates it before RLS grants access.
 const sessionFetch: typeof fetch = (input, init) => {
   const headers = new Headers(init?.headers ?? (input instanceof Request ? input.headers : undefined));
   const token = getEmployeeSessionToken();
-  if (token) headers.set('x-pos-session', token);
-  else headers.delete('x-pos-session');
+  const isEmployeeAuthFunction = String(input instanceof Request ? input.url : input)
+    .includes('/functions/v1/employee-auth');
+
+  if (token && isEmployeeAuthFunction) {
+    headers.set('x-pos-session', token);
+  } else {
+    headers.delete('x-pos-session');
+  }
+
+  const clientInfo = headers.get('x-client-info') ?? 'supabase-js';
+  const cleanClientInfo = clientInfo.replace(/;?\\s*pos-session=[A-Za-z0-9_-]+/g, '');
+  headers.set('x-client-info', token && !isEmployeeAuthFunction
+    ? `${cleanClientInfo}; pos-session=${token}`
+    : cleanClientInfo);
+
   return fetch(input, { ...init, headers });
 };
 
