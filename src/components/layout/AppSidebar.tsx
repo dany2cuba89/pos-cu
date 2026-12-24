@@ -74,21 +74,17 @@ const sections: Section[] = [
 ];
 
 function GLogoIcon({ size = 44 }: { size?: number }) {
-  const s = size * 0.6;
+  const s = size * 0.68;
   return (
     <div className={cn("g-sb-brand-orb", size <= 38 ? "g-sb-brand-orb-36" : "g-sb-brand-orb-44")}>
-      <svg width={s} height={s} viewBox="0 0 24 24" fill="none" stroke="white" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
-        <path d="M3.2 5h2L7 13.5a1.4 1.4 0 0 0 1.4 1.1h6.4" />
-        <circle cx="9" cy="18" r="1.1" fill="white" stroke="none" />
-        <circle cx="14" cy="18" r="1.1" fill="white" stroke="none" />
-        <path d="M11 11V8M14 11V6M17 11V4" strokeWidth="1.8" />
-        <circle cx="18.5" cy="13.5" r="2.2" fill="white" stroke="none" />
-        <path d="m17.5 13.5.7.7 1.7-1.7" stroke="#2B7CFF" strokeWidth="1.7" />
+      <svg width={s} height={s} viewBox="0 0 32 32" fill="none" aria-hidden="true">
+        <path d="M8 4h10c6 0 9 3 9 7 0 3-2 5-5 6 4 1 6 3 6 6 0 5-4 8-10 8H8V4Z"
+          stroke="white" strokeWidth="2.4" strokeLinejoin="round"/>
+        <path d="m19 23 3 3 6-7" stroke="#28C58B" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"/>
       </svg>
     </div>
   );
 }
-
 export function AppSidebar() {
   const { state } = useSidebar();
   const collapsed = state === "collapsed";
