@@ -59,7 +59,8 @@ function applyBranding(config: TenantConfig): void {
       : "bar";
 
   root.dataset.tenantTheme = kind;
-  document.title = config.name;
+  // Keep the browser tab branded as the product, not as the tenant/customer name.
+  document.title = "BARYKA";
 }
 
 function resolveHostname(): string {
