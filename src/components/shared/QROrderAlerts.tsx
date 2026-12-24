@@ -12,6 +12,7 @@ export function QROrderAlerts() {
   const qc = useQueryClient();
   const navigate = useNavigate();
   const seenItems = useRef<Set<string> | null>(null);
+  const seenCalls = useRef<Set<string> | null>(null);
   const audio = useRef<AudioContext | null>(null);
   const [soundEnabled, setSoundEnabled] = useState(() => {
     try { return localStorage.getItem("baryka-qr-sound") === "on"; } catch { return false; }
@@ -32,6 +33,22 @@ export function QROrderAlerts() {
         .order("opened_at", { ascending: false });
       if (error) throw error;
       return (data ?? []).filter((o: any) => String(o.notes ?? "").includes("[QR]") || (o.table_order_items ?? []).some((i: any) => i.source === "qr"));
+    },
+  });
+
+  const { data: waiterCalls = [] } = useQuery({
+    queryKey: ["global-waiter-calls", branchId],
+    enabled: !!branchId,
+    refetchInterval: 2000,
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("waiter_calls" as any)
+        .select("id, table_id, status, created_at, is_bill_request, tables(name)")
+        .eq("branch_id", branchId!)
+        .in("status", ["pending", "accepted"])
+        .order("created_at", { ascending: false });
+      if (error) throw error;
+      return (data ?? []) as any[];
     },
   });
 
@@ -99,6 +116,9 @@ export function QROrderAlerts() {
       .on("postgres_changes", { event: "INSERT", schema: "public", table: "table_order_items", filter: `tenant_id=eq.${tenantId}` }, () => {
         qc.invalidateQueries({ queryKey: ["global-qr-order-alerts", tenantId, branchId] });
       })
+      .on("postgres_changes", { event: "*", schema: "public", table: "waiter_calls", filter: `branch_id=eq.${branchId}` }, () => {
+        qc.invalidateQueries({ queryKey: ["global-waiter-calls", branchId] });
+      })
       .subscribe();
     return () => { void supabase.removeChannel(channel); };
   }, [tenantId, branchId, qc]);
@@ -151,24 +171,55 @@ export function QROrderAlerts() {
     }
   }, [orders, navigate, soundEnabled]);
 
+  useEffect(() => {
+    const current = new Set((waiterCalls as any[]).map((call) => call.id));
+    if (seenCalls.current === null) { seenCalls.current = current; return; }
+    const fresh = (waiterCalls as any[]).filter((call) => !seenCalls.current!.has(call.id) && call.status === "pending");
+    seenCalls.current = current;
+    for (const call of fresh) {
+      const tableName = call.tables?.name ?? "Mesa";
+      const title = call.is_bill_request ? "🔔 Solicitud de cuenta" : "🔔 Llamada de camarero";
+      const body = tableName + " · " + (call.is_bill_request ? "El cliente pidió la cuenta" : "El cliente necesita atención");
+      toast(title, { description: body, duration: 15000, action: { label: "Abrir camareros", onClick: () => navigate("/waiter") } });
+      playAlert();
+      if ("Notification" in window && Notification.permission === "granted" && document.visibilityState !== "visible") {
+        try {
+          const notification = new Notification(title.replace("🔔 ", ""), { body, tag: `waiter-call-${call.id}`, icon: "/favicon.ico" });
+          notification.onclick = () => { window.focus(); navigate("/waiter"); notification.close(); };
+        } catch { /* system notifications may be unavailable */ }
+      }
+    }
+  }, [waiterCalls, navigate, soundEnabled]);
+
   const qrOrders = orders as any[];
+  const calls = waiterCalls as any[];
   return (
     <div className="relative">
       <button type="button" className="glass g-topbar-bell relative" aria-label="Notificaciones de pedidos QR" title="Pedidos QR" onClick={() => setOpen(v => !v)}>
         <Bell size={18} />
-        {qrOrders.length > 0 && <span className="g-topbar-bell-dot">{qrOrders.length > 9 ? "9+" : qrOrders.length}</span>}
+        {(qrOrders.length + calls.length) > 0 && <span className="g-topbar-bell-dot">{qrOrders.length + calls.length > 9 ? "9+" : qrOrders.length + calls.length}</span>}
       </button>
       {open && (
         <div className="absolute right-0 top-full mt-2 z-[100] w-[min(92vw,380px)] rounded-xl border border-border bg-card text-card-foreground shadow-2xl overflow-hidden">
           <div className="p-3 border-b border-border flex items-center justify-between gap-2">
-            <div><div className="font-semibold text-sm">Notificaciones</div><div className="text-xs text-muted-foreground">Pedidos recibidos por QR</div></div>
+            <div><div className="font-semibold text-sm">Notificaciones</div><div className="text-xs text-muted-foreground">Pedidos y solicitudes de atención</div></div>
             <button type="button" onClick={soundEnabled ? disableSound : enableSound} className="inline-flex items-center gap-1.5 rounded-lg border border-border px-2.5 py-2 text-xs font-medium">
               {soundEnabled ? <Volume2 size={15} /> : <VolumeX size={15} />}
               {soundEnabled ? "Sonido activo" : "Activar sonido"}
             </button>
           </div>
           <div className="max-h-[min(60vh,420px)] overflow-y-auto">
-            {qrOrders.length === 0 ? <div className="p-5 text-center text-sm text-muted-foreground">No hay pedidos QR pendientes.</div> :
+            {calls.map((call: any) => (
+              <button key={call.id} type="button" onClick={() => { setOpen(false); navigate("/waiter"); }} className="w-full text-left p-3 border-b border-border last:border-0 hover:bg-muted/60 flex items-start gap-3">
+                <span className="mt-0.5 rounded-full bg-amber-500/10 text-amber-600 p-2"><Bell size={15} /></span>
+                <span className="min-w-0 flex-1">
+                  <span className="block font-semibold text-sm">{call.is_bill_request ? "Cuenta solicitada" : "Llamada de camarero"} · Mesa {call.tables?.name ?? "—"}</span>
+                  <span className="block text-xs text-muted-foreground mt-0.5">{call.status === "pending" ? "Pendiente de atender" : "Tomada por un camarero"}</span>
+                </span>
+                <ExternalLink size={14} className="shrink-0 text-muted-foreground" />
+              </button>
+            ))}
+            {qrOrders.length === 0 && calls.length === 0 ? <div className="p-5 text-center text-sm text-muted-foreground">No hay notificaciones pendientes.</div> :
               qrOrders.map((order: any) => (
                 <button key={order.id} type="button" onClick={() => { setOpen(false); navigate(`/tables/${order.id}`); }} className="w-full text-left p-3 border-b border-border last:border-0 hover:bg-muted/60 flex items-start gap-3">
                   <span className="mt-0.5 rounded-full bg-primary/10 text-primary p-2"><Bell size={15} /></span>
