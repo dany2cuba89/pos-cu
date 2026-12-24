@@ -323,7 +323,7 @@ export default function QRMenu() {
               )}
             </Button>
             {tableStatus === "open" && (
-              <Button type="button" className="w-full text-white" style={{ backgroundColor: brandColor }} onClick={requestBill} disabled={waiterCallBusy}>
+              <Button type="button" className="w-full text-white" style={{ backgroundColor: brandColor }} onClick={requestBill} disabled={waiterCallBusy || cart.length > 0}>
                 {waiterCallBusy ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <CheckCircle2 className="h-4 w-4 mr-2" />}
                 Pedir la cuenta
               </Button>
@@ -331,7 +331,7 @@ export default function QRMenu() {
             {tableStatus === "free" && (
               <p className="text-[11px] text-muted-foreground text-center">Envía tu primer pedido para abrir la comanda.</p>
             )}
-            <p className="text-[11px] text-muted-foreground text-center">El equipo recibirá tu solicitud en su panel de atención.</p>
+            <p className="text-[11px] text-muted-foreground text-center">{cart.length > 0 ? "Envía primero los productos que tienes en el carrito." : "El equipo recibirá tu solicitud en su panel de atención."}</p>
           </div>
         )}
 
