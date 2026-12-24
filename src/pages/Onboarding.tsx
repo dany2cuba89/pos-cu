@@ -18,7 +18,7 @@ export default function Onboarding() {
   const { setTenant, setBranch } = useTenantStore();
 
   useEffect(() => {
-    document.title = "Configuración de Negocio | POS S360T";
+    document.title = "Configuración de Negocio | BARYKA";
   }, []);
 
   const [checking, setChecking] = useState(true);
