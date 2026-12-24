@@ -8,7 +8,7 @@ import { useDevMode } from "@/hooks/useDevMode";
 import { Input } from "@/components/ui/input";
 import { ScrollArea, ScrollBar } from "@/components/ui/scroll-area";
 import { formatCurrency } from "@/lib/format";
-import { ArrowLeft, Search, Plus, Minus, Trash2, Send, CreditCard, ChefHat, Bell, RotateCcw } from "lucide-react";
+import { ArrowLeft, Search, Plus, Minus, Trash2, CreditCard, RotateCcw } from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { useOfflineMutation } from "@/hooks/useOfflineMutation";
