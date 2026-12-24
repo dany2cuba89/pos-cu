@@ -2876,3 +2876,36 @@
 @media (max-width: 479px) {
   .g-branches-grid { grid-template-columns: 1fr; }
 }
+
+
+/* BARYKA responsive application shell */
+.g-topbar-search { border: 0; text-align: left; cursor: pointer; width: 100%; }
+.g-topbar-bell { border: 0; cursor: pointer; }
+@media (max-width: 767px) {
+  .g-shell-root { min-height: 100dvh; }
+  .g-shell-main { min-height: 100dvh; width: 100%; }
+  .g-topbar { padding: 8px 10px 0; }
+  .g-topbar-row { gap: 8px; }
+  .g-topbar-toggle, .g-topbar-bell { width: 42px; height: 42px; border-radius: 12px; }
+  .g-topbar-search { height: 42px; border-radius: 12px; padding: 0 11px; gap: 8px; }
+  .g-topbar-user { height: 42px; padding: 3px; border-radius: 12px; }
+  .g-topbar-avatar { width: 34px; height: 34px; }
+  .g-content { padding: 12px 10px calc(20px + env(safe-area-inset-bottom)); overflow-x: hidden; }
+  .g-cfg-stage { display: flex; flex-direction: column; gap: 12px; height: auto; }
+  .g-cfg-nav-panel { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 5px; padding: 10px; align-self: stretch; }
+  .g-cfg-nav-title, .g-cfg-nav-hint { grid-column: 1 / -1; }
+  .g-cfg-nav-title { font-size: 16px; padding: 4px 6px 8px; }
+  .g-cfg-nav-item { min-width: 0; padding: 10px 8px; font-size: 12px; gap: 7px; }
+  .g-cfg-content { overflow: visible; min-height: 0; }
+  .g-page-top, .page-header { align-items: flex-start; }
+  .g-page-top-actions { width: 100%; }
+}
+@media (max-width: 420px) {
+  .g-topbar-date { display: none !important; }
+  .g-topbar-search-text { font-size: 12px; }
+  .g-topbar-kbd { display: none; }
+  .g-topbar-row { gap: 6px; }
+  .g-topbar-user { margin-left: auto; }
+  .g-cfg-nav-panel { grid-template-columns: 1fr 1fr; }
+  .g-cfg-nav-item { font-size: 11px; }
+}
