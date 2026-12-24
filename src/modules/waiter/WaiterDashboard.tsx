@@ -241,7 +241,7 @@ export default function WaiterDashboard() {
     queryFn: async () => {
       const { data, error } = await supabase
         .from("waiter_calls" as any)
-        .select("id, status, created_at, table_id, tables(name)")
+        .select("id, status, created_at, table_id, is_bill_request, tables(name)")
         .eq("branch_id", branchId!)
         .in("status", ["pending", "accepted"])
         .order("created_at", { ascending: true });
@@ -390,7 +390,7 @@ export default function WaiterDashboard() {
         <div className="flex items-center justify-between mb-2">
           <div className="flex items-center gap-2">
             <BellRing className="h-4 w-4 text-amber-500" />
-            <h2 className="text-sm font-semibold">Llamadas desde QR</h2>
+            <h2 className="text-sm font-semibold">Solicitudes desde QR</h2>
           </div>
           {(waiterCalls ?? []).length > 0 && (
             <span className="s-pill s-pill-warn">{waiterCalls!.length} pendientes</span>
@@ -398,7 +398,7 @@ export default function WaiterDashboard() {
         </div>
         {(waiterCalls ?? []).length === 0 ? (
           <div className="rounded-xl border border-dashed border-border px-3 py-3 text-xs text-muted-foreground">
-            No hay solicitudes de atención pendientes.
+            No hay llamadas ni solicitudes de cuenta pendientes.
           </div>
         ) : (
           <div className="space-y-2">
@@ -409,7 +409,7 @@ export default function WaiterDashboard() {
                     Mesa {call.tables?.name ?? "—"}
                   </div>
                   <div className="text-[11px] text-muted-foreground">
-                    {call.status === "pending" ? "Solicita un camarero" : "Un camarero tomó la llamada"} · {new Date(call.created_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
+                    {call.is_bill_request ? "Solicita la cuenta" : call.status === "pending" ? "Solicita un camarero" : "Un camarero tomó la llamada"} · {new Date(call.created_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
                   </div>
                 </div>
                 {call.status === "pending" ? (
