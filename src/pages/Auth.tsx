@@ -34,7 +34,7 @@ export default function Auth() {
   const [loading,  setLoading]  = useState(false);
 
   useEffect(() => {
-    document.title = "Iniciar sesión | POS S360T";
+    document.title = "Iniciar sesión | BARYKA";
   }, []);
 
   const onSubmit = async (e: React.FormEvent) => {
@@ -87,7 +87,7 @@ export default function Auth() {
   return (
     <div className="min-h-screen flex bg-background">
 
-      {/* ── Panel izquierdo: branding S360T ── */}
+      {/* ── Panel izquierdo: branding BARYKA ── */}
       <div className="hidden lg:flex lg:w-[52%] xl:w-[55%] flex-col relative overflow-hidden auth-panel-left">
         <div className="absolute inset-0 s-grid-texture pointer-events-none opacity-50" />
         <div className="absolute -top-40 -left-40 h-[500px] w-[500px] rounded-full pointer-events-none auth-glow-blue" />
@@ -103,7 +103,7 @@ export default function Auth() {
               <GearMark size={34} />
               <div>
                 <div className="auth-lockup-title">
-                  POS<span className="c-blue">360</span><span className="c-green">T</span>
+                  BARYKA
                 </div>
                 <div className="auth-lockup-sub">Open Source POS</div>
               </div>
@@ -156,7 +156,7 @@ export default function Auth() {
           </div>
 
           <div className="text-[11px] text-sidebar-foreground/25 tracking-wider">
-            © 2026 POS S360T Contributors · Apache 2.0
+            © 2026 BARYKA Contributors · Apache 2.0
           </div>
         </div>
       </div>
@@ -170,7 +170,7 @@ export default function Auth() {
             <div className="flex items-center gap-2.5">
               <GearMark size={28} />
               <div className="auth-lockup-title">
-                POS<span className="c-blue">360</span><span className="c-green">T</span>
+                BARYKA
               </div>
             </div>
             <Link to="/" className="auth-back-link">
