@@ -496,43 +496,42 @@ export function ProductForm({ tenantId, categories, editing, onClose }: Props) {
                 <Input type="number" value={form.tax_rate} onChange={(e) => setForm({ ...form, tax_rate: e.target.value })} />
               </div>
             </div>
-            <div className="grid grid-cols-2 gap-3">
-              <div className="space-y-1.5"><Label>SKU</Label>
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div className="space-y-1.5">
+                <Label>SKU</Label>
                 <Input value={form.sku ?? ""} onChange={(e) => setForm({ ...form, sku: e.target.value })} />
               </div>
-              <div className="grid grid-cols-2 gap-3">
-                            <div className="space-y-1.5">
-                              <Label>Unidad de medida</Label>
-                              <Select
-                                value={form.unit_id ?? "legacy"}
-                                onValueChange={(v) => {
-                                  const selected = units.find((u: any) => u.id === v);
-                                  if (selected) setForm({ ...form, unit_id: selected.id, unit_code: selected.code });
-                                }}
-                              >
-                                <SelectTrigger><SelectValue placeholder="Selecciona unidad..." /></SelectTrigger>
-                                <SelectContent>
-                                  {units.map((unit: any) => (
-                                    <SelectItem key={unit.id} value={unit.id}>
-                                      {unit.name} ({unit.code}) · {unit.category}
-                                    </SelectItem>
-                                  ))}
-                                  {(!form.unit_id || !units.some((u: any) => u.id === form.unit_id)) && (
-                                    <SelectItem value="legacy" disabled>
-                                      Unidad actual: {form.unit_code || "unit"} (sin catálogo)
-                                    </SelectItem>
-                                  )}
-                                </SelectContent>
-                              </Select>
-                              {units.length === 0 && (
-                                <p className="text-xs text-muted-foreground">Configura las unidades en Configuración → Unidades de medida.</p>
-                              )}
-                            </div>
-                            <div className="space-y-1.5">
-                              <Label>Stock mínimo</Label>
-                              <Input type="number" value={form.min_stock} onChange={(e) => setForm({ ...form, min_stock: e.target.value })} />
-                            </div>
-                          </div>
+              <div className="space-y-1.5">
+                <Label>Unidad de medida</Label>
+                <Select
+                  value={form.unit_id ?? "legacy"}
+                  onValueChange={(v) => {
+                    const selected = units.find((u: any) => u.id === v);
+                    if (selected) setForm({ ...form, unit_id: selected.id, unit_code: selected.code });
+                  }}
+                >
+                  <SelectTrigger><SelectValue placeholder="Selecciona unidad..." /></SelectTrigger>
+                  <SelectContent>
+                    {units.map((unit: any) => (
+                      <SelectItem key={unit.id} value={unit.id}>
+                        {unit.name} ({unit.code}) · {unit.category}
+                      </SelectItem>
+                    ))}
+                    {(!form.unit_id || !units.some((u: any) => u.id === form.unit_id)) && (
+                      <SelectItem value="legacy" disabled>
+                        Unidad actual: {form.unit_code || "unit"} (sin catálogo)
+                      </SelectItem>
+                    )}
+                  </SelectContent>
+                </Select>
+                {units.length === 0 && (
+                  <p className="text-xs text-muted-foreground">Configura las unidades en Configuración → Unidades de medida.</p>
+                )}
+              </div>
+              <div className="space-y-1.5">
+                <Label>Stock mínimo</Label>
+                <Input type="number" value={form.min_stock} onChange={(e) => setForm({ ...form, min_stock: e.target.value })} />
+              </div>
             </div>
             {/* Estación KDS */}
             <div className="space-y-1.5">
