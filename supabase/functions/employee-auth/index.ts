@@ -41,7 +41,11 @@ async function login(body: Record<string, unknown>) {
     .select("id, username, password_hash, full_name, tenant_id, branch_id, status, failed_attempts, locked_until")
     .eq("username", username).maybeSingle();
   if (error) throw error;
-  if (!user || user.status !== "active") return json({ error: "Usuario o contraseña incorrectos" }, 401);
+  if (!user) {
+    await verifyPassword(password, "pbkdf2-sha256$310000$MDEyMzQ1Njc4OWFiY2RlZg==$AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=");
+    return json({ error: "Usuario o contraseña incorrectos" }, 401);
+  }
+  if (user.status !== "active") return json({ error: "Usuario o contraseña incorrectos" }, 401);
   if (user.locked_until && new Date(user.locked_until).getTime() > Date.now()) {
     return json({ error: "Cuenta temporalmente bloqueada. Intenta más tarde." }, 429);
   }
@@ -127,7 +131,10 @@ async function verifyPassword(password: string, encoded: string): Promise<boolea
   const key = await crypto.subtle.importKey("raw", encoder.encode(password), "PBKDF2", false, ["deriveBits"]);
   const bits = await crypto.subtle.deriveBits({ name: "PBKDF2", hash: "SHA-256", salt, iterations }, key, 256);
   const actual = new Uint8Array(bits);
-  return actual.length === expected.length && actual.every((value, index) => value === expected[index]);
+  if (actual.length !== expected.length) return false;
+  let difference = 0;
+  for (let index = 0; index < actual.length; index++) difference |= actual[index] ^ expected[index];
+  return difference === 0;
 }
 
 function randomToken() {
