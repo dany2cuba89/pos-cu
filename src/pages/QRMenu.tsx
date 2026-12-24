@@ -5,9 +5,10 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
-import { Loader2, ShoppingCart, Plus, Minus, Trash2, CheckCircle2, ImageOff, AlertCircle, Info } from "lucide-react";
+import { Loader2, ShoppingCart, Trash2, CheckCircle2, ImageOff, AlertCircle, Info } from "lucide-react";
 import { toast } from "sonner";
 import { formatCurrency } from "@/lib/format";
+import { QuantityStepper } from "@/components/shared/QuantityStepper";
 
 interface Product {
   id: string;
@@ -481,26 +482,16 @@ export default function QRMenu() {
                         {outOfStock ? (
                           <Badge variant="outline" className="text-xs text-muted-foreground">Agotado</Badge>
                         ) : cartItem ? (
-                          <div className="flex items-center gap-1.5">
-                            <button
-                              type="button"
-                              className="h-7 w-7 rounded-full border flex items-center justify-center hover:bg-muted transition-colors"
-                              onClick={() => updateQty(p.id, -1)}
-                              aria-label="Reducir cantidad"
-                            >
-                              <Minus className="h-3 w-3" />
-                            </button>
-                            <span className="w-5 text-center text-sm font-bold">{cartItem.quantity}</span>
-                            <button
-                              type="button"
-                              className="h-7 w-7 rounded-full text-white flex items-center justify-center transition-opacity hover:opacity-80"
-                              {...({ style: { backgroundColor: brandColor } } as any)}
-                              onClick={() => updateQty(p.id, 1)}
-                              aria-label="Aumentar cantidad"
-                            >
-                              <Plus className="h-3 w-3" />
-                            </button>
-                          </div>
+                          <QuantityStepper
+                            value={cartItem.quantity}
+                            min={0.01}
+                            max={Number(p.stock ?? 0)}
+                            step={1}
+                            size="sm"
+                            accentColor={brandColor}
+                            onChange={(quantity) => updateQty(p.id, quantity - cartItem.quantity)}
+                            label={`Cantidad de ${p.name}`}
+                          />
                         ) : (
                           <button
                             type="button"
@@ -536,10 +527,20 @@ export default function QRMenu() {
           <div className="space-y-2 max-h-40 overflow-y-auto">
             {cart.map(i => (
               <div key={i.product.id} className="space-y-1">
-                <div className="flex items-center justify-between text-sm">
-                  <span>{i.quantity}× {i.product.name}</span>
-                  <div className="flex items-center gap-2">
-                    <span className="text-muted-foreground">{formatCurrency(i.product.price * i.quantity)}</span>
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-sm font-medium min-w-0 truncate">{i.product.name}</span>
+                  <div className="flex items-center gap-2 shrink-0">
+                    <QuantityStepper
+                      value={i.quantity}
+                      min={0.01}
+                      max={Number(liveProducts.get(i.product.id)?.stock ?? 0)}
+                      step={1}
+                      size="sm"
+                      accentColor={brandColor}
+                      onChange={(quantity) => updateQty(i.product.id, quantity - i.quantity)}
+                      label={`Cantidad de ${i.product.name}`}
+                    />
+                    <span className="text-xs text-muted-foreground">{formatCurrency(i.product.price * i.quantity)}</span>
                     <button type="button" onClick={() => updateQty(i.product.id, -i.quantity)} className="text-muted-foreground hover:text-destructive" aria-label="Eliminar">
                       <Trash2 className="h-3.5 w-3.5" />
                     </button>
