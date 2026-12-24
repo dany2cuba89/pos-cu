@@ -183,7 +183,7 @@ export function QROrderAlerts() {
   }, [orders, navigate, soundEnabled]);
 
   useEffect(() => {
-    const current = new Map<string, boolean>((waiterCalls as any[]).map((call) => [call.id, !!call.is_bill_request]));
+    const current = new Map<string, boolean>((waiterCalls as any[]).map((call): [string, boolean] => [call.id, !!call.is_bill_request]));
     if (seenCalls.current === null) { seenCalls.current = current; return; }
     const fresh = (waiterCalls as any[]).filter((call) => {
       const previousBillFlag = seenCalls.current!.get(call.id);
