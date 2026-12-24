@@ -4,22 +4,15 @@ interface GearMarkProps {
 }
 
 export function GearMark({ size = 28, mono = false }: GearMarkProps) {
-  const blue  = mono ? "currentColor" : "#007BFF";
-  const green = mono ? "currentColor" : "#10B981";
+  const blue = mono ? "currentColor" : "#0877D1";
+  const green = mono ? "currentColor" : "#28C58B";
   return (
     <svg width={size} height={size} viewBox="0 0 64 64" fill="none" aria-hidden="true">
-      <g stroke={blue} strokeWidth="3.5" strokeLinecap="round">
-        <circle cx="32" cy="32" r="14" fill="none" />
-        {Array.from({ length: 8 }).map((_, i) => {
-          const a  = (i / 8) * Math.PI * 2;
-          const x1 = 32 + Math.cos(a) * 18;
-          const y1 = 32 + Math.sin(a) * 18;
-          const x2 = 32 + Math.cos(a) * 24;
-          const y2 = 32 + Math.sin(a) * 24;
-          return <line key={i} x1={x1} y1={y1} x2={x2} y2={y2} />;
-        })}
-      </g>
-      <circle cx="32" cy="32" r="4.5" fill={green} />
+      <path d="M17 10h19c13 0 20 6 20 16 0 6-3 10-8 13 7 2 11 7 11 14 0 10-8 16-22 16H17V10Z"
+        stroke={blue} strokeWidth="5" strokeLinejoin="round" transform="translate(-5 -5) scale(.92)" />
+      <path d="M25 19v26M26 20h11c5 0 8 2 8 6s-3 6-8 6H26m0 0h13c6 0 9 2 9 7s-3 7-9 7H26"
+        stroke={blue} strokeWidth="4" strokeLinecap="round" strokeLinejoin="round"/>
+      <path d="m43 49 5 5 10-12" stroke={green} strokeWidth="4" strokeLinecap="round" strokeLinejoin="round"/>
     </svg>
   );
 }
