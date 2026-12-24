@@ -62,6 +62,7 @@ export default function TableOrder() {
   const { data: items, refetch: refetchItems } = useQuery({
     queryKey: ["table-order-items", orderId],
     enabled: !!orderId,
+    refetchInterval: 2500,
     queryFn: async () => {
       const { data, error } = await supabase
         .from("table_order_items").select("*").eq("order_id", orderId!).order("created_at");
@@ -69,6 +70,23 @@ export default function TableOrder() {
       return data ?? [];
     },
   });
+
+  useEffect(() => {
+    if (!orderId || !tenantId) return;
+    const channel = supabase
+      .channel("table-order-detail-" + orderId)
+      .on("postgres_changes", { event: "*", schema: "public", table: "table_order_items", filter: "tenant_id=eq." + tenantId }, (payload: any) => {
+        if (payload.new?.order_id === orderId || payload.old?.order_id === orderId) {
+          qc.invalidateQueries({ queryKey: ["table-order-items", orderId] });
+          qc.invalidateQueries({ queryKey: ["table-order", orderId] });
+        }
+      })
+      .on("postgres_changes", { event: "*", schema: "public", table: "table_orders", filter: "id=eq." + orderId }, () => {
+        qc.invalidateQueries({ queryKey: ["table-order", orderId] });
+      })
+      .subscribe();
+    return () => { void supabase.removeChannel(channel); };
+  }, [orderId, tenantId, qc]);
 
   const { data: categories } = useQuery({
     queryKey: ["table-categories", tenantId],
