@@ -4,6 +4,7 @@ import { queryClient } from "@/lib/queryClient";
 import { db } from "@/lib/db";
 import { clear as idbClear } from "idb-keyval";
 import { logger } from "@/lib/logger";
+import { clearEmployeeSessionToken, getEmployeeSessionToken } from "@/lib/employeeSession";
 
 /**
  * Cierra sesión y limpia todo el estado local del tenant anterior.
@@ -15,6 +16,10 @@ import { logger } from "@/lib/logger";
  */
 export async function signOutFully() {
   try {
+    if (getEmployeeSessionToken()) {
+      await supabase.functions.invoke("employee-auth", { body: { action: "logout" } });
+    }
+    clearEmployeeSessionToken();
     await supabase.auth.signOut();
   } catch (err) {
     logger.error("signout_supabase_failed", { error: String(err) });
