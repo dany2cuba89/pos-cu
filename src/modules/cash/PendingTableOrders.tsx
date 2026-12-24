@@ -28,8 +28,8 @@ export function PendingTableOrders({ tenantId, branchId }: Props) {
         .select("*, tables(name), table_order_items(id, status, product_name, quantity)")
         .eq("tenant_id", tenantId)
         .eq("branch_id", branchId)
-        .eq("status", "sent_to_cashier")
-        .order("sent_at", { ascending: true });
+        .or("status.eq.sent_to_cashier,and(status.eq.open,bill_requested_at.not.is.null)")
+        .order("bill_requested_at", { ascending: true, nullsFirst: false });
       if (error) throw error;
       return data ?? [];
     },
@@ -102,7 +102,7 @@ export function PendingTableOrders({ tenantId, branchId }: Props) {
       </div>
 
       {list.length === 0 ? (
-        <div className="py-10 text-center h-meta">No hay cuentas enviadas por meseros.</div>
+        <div className="py-10 text-center h-meta">No hay clientes que hayan solicitado la cuenta.</div>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3 p-3">
           {list.map((o: any) => {
