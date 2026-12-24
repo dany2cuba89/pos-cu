@@ -124,13 +124,24 @@ export function QROrderAlerts() {
   }, [tenantId, branchId, qc]);
 
   useEffect(() => {
-    const resume = () => {
-      if (document.visibilityState === "visible" && soundEnabled && audio.current?.state === "suspended") {
-        void audio.current.resume();
-      }
+    const unlock = async () => {
+      if (!soundEnabled) return;
+      try {
+        if (!audio.current) audio.current = new AudioContext();
+        if (audio.current.state === "suspended") await audio.current.resume();
+      } catch { /* audio remains unavailable until the browser permits it */ }
     };
+    const resume = () => {
+      if (document.visibilityState === "visible") void unlock();
+    };
+    window.addEventListener("pointerdown", unlock);
+    window.addEventListener("keydown", unlock);
     document.addEventListener("visibilitychange", resume);
-    return () => document.removeEventListener("visibilitychange", resume);
+    return () => {
+      window.removeEventListener("pointerdown", unlock);
+      window.removeEventListener("keydown", unlock);
+      document.removeEventListener("visibilitychange", resume);
+    };
   }, [soundEnabled]);
 
   useEffect(() => {
