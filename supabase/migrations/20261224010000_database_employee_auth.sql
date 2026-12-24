@@ -40,6 +40,7 @@ AS $$
 DECLARE
   v_headers jsonb;
   v_token text;
+  v_client_info text;
   v_user_id uuid;
 BEGIN
   BEGIN
@@ -47,7 +48,8 @@ BEGIN
   EXCEPTION WHEN OTHERS THEN
     v_headers := '{}'::jsonb;
   END;
-  v_token := v_headers ->> 'x-pos-session';
+  v_client_info := v_headers ->> 'x-client-info';
+  v_token := substring(v_client_info from 'pos-session=([A-Za-z0-9_-]{40,})');
 
   IF v_token IS NULL OR length(v_token) < 32 THEN
     RETURN auth.uid();
