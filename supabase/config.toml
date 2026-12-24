@@ -12,6 +12,9 @@ verify_jwt = true
 [functions.create-user]
 verify_jwt = true
 
+[functions.employee-auth]
+verify_jwt = false
+
 [functions.process-email-queue]
 verify_jwt = true
 
