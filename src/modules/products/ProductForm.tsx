@@ -286,7 +286,7 @@ function ComplementariesEditor({ tenantId, productId }: { tenantId: string; prod
 
 export function ProductForm({ tenantId, categories, editing, onClose }: Props) {
   const [form, setForm] = useState<any>(
-    editing ?? { name: "", product_type: "simple", price: 0, cost: 0, tax_rate: 19, min_stock: 0, status: "active", category_id: null, sku: "", barcode: "", color: "#c2410c", station: null, description: "", sort_order: 0, image_url: null, requires_detail: false }
+    editing ?? { name: "", product_type: "simple", price: 0, cost: 0, tax_rate: 19, min_stock: 0, status: "active", category_id: null, sku: "", barcode: "", color: "#c2410c", station: null, description: "", sort_order: 0, image_url: null, requires_detail: false, unit_id: null, unit_code: "unit" }
   );
   const [saving, setSaving] = useState(false);
   const [scanning, setScanning] = useState(false);
@@ -295,6 +295,17 @@ export function ProductForm({ tenantId, categories, editing, onClose }: Props) {
   const scanCleanupRef = useRef<(() => void) | null>(null);
   const { onBarcodeScanned } = useHardware();
   const { lookup: lookupBarcode, loading: lookingUp } = useBarcodeLookup();
+
+  const { data: units = [] } = useQuery({
+    queryKey: ["units", tenantId],
+    enabled: !!tenantId,
+    queryFn: async () => {
+      const { data, error } = await supabase.from("units").select("id, code, name, category")
+        .eq("tenant_id", tenantId).order("category").order("name");
+      if (error) throw error;
+      return data ?? [];
+    },
+  });
 
   const handleImageUpload = async (file: File) => {
     if (!file) return;
@@ -489,9 +500,39 @@ export function ProductForm({ tenantId, categories, editing, onClose }: Props) {
               <div className="space-y-1.5"><Label>SKU</Label>
                 <Input value={form.sku ?? ""} onChange={(e) => setForm({ ...form, sku: e.target.value })} />
               </div>
-              <div className="space-y-1.5"><Label>Stock mínimo</Label>
-                <Input type="number" value={form.min_stock} onChange={(e) => setForm({ ...form, min_stock: e.target.value })} />
-              </div>
+              <div className="grid grid-cols-2 gap-3">
+                            <div className="space-y-1.5">
+                              <Label>Unidad de medida</Label>
+                              <Select
+                                value={form.unit_id ?? "legacy"}
+                                onValueChange={(v) => {
+                                  const selected = units.find((u: any) => u.id === v);
+                                  if (selected) setForm({ ...form, unit_id: selected.id, unit_code: selected.code });
+                                }}
+                              >
+                                <SelectTrigger><SelectValue placeholder="Selecciona unidad..." /></SelectTrigger>
+                                <SelectContent>
+                                  {units.map((unit: any) => (
+                                    <SelectItem key={unit.id} value={unit.id}>
+                                      {unit.name} ({unit.code}) · {unit.category}
+                                    </SelectItem>
+                                  ))}
+                                  {(!form.unit_id || !units.some((u: any) => u.id === form.unit_id)) && (
+                                    <SelectItem value="legacy" disabled>
+                                      Unidad actual: {form.unit_code || "unit"} (sin catálogo)
+                                    </SelectItem>
+                                  )}
+                                </SelectContent>
+                              </Select>
+                              {units.length === 0 && (
+                                <p className="text-xs text-muted-foreground">Configura las unidades en Configuración → Unidades de medida.</p>
+                              )}
+                            </div>
+                            <div className="space-y-1.5">
+                              <Label>Stock mínimo</Label>
+                              <Input type="number" value={form.min_stock} onChange={(e) => setForm({ ...form, min_stock: e.target.value })} />
+                            </div>
+                          </div>
             </div>
             {/* Estación KDS */}
             <div className="space-y-1.5">
