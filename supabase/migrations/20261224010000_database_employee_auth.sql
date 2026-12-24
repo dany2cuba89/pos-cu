@@ -133,6 +133,45 @@ GRANT EXECUTE ON FUNCTION public.is_tenant_member(uuid, uuid) TO anon, authentic
 GRANT EXECUTE ON FUNCTION public.has_branch_role(uuid, uuid, uuid, public.app_role[]) TO anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.has_branch_access(uuid, uuid, uuid) TO anon, authenticated;
 
+-- Existing SECURITY DEFINER RPCs often derive the actor from auth.uid().
+-- Route those identity reads through the same resolver, preserving Auth for owners.
+DO $compat$
+DECLARE r record;
+DECLARE definition text;
+BEGIN
+  FOR r IN
+    SELECT p.oid
+    FROM pg_proc p
+    JOIN pg_namespace n ON n.oid = p.pronamespace
+    WHERE n.nspname = 'public' AND p.prokind = 'f'
+      AND p.proname <> 'current_app_user_id'
+      AND pg_get_functiondef(p.oid) ILIKE '%auth.uid()%'
+  LOOP
+    definition := replace(pg_get_functiondef(r.oid),
+      'auth.uid()', 'public.current_app_user_id()');
+    EXECUTE definition;
+  END LOOP;
+
+  -- Only expose RPCs that already enforce authorization through role helpers.
+  -- Unchecked SECURITY DEFINER functions remain unavailable to the anon role.
+  FOR r IN
+    SELECT p.oid
+    FROM pg_proc p
+    JOIN pg_namespace n ON n.oid = p.pronamespace
+    WHERE n.nspname = 'public' AND p.prokind = 'f'
+      AND has_function_privilege('authenticated', p.oid, 'EXECUTE')
+      AND (
+        pg_get_functiondef(p.oid) ILIKE '%has_role(%'
+        OR pg_get_functiondef(p.oid) ILIKE '%has_any_role(%'
+        OR pg_get_functiondef(p.oid) ILIKE '%has_branch_role(%'
+        OR pg_get_functiondef(p.oid) ILIKE '%has_branch_access(%'
+        OR pg_get_functiondef(p.oid) ILIKE '%is_tenant_member(%'
+      )
+  LOOP
+    EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO anon', r.oid::regprocedure);
+  END LOOP;
+END $compat$;
+
 -- Policies continue to enforce tenant, branch and role scope. Anonymous API role is
 -- enabled only so custom-session requests can reach those same RLS policies.
 DO $$
