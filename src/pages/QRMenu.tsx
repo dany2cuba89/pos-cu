@@ -427,11 +427,15 @@ export default function QRMenu() {
                   >
                     {/* Imagen full-width si existe */}
                     {p.image_url ? (
-                      <div className="relative w-full h-44 bg-muted">
+                      <div className="relative w-full aspect-[4/3] max-h-56 bg-muted flex items-center justify-center">
+                        <ImageOff className="h-8 w-8 text-muted-foreground/30" />
                         <img
                           src={p.image_url}
                           alt={p.name}
-                          className="w-full h-full object-cover"
+                          loading="lazy"
+                          decoding="async"
+                          className="absolute inset-0 w-full h-full object-contain bg-white"
+                          onError={(e) => { e.currentTarget.style.display = "none"; }}
                         />
                         {outOfStock && (
                           <div className="absolute inset-0 bg-black/40 flex items-center justify-center">
