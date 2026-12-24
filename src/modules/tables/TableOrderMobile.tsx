@@ -41,7 +41,7 @@ export function TableOrderMobile(props: Props) {
     order, items, filtered, search, setSearch, selectedCategory, setSelectedCategory, categories, isOpen, sent, billRequested, devMode = false,
     onBack, onAdd, onSetQty, onSetItemStatus, onUndispatch, onCancel, onReopenBill, onPay,
   } = props;
-  const [tab, setTab] = useState<Tab>(isOpen ? "products" : "order");
+  const [tab, setTab] = useState<Tab>(isOpen && !billRequested ? "products" : "order");
 
   const itemCount = useMemo(
     () => items.filter((i: any) => i.status !== "cancelled").length,
@@ -67,7 +67,7 @@ export function TableOrderMobile(props: Props) {
             {itemCount} items · {formatCurrency(Number(order?.total ?? 0))}
           </div>
         </div>
-        {(() => { const s = deriveOrderState(order?.status, items); const m = ORDER_STATE_META[s]; return <Badge className={cn("text-[10px]", m.tone)}>{m.label}</Badge>; })()}
+        {billRequested ? <Badge variant="secondary">Cuenta solicitada</Badge> : (() => { const s = deriveOrderState(order?.status, items); const m = ORDER_STATE_META[s]; return <Badge className={cn("text-[10px]", m.tone)}>{m.label}</Badge>; })()}
       </header>
 
       {devMode && (
