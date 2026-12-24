@@ -6,7 +6,7 @@ import { Loader2 } from "lucide-react";
 import {
   ShoppingCart, UtensilsCrossed, BarChart3, Wifi, Zap, Shield,
   Bike, ChefHat, Smartphone, Package, Receipt, TrendingUp,
-  CheckCircle, ArrowRight,
+  ArrowRight,
 } from "lucide-react";
 
 /* ── Features ── */
