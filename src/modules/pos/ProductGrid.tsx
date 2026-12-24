@@ -118,6 +118,16 @@ export function ProductGrid({
               <div className={cn("tile-thumb hue-tile-thumb relative overflow-hidden", hue)}>
                 <div className="tile-hatch" />
                 <div className="tile-letter">{p.name.charAt(0).toUpperCase()}</div>
+                {p.image_url && (
+                  <img
+                    src={p.image_url}
+                    alt={p.name}
+                    loading="lazy"
+                    decoding="async"
+                    className="absolute inset-0 z-[1] h-full w-full object-contain bg-white"
+                    onError={(e) => { e.currentTarget.style.display = "none"; }}
+                  />
+                )}
                 {lowStock && (
                   <div className={cn("tile-low-stock", devMode && "!bg-orange-500/90")}>
                     {devMode ? "DEV" : (typeof stock === "number" ? `${Math.round(stock)}` : "")} STOCK
