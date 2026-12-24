@@ -22,7 +22,7 @@ export function useTenantContext() {
   // tenantId is now injected by useTenantByDomain via TenantProvider (domain-resolved).
   const { tenantId, branchId, setTenant, setBranch } = useTenantStore();
 
-  const { data: memberships, isLoading: loadingRoles } = useQuery({
+  const { data: memberships, isLoading: loadingRoles, isError: rolesError, refetch: retryRoles } = useQuery({
     queryKey: ["my-roles", user?.id],
     enabled: !!user,
     queryFn: async () => {
@@ -103,7 +103,9 @@ export function useTenantContext() {
     hasRole,
     isAuthorizedForDomain,
     isLoading: loadingRoles,
-    needsOnboarding: !loadingRoles && (memberships?.length ?? 0) === 0,
+    needsOnboarding: !loadingRoles && !rolesError && (memberships?.length ?? 0) === 0,
+    rolesError,
+    retryRoles,
     activeChannels,
   };
 }
