@@ -1,4 +1,4 @@
-# POS S360T — AI-Powered, Offline-First Point of Sale
+# BARYKA — AI-Powered, Offline-First Point of Sale
 
 [![License](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 [![React](https://img.shields.io/badge/React-18-61DAFB?logo=react)](https://react.dev)
@@ -14,7 +14,7 @@
 
 ## Table of Contents
 
-- [Why POS S360T?](#why-pos-s360t)
+- [Why BARYKA?](#why-baryka)
 - [What You Get](#what-you-get)
 - [Screenshots](#screenshots)
 - [System Architecture](#system-architecture)
@@ -63,9 +63,9 @@
 
 ---
 
-## Why POS S360T?
+## Why BARYKA?
 
-Small and medium businesses in Latin America and beyond often juggle multiple tools: a basic cash register, a spreadsheet for inventory, WhatsApp for orders, and third-party tablets for delivery apps. POS S360T unifies those workflows into one platform.
+Small and medium businesses in Latin America and beyond often juggle multiple tools: a basic cash register, a spreadsheet for inventory, WhatsApp for orders, and third-party tablets for delivery apps. BARYKA unifies those workflows into one platform.
 
 ### Design Goals
 
@@ -1155,7 +1155,7 @@ This project is licensed under the [MIT License](LICENSE).
 ```text
 MIT License
 
-Copyright (c) 2026 POS S360T Contributors
+Copyright (c) 2026 BARYKA Contributors
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal
@@ -1180,7 +1180,7 @@ SOFTWARE.
 
 ## Acknowledgments
 
-Built by the POS S360T contributors. Originally developed by Soluciones 360 Tech.
+Built by the BARYKA contributors. Originally developed by Soluciones 360 Tech.
 
 This project would not be possible without the many open-source libraries that power it. See [NOTICE.md](NOTICE.md) for a list of major third-party dependencies and their licenses.
 
