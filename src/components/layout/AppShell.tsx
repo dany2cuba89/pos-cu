@@ -4,7 +4,7 @@ import { SidebarProvider, useSidebar } from "@/components/ui/sidebar";
 import { AppSidebar } from "./AppSidebar";
 import { WhatsAppNotifsProvider } from "@/contexts/WhatsAppNotifsContext";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { FlaskConical, Menu, X, Search, Bell, Calendar, ChevronDown } from "lucide-react";
+import { FlaskConical, Menu, X, Search, MessageSquare, Calendar, ChevronDown } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useTenantContext } from "@/hooks/useTenantContext";
 import { useDevMode } from "@/hooks/useDevMode";
@@ -60,7 +60,6 @@ function Shell() {
 
   return (
     <div className="g-shell-root">
-      <QROrderAlerts />
       <AppSidebar />
 
       <div className="g-shell-main">
@@ -100,9 +99,12 @@ function Shell() {
               <span className="g-topbar-date-text">· {today}</span>
             </div>
 
-            {/* Notifications */}
-            <button type="button" className="glass g-topbar-bell" aria-label="Notificaciones de WhatsApp" title="Mensajes de WhatsApp" onClick={() => { clearUnread(); navigate("/whatsapp"); }}>
-              <Bell size={18} />
+            {/* QR order notification center */}
+            <QROrderAlerts />
+
+            {/* WhatsApp inbox shortcut */}
+            <button type="button" className="glass g-topbar-bell" aria-label="Mensajes de WhatsApp" title="Mensajes de WhatsApp" onClick={() => { clearUnread(); navigate("/whatsapp"); }}>
+              <MessageSquare size={18} />
               {unreadCount > 0 && <span className="g-topbar-bell-dot">{unreadCount > 9 ? "9+" : unreadCount}</span>}
             </button>
 
