@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { GearMark } from "@/components/shared/GearMark";
 import { LiveDot } from "@/components/shared/LiveDot";
 import { toast } from "sonner";
+import { clearEmployeeSessionToken, setEmployeeSessionToken } from "@/lib/employeeSession";
 import {
   Loader2, Shield, Zap, Wifi, ArrowLeft,
   ShoppingCart, UtensilsCrossed, BarChart3,
@@ -39,6 +40,7 @@ export default function Auth() {
   const onSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setLoading(true);
+    clearEmployeeSessionToken();
     try {
       // Supabase Auth is reserved for owner and super_admin accounts.
       const { data: authData, error: authError } = await supabase.auth.signInWithPassword({
@@ -71,7 +73,6 @@ export default function Auth() {
       if (data?.error || !data?.token || !data?.user?.id) {
         throw new Error(data?.error ?? "Credenciales no válidas");
       }
-      const { setEmployeeSessionToken } = await import("@/lib/employeeSession");
       setEmployeeSessionToken(data.token);
       toast.success("Bienvenido");
       navigate("/dashboard", { replace: true });
