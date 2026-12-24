@@ -114,7 +114,7 @@ export default function UnitsSettings() {
       <div>
         <div className="h-display text-xl flex items-center gap-2"><Ruler className="h-5 w-5" /> Unidades de medida</div>
         <p className="text-sm text-muted-foreground mt-1">
-          Define las unidades que se utilizarán en productos, inventario y recetas. Las unidades y sus categorías pertenecen a este negocio.
+          Define el catálogo común de unidades de medida. Todas las sucursales de esta empresa comparten las mismas unidades y categorías.
         </p>
       </div>
 
