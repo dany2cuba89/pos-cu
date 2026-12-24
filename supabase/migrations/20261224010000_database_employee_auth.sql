@@ -72,27 +72,27 @@ GRANT EXECUTE ON FUNCTION public.current_app_user_id() TO anon, authenticated;
 
 CREATE OR REPLACE FUNCTION public.has_role(_user_id uuid, _tenant_id uuid, _role public.app_role)
 RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public, pg_temp AS $$
-  SELECT _user_id IS NOT DISTINCT FROM public.current_app_user_id() AND EXISTS (
+  SELECT EXISTS (
     SELECT 1 FROM public.user_roles ur
-    WHERE ur.user_id = _user_id
+    WHERE ur.user_id = public.current_app_user_id()
       AND ((ur.tenant_id = _tenant_id AND ur.role = _role) OR ur.role = 'super_admin'::public.app_role)
   );
 $$;
 
 CREATE OR REPLACE FUNCTION public.has_any_role(_user_id uuid, _tenant_id uuid, _roles public.app_role[])
 RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public, pg_temp AS $$
-  SELECT _user_id IS NOT DISTINCT FROM public.current_app_user_id() AND EXISTS (
+  SELECT EXISTS (
     SELECT 1 FROM public.user_roles ur
-    WHERE ur.user_id = _user_id
+    WHERE ur.user_id = public.current_app_user_id()
       AND ((ur.tenant_id = _tenant_id AND ur.role = ANY(_roles)) OR ur.role = 'super_admin'::public.app_role)
   );
 $$;
 
 CREATE OR REPLACE FUNCTION public.is_tenant_member(_user_id uuid, _tenant_id uuid)
 RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public, pg_temp AS $$
-  SELECT _user_id IS NOT DISTINCT FROM public.current_app_user_id() AND EXISTS (
+  SELECT EXISTS (
     SELECT 1 FROM public.user_roles ur
-    WHERE ur.user_id = _user_id
+    WHERE ur.user_id = public.current_app_user_id()
       AND (ur.tenant_id = _tenant_id OR ur.role = 'super_admin'::public.app_role)
   );
 $$;
@@ -101,9 +101,9 @@ CREATE OR REPLACE FUNCTION public.has_branch_role(
   _user_id uuid, _tenant_id uuid, _branch_id uuid, _roles public.app_role[]
 )
 RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public, pg_temp AS $$
-  SELECT _user_id IS NOT DISTINCT FROM public.current_app_user_id() AND EXISTS (
+  SELECT EXISTS (
     SELECT 1 FROM public.user_roles ur
-    WHERE ur.user_id = _user_id
+    WHERE ur.user_id = public.current_app_user_id()
       AND (
         ur.role = 'super_admin'::public.app_role
         OR (ur.tenant_id = _tenant_id AND ur.role = ANY(_roles)
@@ -114,9 +114,9 @@ $$;
 
 CREATE OR REPLACE FUNCTION public.has_branch_access(_user_id uuid, _tenant_id uuid, _branch_id uuid)
 RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public, pg_temp AS $$
-  SELECT _user_id IS NOT DISTINCT FROM public.current_app_user_id() AND EXISTS (
+  SELECT EXISTS (
     SELECT 1 FROM public.user_roles ur
-    WHERE ur.user_id = _user_id
+    WHERE ur.user_id = public.current_app_user_id()
       AND (ur.role = 'super_admin'::public.app_role
            OR (ur.tenant_id = _tenant_id AND (ur.branch_id IS NULL OR ur.branch_id = _branch_id)))
   );
