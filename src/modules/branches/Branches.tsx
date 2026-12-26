@@ -7,7 +7,7 @@ import { Label } from "@/components/ui/label";
 import {
   Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle,
 } from "@/components/ui/dialog";
-import { Plus, Store, Pencil, Trash2, MapPin, Phone } from "lucide-react";
+import { Plus, Store, Pencil, Trash2, MapPin, Phone, Copy, ExternalLink } from "lucide-react";
 import { toast } from "sonner";
 import { EmptyState } from "@/components/shared/EmptyState";
 import { Branch } from "@/types/branch";
@@ -137,6 +137,9 @@ export default function Branches() {
   };
 
   const activeCount = branches?.filter((b) => b.status === "active").length ?? 0;
+  const publicOfferUrl = editing && form.branch_type === "retail"
+    ? `${window.location.origin}/oferta/${editing.id}`
+    : "";
 
   return (
     <div className="flex flex-col gap-5">
@@ -275,6 +278,27 @@ export default function Branches() {
               <Label>Teléfono</Label>
               <Input value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} />
             </div>
+            {editing && form.branch_type === "retail" && (
+              <div className="rounded-lg border border-border bg-muted/30 p-3 space-y-2">
+                <div className="flex items-center justify-between gap-2">
+                  <Label className="text-sm font-medium">Página pública de ofertas</Label>
+                  <span className="text-[10px] uppercase tracking-wide text-muted-foreground">Informativo</span>
+                </div>
+                <p className="text-xs text-muted-foreground">Esta es la dirección que puedes compartir con tus clientes para consultar las ofertas de esta sucursal.</p>
+                <div className="flex gap-2">
+                  <Input value={publicOfferUrl} readOnly className="min-w-0 text-xs" aria-label="URL pública de ofertas" />
+                  <button type="button" className="g-btn g-btn-ghost g-btn-icon shrink-0" title="Copiar dirección" aria-label="Copiar dirección de ofertas" onClick={async () => {
+                    try {
+                      await navigator.clipboard.writeText(publicOfferUrl);
+                      toast.success("Dirección copiada");
+                    } catch {
+                      toast.error("No se pudo copiar la dirección");
+                    }
+                  }}><Copy className="h-4 w-4" /></button>
+                  <button type="button" className="g-btn g-btn-ghost g-btn-icon shrink-0" title="Abrir página de ofertas" aria-label="Abrir página de ofertas" onClick={() => window.open(publicOfferUrl, "_blank", "noopener,noreferrer")}><ExternalLink className="h-4 w-4" /></button>
+                </div>
+              </div>
+            )}
           </div>
           <DialogFooter>
             <button type="button" className="g-btn g-btn-ghost" onClick={() => setOpen(false)}>Cancelar</button>
