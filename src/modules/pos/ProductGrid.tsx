@@ -6,8 +6,8 @@ import type { Database } from "@/integrations/supabase/types";
 type Product = Database["public"]["Tables"]["products"]["Row"];
 
 const ROW_HEIGHT = 200;
-const ROW_GAP    = 12;
-const ROW_SIZE   = ROW_HEIGHT + ROW_GAP;
+const ROW_GAP = 12;
+
 
 function colorToHue(color: string | null): string {
   if (!color) return "hue-default";
@@ -56,30 +56,33 @@ export function ProductGrid({
 
   /* Set --thumb-h CSS variable on scroll container so CSS can reference it */
   useLayoutEffect(() => {
-    viewportRef.current?.style.setProperty("--thumb-h", `${thumbHeight}px`);
-  }, [thumbHeight]);
+    viewportRef.current?.style.setProperty("--thumb-h", `${effectiveThumbHeight}px`);
+  }, [effectiveThumbHeight]);
 
-  const cols = columnsProp ?? (
+  const compactViewport = viewport.width > 0 && viewport.width < 640;
+  const cols = compactViewport ? 2 : (columnsProp ?? (
     viewport.width >= 1536 ? 6
     : viewport.width >= 1280 ? 5
     : viewport.width >= 960  ? 4
     : viewport.width >= 640  ? 3
     : 2
-  );
+  ));
+  const rowSize = (compactViewport ? 156 : ROW_HEIGHT) + ROW_GAP;
+  const effectiveThumbHeight = compactViewport ? Math.min(thumbHeight, 68) : thumbHeight;
 
   const totalRows = Math.ceil(products.length / cols);
 
   const visibleWindow = useMemo(() => {
     const overscan = 3;
-    const startRow = Math.max(0, Math.floor(viewport.scrollTop / ROW_SIZE) - overscan);
-    const endRow   = Math.min(totalRows, Math.ceil((viewport.scrollTop + viewport.height) / ROW_SIZE) + overscan);
+    const startRow = Math.max(0, Math.floor(viewport.scrollTop / rowSize) - overscan);
+    const endRow   = Math.min(totalRows, Math.ceil((viewport.scrollTop + viewport.height) / rowSize) + overscan);
     return {
       startIndex: startRow * cols,
       endIndex:   endRow * cols,
-      top:        startRow * ROW_SIZE,
-      bottom:     Math.max(0, (totalRows - endRow) * ROW_SIZE),
+      top:        startRow * rowSize,
+      bottom:     Math.max(0, (totalRows - endRow) * rowSize),
     };
-  }, [cols, totalRows, viewport.height, viewport.scrollTop]);
+  }, [cols, rowSize, totalRows, viewport.height, viewport.scrollTop]);
 
   /* Apply dynamic grid layout + virtualization offsets directly on the DOM node */
   useLayoutEffect(() => {
@@ -115,7 +118,7 @@ export function ProductGrid({
               className="product-tile hue-tile text-left"
             >
               {/* Thumb */}
-              <div className={cn("tile-thumb hue-tile-thumb relative overflow-hidden", hue)}>
+              <div className={cn("tile-thumb hue-tile-thumb relative overflow-hidden", hue)} style={{ height: effectiveThumbHeight }}>
                 <div className="tile-hatch" />
                 <div className="tile-letter">{p.name.charAt(0).toUpperCase()}</div>
                 {p.image_url && (
