@@ -624,7 +624,7 @@ export default function POS() {
       )}
 
       {/* ── Main body ────────────────────────────────────── */}
-      <div className="flex-1 grid grid-cols-1 grid-rows-[minmax(0,1fr)_auto] lg:grid-cols-[1fr_420px] lg:grid-rows-1 overflow-hidden min-h-0">
+      <div className="flex-1 grid grid-cols-1 grid-rows-[minmax(0,1fr)_minmax(11.5rem,40dvh)] max-lg:overflow-hidden lg:grid-cols-[1fr_420px] lg:grid-rows-1 min-h-0">
 
         {/* LEFT: catalog */}
         <div className="flex flex-col overflow-hidden min-h-0 border-r max-lg:border-r-0">
