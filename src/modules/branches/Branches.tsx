@@ -68,13 +68,21 @@ export default function Branches() {
             name: form.name,
             address: form.address || null,
             phone: form.phone || null,
+            branch_type: form.branch_type,
           })
           .select()
           .single();
         if (error) throw error;
-        await supabase
+        if (form.branch_type === "retail") {
+          const { error: warehouseError } = await supabase.from("inventory_centers").insert({
+            tenant_id: tenantId, branch_id: branch.id, name: `Almacén ${form.name}`, type: "warehouse",
+          });
+          if (warehouseError) throw warehouseError;
+        }
+        const { error: registerError } = await supabase
           .from("cash_registers")
           .insert({ tenant_id: tenantId, branch_id: branch.id, name: "Caja 1" });
+        if (registerError) throw registerError;
         toast.success("Sucursal creada");
       }
       qc.invalidateQueries({ queryKey: ["branches-admin"] });
@@ -240,6 +248,13 @@ export default function Branches() {
             <DialogTitle>{editing ? "Editar sucursal" : "Nueva sucursal"}</DialogTitle>
           </DialogHeader>
           <div className="space-y-3">
+            <div>
+              <Label>Tipo de sucursal</Label>
+              <select className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm" value={form.branch_type} onChange={(e) => setForm({ ...form, branch_type: e.target.value as "restaurant" | "retail" })}>
+                <option value="restaurant">Restaurante / bar</option>
+                <option value="retail">Punto de venta minorista</option>
+              </select>
+            </div>
             <div>
               <Label>Nombre</Label>
               <Input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
