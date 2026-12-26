@@ -518,7 +518,7 @@ export default function POS() {
   }, [zoomPct]);
 
   return (
-    <div className="h-screen flex flex-col g-pos-root">
+    <div className="h-[100dvh] min-h-0 overflow-hidden flex flex-col g-pos-root">
 
       {/* ── Brand bar ───────────────────────────────────────── */}
       <div className="flex items-stretch shrink-0">
@@ -624,13 +624,13 @@ export default function POS() {
       )}
 
       {/* ── Main body ────────────────────────────────────── */}
-      <div className="flex-1 grid grid-cols-1 grid-rows-[minmax(0,1fr)_auto] lg:grid-cols-[1fr_420px] lg:grid-rows-1 overflow-hidden min-h-0">
+      <div className="flex-1 grid grid-cols-1 grid-rows-[minmax(0,1fr)_minmax(11.5rem,40dvh)] max-lg:overflow-hidden lg:grid-cols-[1fr_420px] lg:grid-rows-1 min-h-0">
 
         {/* LEFT: catalog */}
-        <div className="flex flex-col overflow-hidden min-h-0 border-r">
+        <div className="flex flex-col overflow-hidden min-h-0 border-r max-lg:border-r-0">
 
           {/* Search row */}
-          <div className="flex items-center gap-2 px-4 py-3 border-b shrink-0">
+          <div className="flex items-center gap-2 px-4 py-3 max-lg:px-3 max-lg:py-2 border-b shrink-0">
             {/* Search input */}
             <div className="flex-1 flex items-center gap-2 px-3 py-2 rounded-[14px] border bg-card focus-within:border-primary/50 focus-within:ring-1 focus-within:ring-primary/20 transition-all">
               <Search className="h-4 w-4 text-muted-foreground shrink-0" />
@@ -696,7 +696,7 @@ export default function POS() {
           </div>
 
           {/* Category chips */}
-          <div className="px-4 border-b shrink-0">
+          <div className="px-4 max-lg:px-3 border-b shrink-0">
             <CategoryBar
               categories={categories ?? []}
               active={activeCat}
@@ -706,7 +706,7 @@ export default function POS() {
           </div>
 
           {/* Catalog panel */}
-          <div className="flex flex-col flex-1 min-h-0 px-4 py-3 gap-2">
+          <div className="flex flex-col flex-1 min-h-0 min-w-0 px-4 py-3 max-lg:px-3 max-lg:py-2 gap-2">
             {/* Catalog header: eyebrow + zoom rail */}
             <div className="flex items-center justify-between shrink-0">
               <span className="eyebrow eyebrow-blue">
@@ -714,7 +714,7 @@ export default function POS() {
               </span>
               <div className="flex items-center gap-3">
                 {/* Zoom rail */}
-                <div className="zoom-rail">
+                <div className="zoom-rail max-sm:hidden">
                   <button type="button" aria-label="Reducir" onClick={() => setZoom((z) => Math.max(1, z - 1))}>
                     <Minus className="h-3 w-3" />
                   </button>
