@@ -664,6 +664,14 @@
    SIDEBAR — BARYKA brand sidebar classes
    ═══════════════════════════════════════════════════════════ */
 
+@media (max-width: 639px) {
+  .product-tile { border-radius: 10px; }
+  .product-tile > div:last-child { padding: 6px 8px; }
+  .product-tile .tile-name { height: 28px; font-size: 11px; line-height: 1.25; }
+  .product-tile .tile-price { font-size: 13px; }
+  .product-tile .tile-stock { font-size: 8px; }
+}
+
 /* Brand lockup */
 .sb-brand-title {
   font-family: var(--font-display, 'Montserrat', sans-serif);
