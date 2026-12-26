@@ -32,7 +32,6 @@ export default function Auth() {
   const [email,    setEmail]    = useState("");
   const [password, setPassword] = useState("");
   const [loading,  setLoading]  = useState(false);
-  const [legacyOwnerDetected, setLegacyOwnerDetected] = useState(false);
 
   useEffect(() => {
     document.title = "Iniciar sesión | BARYKA";
@@ -42,6 +41,7 @@ export default function Auth() {
     e.preventDefault();
     setLoading(true);
     clearEmployeeSessionToken();
+    let legacyOwnerDetected = false;
     try {
       await supabase.auth.signOut();
       // Supabase Auth is reserved exclusively for the platform super_admin. Company owners use app_users.
@@ -58,7 +58,7 @@ export default function Auth() {
           return;
         }
         if ((roles ?? []).some((row) => row.role === "owner")) {
-          setLegacyOwnerDetected(true);
+          legacyOwnerDetected = true;
         }
         await supabase.auth.signOut();
       }
