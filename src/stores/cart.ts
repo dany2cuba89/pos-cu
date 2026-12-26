@@ -51,12 +51,10 @@ export const useCart = create<CartState>((set, get) => ({
   setDiscount: (id, d) => set((s) => ({ lines: s.lines.map((l) => (l.id === id ? { ...l, discount: d } : l)) })),
   clear: () => set({ lines: [] }),
   subtotal: () => get().lines.reduce((sum, l) => sum + l.product.price * l.quantity - l.discount, 0),
-  taxTotal: () =>
-    get().lines.reduce((sum, l) => {
-      const base = l.product.price * l.quantity - l.discount;
-      return sum + (base * Number(l.product.tax_rate || 0)) / 100;
-    }, 0),
-  total: () => get().subtotal() + get().taxTotal(),
+  // El impuesto sobre ventas/servicios es una obligación tributaria del negocio;
+  // no se añade automáticamente al precio cobrado al consumidor.
+  taxTotal: () => 0,
+  total: () => get().subtotal(),
 }));
 
 function getLineId(product: CartProduct): string {

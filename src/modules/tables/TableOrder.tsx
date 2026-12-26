@@ -170,15 +170,15 @@ export default function TableOrder() {
       const lineSub = newQty * Number(existing.unit_price) - Number(existing.discount);
       await supabase.from("table_order_items").update({
         quantity: newQty,
-        line_total: lineSub + (lineSub * Number(existing.tax_rate) / 100),
+        line_total: lineSub,
       }).eq("id", existing.id);
     } else {
       const lineSub = Number(p.price);
       await supabase.from("table_order_items").insert({
         tenant_id: tenantId, order_id: orderId, product_id: p.id,
         product_name: p.name, product_type: p.product_type,
-        quantity: 1, unit_price: Number(p.price), tax_rate: Number(p.tax_rate ?? 0), discount: 0,
-        line_total: lineSub + (lineSub * Number(p.tax_rate ?? 0) / 100),
+        quantity: 1, unit_price: Number(p.price), tax_rate: 0, discount: 0,
+        line_total: lineSub,
         status: "pending",
         notes: notes?.trim() || null,
       });
@@ -211,7 +211,7 @@ export default function TableOrder() {
       const lineSub = qty * Number(item.unit_price) - Number(item.discount);
       await supabase.from("table_order_items").update({
         quantity: qty,
-        line_total: lineSub + (lineSub * Number(item.tax_rate) / 100),
+        line_total: lineSub,
       }).eq("id", item.id);
     }
     await refetchItems();
@@ -588,10 +588,6 @@ export default function TableOrder() {
             <div className="flex items-baseline justify-between">
               <span className="h-label">Subtotal</span>
               <span className="tabular-nums text-[var(--ink-700)]">{formatCurrency(Number(order.subtotal))}</span>
-            </div>
-            <div className="flex items-baseline justify-between">
-              <span className="h-label">Impuestos</span>
-              <span className="tabular-nums text-[var(--ink-700)]">{formatCurrency(Number(order.tax_total))}</span>
             </div>
             <div className="flex items-baseline justify-between border-t border-[var(--g-hairline)] pt-2">
               <span className="font-bold text-[var(--ink-900)]">Total</span>
