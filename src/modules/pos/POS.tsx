@@ -32,6 +32,8 @@ export default function POS() {
   const navigate = useNavigate();
   const qc = useQueryClient();
   const { tenantId, branchId, branches, activeChannels } = useTenantContext();
+  const isRetailBranch = branches.find((b) => b.id === branchId)?.branch_type === "retail";
+  const posChannels = isRetailBranch ? activeChannels.filter((channel) => channel === "pos") : activeChannels;
   const { devMode } = useDevMode();
   const { lines, total, clear, add } = useCart();
   const { data: openSession } = useOpenSession(branchId);
@@ -42,6 +44,8 @@ export default function POS() {
   const [paymentOpen, setPaymentOpen] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [channel, setChannel] = useState<SalesChannel>("pos");
+
+  useEffect(() => { if (isRetailBranch && channel !== "pos") setChannel("pos"); }, [isRetailBranch, channel]);
   const [selectedTableId, setSelectedTableId] = useState<string | null>(null);
   const [customerId, setCustomerId] = useState<string | null>(null);
   const [customerSearch, setCustomerSearch] = useState("");
@@ -211,7 +215,7 @@ export default function POS() {
 
   const { data: pendingTables } = useQuery({
     queryKey: ["pos-pending-tables", branchId],
-    enabled: !!branchId,
+    enabled: !!branchId && !isRetailBranch,
     refetchInterval: 15000,
     queryFn: async () => {
       const { count } = await supabase
@@ -544,7 +548,7 @@ export default function POS() {
       <div className="flex items-center gap-2 px-4 py-2 border-b bg-card/60 flex-wrap shrink-0 max-sm:flex-nowrap max-sm:overflow-x-auto max-sm:whitespace-nowrap">
         <span className="eyebrow eyebrow-muted text-[9px] shrink-0">CANAL</span>
 
-        {CHANNELS.filter(c => activeChannels.includes(c.id)).map((c) => (
+        {CHANNELS.filter(c => posChannels.includes(c.id)).map((c) => (
           <button
             key={c.id}
             type="button"

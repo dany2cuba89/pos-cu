@@ -20,7 +20,7 @@ export default function Branches() {
 
   const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState<Branch | null>(null);
-  const [form, setForm] = useState({ name: "", address: "", phone: "" });
+  const [form, setForm] = useState({ name: "", address: "", phone: "", branch_type: "restaurant" as "restaurant" | "retail" });
   const [deleting, setDeleting] = useState<string | null>(null);
 
   const { data: branches, isLoading } = useQuery({
@@ -29,7 +29,7 @@ export default function Branches() {
     queryFn: async () => {
       const { data, error } = await supabase
         .from("branches")
-        .select("id, name, address, phone, status, tenant_id, table_view_mode")
+        .select("id, name, address, phone, status, tenant_id, table_view_mode, branch_type")
         .eq("tenant_id", tenantId!)
         .order("name");
       if (error) throw error;
@@ -39,13 +39,13 @@ export default function Branches() {
 
   const openCreate = () => {
     setEditing(null);
-    setForm({ name: "", address: "", phone: "" });
+    setForm({ name: "", address: "", phone: "", branch_type: "restaurant" });
     setOpen(true);
   };
 
   const openEdit = (b: Branch) => {
     setEditing(b);
-    setForm({ name: b.name, address: b.address ?? "", phone: b.phone ?? "" });
+    setForm({ name: b.name, address: b.address ?? "", phone: b.phone ?? "", branch_type: b.branch_type ?? "restaurant" });
     setOpen(true);
   };
 
@@ -56,9 +56,16 @@ export default function Branches() {
       if (editing) {
         const { error } = await supabase
           .from("branches")
-          .update({ name: form.name, address: form.address || null, phone: form.phone || null })
+          .update({ name: form.name, address: form.address || null, phone: form.phone || null, branch_type: form.branch_type })
           .eq("id", editing.id);
         if (error) throw error;
+        if (form.branch_type === "retail") {
+          const { data: warehouse } = await supabase.from("inventory_centers").select("id").eq("branch_id", editing.id).eq("status", "active").limit(1).maybeSingle();
+          if (!warehouse) {
+            const { error: warehouseError } = await supabase.from("inventory_centers").insert({ tenant_id: tenantId, branch_id: editing.id, name: `Almacén ${form.name}`, type: "warehouse" });
+            if (warehouseError) throw warehouseError;
+          }
+        }
         toast.success("Sucursal actualizada");
       } else {
         const { data: branch, error } = await supabase
@@ -68,13 +75,21 @@ export default function Branches() {
             name: form.name,
             address: form.address || null,
             phone: form.phone || null,
+            branch_type: form.branch_type,
           })
           .select()
           .single();
         if (error) throw error;
-        await supabase
+        if (form.branch_type === "retail") {
+          const { error: warehouseError } = await supabase.from("inventory_centers").insert({
+            tenant_id: tenantId, branch_id: branch.id, name: `Almacén ${form.name}`, type: "warehouse",
+          });
+          if (warehouseError) throw warehouseError;
+        }
+        const { error: registerError } = await supabase
           .from("cash_registers")
           .insert({ tenant_id: tenantId, branch_id: branch.id, name: "Caja 1" });
+        if (registerError) throw registerError;
         toast.success("Sucursal creada");
       }
       qc.invalidateQueries({ queryKey: ["branches-admin"] });
@@ -169,6 +184,7 @@ export default function Branches() {
                     </div>
                     <div className="g-branch-card-name-wrap">
                       <div className="g-branch-card-name">{b.name}</div>
+                      <span className="text-[11px] text-muted-foreground">{b.branch_type === "retail" ? "Punto de venta" : "Restaurante"}</span>
                       <div className="g-branch-card-pill-row">
                         <span className={"g-pill " + (isActive ? "g-pill-ok" : "g-pill-ghost")}>
                           {isActive ? "Activa" : "Inactiva"}
@@ -240,6 +256,13 @@ export default function Branches() {
             <DialogTitle>{editing ? "Editar sucursal" : "Nueva sucursal"}</DialogTitle>
           </DialogHeader>
           <div className="space-y-3">
+            <div>
+              <Label>Tipo de sucursal</Label>
+              <select className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm" value={form.branch_type} onChange={(e) => setForm({ ...form, branch_type: e.target.value as "restaurant" | "retail" })}>
+                <option value="restaurant">Restaurante / bar</option>
+                <option value="retail">Punto de venta minorista</option>
+              </select>
+            </div>
             <div>
               <Label>Nombre</Label>
               <Input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />

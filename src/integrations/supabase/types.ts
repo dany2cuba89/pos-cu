@@ -398,6 +398,7 @@ export type Database = {
       branches: {
         Row: {
           address: string | null
+          branch_type: string
           created_at: string
           id: string
           name: string
@@ -409,6 +410,7 @@ export type Database = {
         }
         Insert: {
           address?: string | null
+          branch_type?: string
           created_at?: string
           id?: string
           name: string
@@ -419,6 +421,7 @@ export type Database = {
           updated_at?: string
         }
         Update: {
+          branch_type?: string
           address?: string | null
           created_at?: string
           id?: string
@@ -2251,6 +2254,10 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      get_public_branch_catalog: {
+        Args: { _branch_id: string }
+        Returns: Json
+      }
       [key: string]: {
         Args: Record<string, unknown>
         Returns: unknown

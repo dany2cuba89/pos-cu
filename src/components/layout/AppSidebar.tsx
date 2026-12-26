@@ -91,6 +91,8 @@ export function AppSidebar() {
   const collapsed = state === "collapsed";
   const { pathname } = useLocation();
   const { roles, activeChannels, branchId, branches } = useTenantContext();
+  const currentBranch = branches.find((b) => b.id === branchId);
+  const isRetailBranch = currentBranch?.branch_type === "retail";
   const { unreadCount } = useWhatsAppNotifs();
   const navigate = useNavigate();
   const navRef = useRef<HTMLElement>(null);
@@ -100,6 +102,7 @@ export function AppSidebar() {
   const initials = userRole.slice(0, 2).toUpperCase() || "U";
 
   const canSee = (item: Item) => {
+    if (isRetailBranch && ["/tables", "/waiter", "/delivery", "/courier", "/kds", "/production", "/digital-orders", "/whatsapp"].includes(item.url)) return false;
     if (item.channel && !activeChannels.includes(item.channel)) return false;
     return canAccessRoles(roles, item.roles);
   };
