@@ -244,7 +244,7 @@ export default function UsersSettings() {
                   <Select value={newRole} onValueChange={(v) => setNewRole(v as AppRole)}>
                     <SelectTrigger><SelectValue /></SelectTrigger>
                     <SelectContent>
-                      {manageableRoles.filter((role) => role !== "owner").map((r) => (
+                      {manageableRoles.map((r) => (
                         <SelectItem key={r} value={r}>{ROLE_LABEL[r]}</SelectItem>
                       ))}
                     </SelectContent>
@@ -288,7 +288,7 @@ export default function UsersSettings() {
                   <Select value={inviteRole} onValueChange={(v) => setInviteRole(v as AppRole)}>
                     <SelectTrigger><SelectValue /></SelectTrigger>
                     <SelectContent>
-                      {manageableRoles.map((r) => (
+                      {manageableRoles.filter((role) => role !== "owner").map((r) => (
                         <SelectItem key={r} value={r}>{ROLE_LABEL[r]}</SelectItem>
                       ))}
                     </SelectContent>
