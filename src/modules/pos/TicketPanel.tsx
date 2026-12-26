@@ -22,8 +22,8 @@ export function TicketPanel({ canCharge, onCharge, onSendToTable, reasonDisabled
   const isTableOrder = !!onSendToTable;
 
   return (
-    <aside className="flex flex-col glass-strong g-ticket-panel h-full max-lg:max-h-[34dvh] max-lg:min-h-0 max-lg:border-t max-lg:border-l-0">
-      <header className="px-4 py-3 max-lg:px-3 max-lg:py-2 border-b flex items-center justify-between bg-muted/30">
+    <aside className="flex min-h-0 flex-col glass-strong g-ticket-panel h-full max-lg:max-h-none max-lg:border-t max-lg:border-l-0">
+      <header className="shrink-0 px-4 py-3 max-lg:px-3 max-lg:py-2 border-b flex items-center justify-between bg-muted/30">
         <div className="flex items-center gap-2">
           <ShoppingBag className="h-4 w-4 text-primary" />
           <span className="font-semibold">Ticket actual</span>
@@ -38,7 +38,7 @@ export function TicketPanel({ canCharge, onCharge, onSendToTable, reasonDisabled
         )}
       </header>
 
-      <ScrollArea className="flex-1">
+      <ScrollArea className="min-h-0 flex-1">
         {lines.length === 0 ? (
           <div className="p-12 text-center text-muted-foreground text-sm">
             <ShoppingBag className="h-10 w-10 mx-auto mb-3 opacity-30" />
@@ -92,12 +92,12 @@ export function TicketPanel({ canCharge, onCharge, onSendToTable, reasonDisabled
         )}
       </ScrollArea>
 
-      <footer className="border-t bg-muted/30 p-4 max-lg:p-3 space-y-1.5">
+      <footer className="shrink-0 border-t bg-muted/30 p-4 max-lg:p-2 max-lg:space-y-1 space-y-1.5">
         <Row label="Subtotal" value={formatCurrency(subtotalNum)} />
         <Row label="Impuestos" value={formatCurrency(taxNum)} />
         <div className="flex items-baseline justify-between pt-2 border-t mt-2">
           <span className="font-semibold">Total</span>
-          <span className="text-3xl font-bold text-primary tabular-nums">{formatCurrency(totalNum)}</span>
+          <span className="text-3xl max-lg:text-2xl font-bold text-primary tabular-nums">{formatCurrency(totalNum)}</span>
         </div>
         {reasonDisabled && (
           <div className="text-xs text-destructive font-medium pt-1">{reasonDisabled}</div>
@@ -106,7 +106,7 @@ export function TicketPanel({ canCharge, onCharge, onSendToTable, reasonDisabled
         {isTableOrder ? (
           <Button
             size="lg"
-            className="w-full h-16 max-lg:h-12 text-lg max-lg:text-base font-black mt-3 max-lg:mt-2 shadow-lg bg-orange-500 hover:bg-orange-600 border-0"
+            className="w-full h-16 max-lg:h-10 text-lg max-lg:text-sm font-black mt-3 max-lg:mt-1 shadow-lg bg-orange-500 hover:bg-orange-600 border-0"
             disabled={lines.length === 0}
             onClick={onSendToTable}
           >
@@ -115,7 +115,7 @@ export function TicketPanel({ canCharge, onCharge, onSendToTable, reasonDisabled
         ) : (
           <Button
             size="lg"
-            className="w-full h-16 max-lg:h-12 text-lg max-lg:text-base font-black mt-3 max-lg:mt-2 shadow-lg"
+            className="w-full h-16 max-lg:h-10 text-lg max-lg:text-sm font-black mt-3 max-lg:mt-1 shadow-lg"
             disabled={lines.length === 0 || !canCharge}
             onClick={onCharge}
           >
