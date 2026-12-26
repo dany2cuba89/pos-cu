@@ -714,7 +714,7 @@ export default function POS() {
               </span>
               <div className="flex items-center gap-3">
                 {/* Zoom rail */}
-                <div className="zoom-rail max-lg:hidden">
+                <div className="zoom-rail max-sm:hidden">
                   <button type="button" aria-label="Reducir" onClick={() => setZoom((z) => Math.max(1, z - 1))}>
                     <Minus className="h-3 w-3" />
                   </button>
