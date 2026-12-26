@@ -7,7 +7,7 @@ const corsHeaders = {
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const SERVICE_ROLE = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
 const ANON_KEY = Deno.env.get("SUPABASE_PUBLISHABLE_KEY") ?? Deno.env.get("SUPABASE_ANON_KEY")!;
-const ALLOWED_ROLES = ["admin", "manager", "cashier", "kitchen", "inventory", "staff", "waiter", "courier"];
+const ALLOWED_ROLES = ["owner", "admin", "manager", "cashier", "kitchen", "inventory", "staff", "waiter", "courier"];
 const encoder = new TextEncoder();
 
 Deno.serve(async (req) => {
@@ -21,7 +21,19 @@ Deno.serve(async (req) => {
       global: { headers: { Authorization: authHeader } },
     });
     const { data: caller, error: authError } = await userClient.auth.getUser();
-    if (authError || !caller?.user) return json({ error: "Not authenticated" }, 401);
+    const rawSession = req.headers.get("x-pos-session") ?? "";
+    let callerId: string | null = caller?.user?.id ?? null;
+
+    // Custom POS accounts (including company owners) authenticate through app_sessions.
+    if (rawSession.length >= 40) {
+      const tokenHash = await sha256(rawSession);
+      const { data: session, error: sessionError } = await admin.from("app_sessions")
+        .select("app_user_id").eq("token_hash", tokenHash)
+        .gt("expires_at", new Date().toISOString()).maybeSingle();
+      if (sessionError) return json({ error: sessionError.message }, 500);
+      callerId = session?.app_user_id ?? null;
+    }
+    if (!callerId) return json({ error: authError?.message ?? "Not authenticated" }, 401);
 
     const body = await req.json();
     const fullName = String(body?.full_name ?? "").trim();
@@ -47,11 +59,14 @@ Deno.serve(async (req) => {
       auth: { persistSession: false, autoRefreshToken: false },
     });
     const { data: callerRoles, error: rolesError } = await admin.from("user_roles")
-      .select("role").eq("user_id", caller.user.id).eq("tenant_id", tenantId);
+      .select("role").eq("user_id", callerId).eq("tenant_id", tenantId);
     if (rolesError) return json({ error: rolesError.message }, 500);
     const callerRoleNames = (callerRoles ?? []).map((item: { role: string }) => item.role);
     if (!callerRoleNames.some((r: string) => ["owner", "admin", "super_admin"].includes(r))) {
       return json({ error: "Solo owner/admin pueden crear usuarios" }, 403);
+    }
+    if (role === "owner" && !callerRoleNames.includes("super_admin")) {
+      return json({ error: "Solo el superadministrador de POS-CU puede crear dueños de empresa" }, 403);
     }
     if (["admin", "manager"].includes(role) && !callerRoleNames.some((r: string) => ["owner", "super_admin"].includes(r))) {
       return json({ error: "Solo owner/super_admin pueden crear administradores o gerentes" }, 403);
@@ -64,10 +79,11 @@ Deno.serve(async (req) => {
       if (!branch) return json({ error: "La sucursal no pertenece a este negocio" }, 400);
     }
 
+    const effectiveBranchId = role === "owner" ? null : branchId;
     const passwordHash = await hashPassword(password);
     const { data: created, error: createError } = await admin.from("app_users").insert({
       username, password_hash: passwordHash, full_name: fullName,
-      tenant_id: tenantId, branch_id: branchId, status: "active",
+      tenant_id: tenantId, branch_id: effectiveBranchId, status: "active",
     }).select("id").single();
     if (createError || !created) {
       return json({ error: createError?.code === "23505" ? "Ese nombre de usuario ya existe" : createError?.message ?? "No se pudo crear el usuario" }, 400);
@@ -75,25 +91,27 @@ Deno.serve(async (req) => {
 
     const userId = created.id;
     const { error: roleError } = await admin.from("user_roles").insert({
-      tenant_id: tenantId, user_id: userId, role, branch_id: branchId,
+      tenant_id: tenantId, user_id: userId, role, branch_id: effectiveBranchId,
     });
     if (roleError) {
       await admin.from("app_users").delete().eq("id", userId);
       return json({ error: roleError.message }, 500);
     }
 
-    const { data: employee, error: employeeError } = await admin.from("employees").insert({
-      tenant_id: tenantId, branch_id: branchId, user_id: userId,
-      full_name: fullName, email: username, phone, role, status: "active", pin: null,
-    }).select("id").single();
-    if (employeeError || !employee) {
-      await admin.from("user_roles").delete().eq("user_id", userId).eq("tenant_id", tenantId);
-      await admin.from("app_users").delete().eq("id", userId);
-      return json({ error: employeeError?.message ?? "No se pudo crear el registro del empleado" }, 500);
+    // Owners are company principals, not operational employee records.
+    if (role !== "owner") {
+      const { data: employee, error: employeeError } = await admin.from("employees").insert({
+        tenant_id: tenantId, branch_id: effectiveBranchId, user_id: userId,
+        full_name: fullName, email: username, phone, role, status: "active", pin: null,
+      }).select("id").single();
+      if (employeeError || !employee) {
+        await admin.from("user_roles").delete().eq("user_id", userId).eq("tenant_id", tenantId);
+        await admin.from("app_users").delete().eq("id", userId);
+        return json({ error: employeeError?.message ?? "No se pudo crear el registro del empleado" }, 500);
+      }
+      await admin.from("app_users").update({ employee_id: employee.id }).eq("id", userId);
     }
-
-    await admin.from("app_users").update({ employee_id: employee.id }).eq("id", userId);
-    return json({ user_id: userId, username, role, branch_id: branchId });
+    return json({ user_id: userId, username, role, branch_id: effectiveBranchId });
   } catch (error) {
     console.error("create-user error", error);
     return json({ error: error instanceof Error ? error.message : "Unexpected error" }, 500);
@@ -107,6 +125,11 @@ async function hashPassword(password: string) {
     name: "PBKDF2", hash: "SHA-256", salt, iterations: 310_000,
   }, key, 256);
   return `pbkdf2-sha256$310000$${btoa(String.fromCharCode(...salt))}$${btoa(String.fromCharCode(...new Uint8Array(bits)))}`;
+}
+
+async function sha256(value: string) {
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value));
+  return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
 }
 
 function json(body: unknown, status = 200) {
