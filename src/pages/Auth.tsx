@@ -43,7 +43,7 @@ export default function Auth() {
     clearEmployeeSessionToken();
     try {
       await supabase.auth.signOut();
-      // Supabase Auth is reserved for owner and super_admin accounts.
+      // Supabase Auth is reserved exclusively for the platform super_admin. Company owners use app_users.
       const { data: authData, error: authError } = await supabase.auth.signInWithPassword({
         email: email.trim(), password,
       });
@@ -51,7 +51,7 @@ export default function Auth() {
         const { data: roles, error: rolesError } = await supabase.from("user_roles")
           .select("role").eq("user_id", authData.user.id);
         if (rolesError) throw rolesError;
-        if ((roles ?? []).some((row) => ["owner", "super_admin"].includes(row.role))) {
+        if ((roles ?? []).some((row) => row.role === "super_admin")) {
           toast.success("Bienvenido de vuelta");
           navigate("/dashboard", { replace: true });
           return;
