@@ -359,14 +359,14 @@ export default function DigitalOrders() {
       }
       return [
         ...prev,
-        { product_id: p.id, name: p.name, quantity: 1, unit_price: price, tax_rate: Number(p.tax_rate) || 0 },
+        { product_id: p.id, name: p.name, quantity: 1, unit_price: price, tax_rate: 0 },
       ];
     });
     setSearch("");
   };
 
   const grossTotal = useMemo(
-    () => lines.reduce((s, l) => s + l.quantity * l.unit_price * (1 + (l.tax_rate || 0) / 100), 0),
+    () => lines.reduce((s, l) => s + l.quantity * l.unit_price, 0),
     [lines]
   );
   const commissionNum = Number(commission) || 0;
@@ -381,7 +381,7 @@ export default function DigitalOrders() {
         product_id: l.product_id,
         quantity: l.quantity,
         unit_price: l.unit_price,
-        tax_rate: l.tax_rate,
+        tax_rate: 0,
         discount: 0,
       }));
       const { error } = await supabase.rpc("register_digital_order", {
@@ -599,7 +599,7 @@ export default function DigitalOrders() {
                         />
                         <div className="flex-1 truncate">{l.name}</div>
                         <div className="tabular-nums w-24 text-right">
-                          {formatCurrency(l.unit_price * l.quantity * (1 + (l.tax_rate || 0) / 100))}
+                          {formatCurrency(l.unit_price * l.quantity)}
                         </div>
                         <Button
                           variant="ghost"
