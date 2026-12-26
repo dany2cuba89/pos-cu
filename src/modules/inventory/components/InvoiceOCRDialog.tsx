@@ -232,7 +232,7 @@ export function InvoiceOCRDialog({ tenantId, branchId, userId, centers, defaultC
           </div>
 
           <div className="max-w-full overflow-x-auto rounded-lg border">
-            <Table>
+            <Table className="min-w-[620px]">
               <TableHeader className="bg-muted/40">
                 <TableRow>
                   <TableHead>Producto (factura)</TableHead>
