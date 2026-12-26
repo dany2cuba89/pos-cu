@@ -257,7 +257,7 @@ export default function QRMenu() {
         product_id: i.product.id,
         quantity: i.quantity,
         unit_price: i.product.price,
-        tax_rate: i.product.tax_rate,
+        tax_rate: 0,
         notes: i.notes?.trim() || null,
       }));
       const { data, error } = await supabase.rpc("create_qr_order", {
