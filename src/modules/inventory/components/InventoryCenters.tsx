@@ -35,7 +35,7 @@ export function InventoryCenters() {
   if (isLoading) return <div className="p-8 text-center text-muted-foreground">Cargando centros...</div>;
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-4 inv-centers">
       <div className="flex justify-between items-center">
         <h3 className="text-lg font-semibold">Centros de Inventario</h3>
         <Dialog open={open} onOpenChange={(v) => { setOpen(v); if (!v) setEditing(null); }}>
@@ -74,7 +74,7 @@ export function InventoryCenters() {
       </div>
 
       <div className="glass rounded-2xl">
-        <Table>
+        <Table className="inv-centers-table">
           <TableHeader>
             <TableRow>
               <TableHead>Nombre</TableHead>
