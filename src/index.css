@@ -2601,6 +2601,7 @@
    persistent sidebar divider, and give the POS catalog usable height. */
 @media (max-width: 767px) {
   [data-sidebar="sidebar"] .g-sb-card {
+    border-left: 0 !important;
     border-right: 0 !important;
     box-shadow: none !important;
   }

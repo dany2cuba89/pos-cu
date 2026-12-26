@@ -62,13 +62,23 @@ export function ProductGrid({
     : viewport.width >= 640  ? 3
     : 2
   ));
-  const rowSize = (compactViewport ? 132 : ROW_HEIGHT) + ROW_GAP;
+  // Mobile tile: 68px thumb + 12px vertical padding + 28px name + 6px gap + 13px price + 2px border.
+  // Keep virtual offsets equal to the rendered row height to prevent cumulative drift.
+  const rowSize = (compactViewport ? 129 : ROW_HEIGHT) + ROW_GAP;
   const effectiveThumbHeight = compactViewport ? Math.min(thumbHeight, 68) : thumbHeight;
 
   /* Keep the rendered thumbnail and virtual row measurements in sync. */
   useLayoutEffect(() => {
     viewportRef.current?.style.setProperty("--thumb-h", `${effectiveThumbHeight}px`);
   }, [effectiveThumbHeight]);
+
+  // A changed search/category or viewport width invalidates the previous virtual offset.
+  // Reset before calculating the visible window so a shorter result set cannot render blank.
+  useLayoutEffect(() => {
+    const node = viewportRef.current;
+    if (node && node.scrollTop !== 0) node.scrollTop = 0;
+    setViewport((current) => current.scrollTop === 0 ? current : { ...current, scrollTop: 0 });
+  }, [products, cols]);
 
   const totalRows = Math.ceil(products.length / cols);
 
