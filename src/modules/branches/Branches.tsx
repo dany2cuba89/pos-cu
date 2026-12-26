@@ -176,7 +176,8 @@ export default function Branches() {
                       <Store className="h-4 w-4" />
                     </div>
                     <div className="g-branch-card-name-wrap">
-                      <div className="g-branch-card-name">{b.name}</div>\n                      <span className="text-[11px] text-muted-foreground">{b.branch_type === "retail" ? "Punto de venta" : "Restaurante"}</span>
+                      <div className="g-branch-card-name">{b.name}</div>
+                      <span className="text-[11px] text-muted-foreground">{b.branch_type === "retail" ? "Punto de venta" : "Restaurante"}</span>
                       <div className="g-branch-card-pill-row">
                         <span className={"g-pill " + (isActive ? "g-pill-ok" : "g-pill-ghost")}>
                           {isActive ? "Activa" : "Inactiva"}
