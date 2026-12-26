@@ -398,6 +398,7 @@ export type Database = {
       branches: {
         Row: {
           address: string | null
+          branch_type: string
           created_at: string
           id: string
           name: string
@@ -408,7 +409,9 @@ export type Database = {
           updated_at: string
         }
         Insert: {
+          branch_type?: string
           address?: string | null
+          branch_type?: string
           created_at?: string
           id?: string
           name: string
