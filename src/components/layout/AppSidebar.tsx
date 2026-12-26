@@ -87,7 +87,7 @@ function GLogoIcon({ size = 44 }: { size?: number }) {
   );
 }
 export function AppSidebar() {
-  const { state } = useSidebar();
+  const { state, isMobile, setOpenMobile } = useSidebar();
   const collapsed = state === "collapsed";
   const { pathname } = useLocation();
   const { roles, activeChannels, branchId, branches } = useTenantContext();
@@ -154,6 +154,11 @@ export function AppSidebar() {
                           key={item.url}
                           to={item.url}
                           title={collapsed ? item.title : undefined}
+                          onClick={() => {
+                            // Close the mobile drawer before changing routes.
+                            // POS is a full-screen route outside AppShell.
+                            if (isMobile) setOpenMobile(false);
+                          }}
                           className={cn(
                             "g-sb-nav-item",
                             active && "is-active",
