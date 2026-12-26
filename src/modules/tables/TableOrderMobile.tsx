@@ -278,10 +278,6 @@ export function TableOrderMobile(props: Props) {
               <span className="text-muted-foreground">Subtotal</span>
               <span className="tabular-nums">{formatCurrency(Number(order.subtotal))}</span>
             </div>
-            <div className="flex items-baseline justify-between text-sm">
-              <span className="text-muted-foreground">Impuestos</span>
-              <span className="tabular-nums">{formatCurrency(Number(order.tax_total))}</span>
-            </div>
             <div className="flex items-baseline justify-between border-t pt-2">
               <span className="font-bold">Total</span>
               <span className="text-2xl font-black text-primary tabular-nums">
