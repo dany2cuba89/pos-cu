@@ -97,7 +97,7 @@ export function AppSidebar() {
   const navigate = useNavigate();
   const navRef = useRef<HTMLElement>(null);
 
-  const branchName = branches.find((b) => b.id === branchId)?.name ?? "—";
+  const branchName = branches.find((b) => b.id === branchId)?.name ?? "Selecciona una sucursal";
   const userRole = roles[0] ?? "";
   const initials = userRole.slice(0, 2).toUpperCase() || "U";
 

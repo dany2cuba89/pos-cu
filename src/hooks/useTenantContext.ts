@@ -61,7 +61,10 @@ export function useTenantContext() {
 
   // Auto-select the first branch the user can actually use in the domain tenant.
   useEffect(() => {
-    if (!branchId && branches && branches.length > 0) {
+    if (!branches || branches.length === 0) return;
+    // Ignore persisted selections that no longer belong to this tenant or are inactive.
+    const selectedBranchIsValid = !!branchId && branches.some((branch) => branch.id === branchId);
+    if (!selectedBranchIsValid) {
       const scoped = branches.find((branch) => branchScopedIds.includes(branch.id));
       setBranch(scoped?.id ?? branches[0].id);
     }
