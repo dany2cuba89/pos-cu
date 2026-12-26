@@ -23,10 +23,10 @@ export function TicketPanel({ canCharge, onCharge, onSendToTable, reasonDisabled
 
   return (
     <aside className="flex min-h-0 flex-col glass-strong g-ticket-panel h-full max-lg:max-h-none max-lg:border-t max-lg:border-l-0">
-      <header className="shrink-0 px-4 py-3 max-lg:px-3 max-lg:py-2 border-b flex items-center justify-between bg-muted/30">
+      <header className="shrink-0 px-4 py-3 max-lg:px-3 max-lg:py-1.5 border-b flex items-center justify-between bg-muted/30">
         <div className="flex items-center gap-2">
           <ShoppingBag className="h-4 w-4 text-primary" />
-          <span className="font-semibold">Ticket actual</span>
+          <span className="font-semibold text-sm max-lg:text-[13px]">Ticket actual</span>
           {lines.length > 0 && (
             <span className="text-xs text-muted-foreground tabular-nums">· {lines.reduce((s, l) => s + l.quantity, 0)} items</span>
           )}
@@ -40,16 +40,16 @@ export function TicketPanel({ canCharge, onCharge, onSendToTable, reasonDisabled
 
       <ScrollArea className="min-h-0 flex-1">
         {lines.length === 0 ? (
-          <div className="p-12 text-center text-muted-foreground text-sm">
+          <div className="p-12 max-lg:p-4 text-center text-muted-foreground text-sm">
             <ShoppingBag className="h-10 w-10 mx-auto mb-3 opacity-30" />
             Toca un producto para agregarlo al ticket
           </div>
         ) : (
           <ul className="divide-y">
             {lines.map((l) => (
-              <li key={l.id} className="p-3 hover:bg-muted/30">
+              <li key={l.id} className="p-3 max-lg:p-2 hover:bg-muted/30">
                 <div className="flex items-start justify-between gap-2">
-                  <div className="h-11 w-11 shrink-0 rounded-md bg-muted overflow-hidden flex items-center justify-center text-xs font-bold text-muted-foreground">
+                  <div className="h-11 w-11 max-lg:h-9 max-lg:w-9 shrink-0 rounded-md bg-muted overflow-hidden flex items-center justify-center text-xs font-bold text-muted-foreground">
                     {l.product.image_url ? (
                       <img src={l.product.image_url} alt={l.product.name} loading="lazy" className="h-full w-full object-contain bg-white" onError={(e) => { e.currentTarget.style.display = "none"; }} />
                     ) : l.product.name.charAt(0).toUpperCase()}
@@ -75,7 +75,7 @@ export function TicketPanel({ canCharge, onCharge, onSendToTable, reasonDisabled
                     <Trash2 className="h-4 w-4" />
                   </button>
                 </div>
-                <div className="flex items-center justify-between mt-2.5">
+                <div className="flex items-center justify-between mt-2.5 max-lg:mt-1.5 gap-2">
                   <QuantityStepper
                     value={l.quantity}
                     min={0.01}
@@ -92,36 +92,48 @@ export function TicketPanel({ canCharge, onCharge, onSendToTable, reasonDisabled
         )}
       </ScrollArea>
 
-      <footer className="shrink-0 border-t bg-muted/30 p-4 max-lg:p-2 max-lg:space-y-1 space-y-1.5">
-        <Row label="Subtotal" value={formatCurrency(subtotalNum)} />
-        <Row label="Impuestos" value={formatCurrency(taxNum)} />
-        <div className="flex items-baseline justify-between pt-2 border-t mt-2">
-          <span className="font-semibold">Total</span>
-          <span className="text-3xl max-lg:text-2xl font-bold text-primary tabular-nums">{formatCurrency(totalNum)}</span>
+      <footer className="shrink-0 border-t bg-muted/30 p-4 max-lg:p-2 space-y-1.5">
+        <div className="max-lg:hidden">
+          <Row label="Subtotal" value={formatCurrency(subtotalNum)} />
+          <Row label="Impuestos" value={formatCurrency(taxNum)} />
+          <div className="flex items-baseline justify-between pt-2 border-t mt-2">
+            <span className="font-semibold">Total</span>
+            <span className="text-3xl font-bold text-primary tabular-nums">{formatCurrency(totalNum)}</span>
+          </div>
+          {reasonDisabled && <div className="text-xs text-destructive font-medium pt-1">{reasonDisabled}</div>}
+          {isTableOrder ? (
+            <Button size="lg" className="w-full h-16 text-lg font-black mt-3 shadow-lg bg-orange-500 hover:bg-orange-600 border-0" disabled={lines.length === 0} onClick={onSendToTable}>
+              <Send className="h-5 w-5 mr-2" /> ENVIAR A MESA
+            </Button>
+          ) : (
+            <Button size="lg" className="w-full h-16 text-lg font-black mt-3 shadow-lg" disabled={lines.length === 0 || !canCharge} onClick={onCharge}>
+              COBRAR {formatCurrency(totalNum)}
+            </Button>
+          )}
         </div>
-        {reasonDisabled && (
-          <div className="text-xs text-destructive font-medium pt-1">{reasonDisabled}</div>
-        )}
-        
-        {isTableOrder ? (
-          <Button
-            size="lg"
-            className="w-full h-16 max-lg:h-10 text-lg max-lg:text-sm font-black mt-3 max-lg:mt-1 shadow-lg bg-orange-500 hover:bg-orange-600 border-0"
-            disabled={lines.length === 0}
-            onClick={onSendToTable}
-          >
-            <Send className="h-5 w-5 mr-2" /> ENVIAR A MESA
-          </Button>
-        ) : (
-          <Button
-            size="lg"
-            className="w-full h-16 max-lg:h-10 text-lg max-lg:text-sm font-black mt-3 max-lg:mt-1 shadow-lg"
-            disabled={lines.length === 0 || !canCharge}
-            onClick={onCharge}
-          >
-            COBRAR {formatCurrency(totalNum)}
-          </Button>
-        )}
+
+        <div className="hidden max-lg:block space-y-1">
+          <div className="flex items-center justify-between gap-3 text-[11px] leading-tight">
+            <span className="text-muted-foreground">Subtotal <b className="text-foreground tabular-nums">{formatCurrency(subtotalNum)}</b></span>
+            <span className="text-muted-foreground">Impuestos <b className="text-foreground tabular-nums">{formatCurrency(taxNum)}</b></span>
+          </div>
+          {reasonDisabled && <div className="text-[11px] text-destructive font-medium">{reasonDisabled}</div>}
+          <div className="flex items-center justify-between gap-3 border-t pt-1.5">
+            <div className="min-w-0">
+              <div className="text-[10px] uppercase tracking-wide text-muted-foreground">Total</div>
+              <div className="text-xl font-bold text-primary tabular-nums leading-tight">{formatCurrency(totalNum)}</div>
+            </div>
+            {isTableOrder ? (
+              <Button size="lg" className="h-10 flex-1 max-w-[62%] text-xs font-black shadow-lg bg-orange-500 hover:bg-orange-600 border-0" disabled={lines.length === 0} onClick={onSendToTable}>
+                <Send className="h-4 w-4 mr-1.5" /> ENVIAR A MESA
+              </Button>
+            ) : (
+              <Button size="lg" className="h-10 flex-1 max-w-[62%] text-sm font-black shadow-lg" disabled={lines.length === 0 || !canCharge} onClick={onCharge}>
+                COBRAR
+              </Button>
+            )}
+          </div>
+        </div>
       </footer>
     </aside>
   );
