@@ -62,7 +62,7 @@ export function ProductGrid({
     : viewport.width >= 640  ? 3
     : 2
   ));
-  const rowSize = (compactViewport ? 156 : ROW_HEIGHT) + ROW_GAP;
+  const rowSize = (compactViewport ? 132 : ROW_HEIGHT) + ROW_GAP;
   const effectiveThumbHeight = compactViewport ? Math.min(thumbHeight, 68) : thumbHeight;
 
   /* Keep the rendered thumbnail and virtual row measurements in sync. */

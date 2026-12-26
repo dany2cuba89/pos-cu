@@ -664,6 +664,14 @@
    SIDEBAR — BARYKA brand sidebar classes
    ═══════════════════════════════════════════════════════════ */
 
+@media (max-width: 639px) {
+  .product-tile { border-radius: 10px; }
+  .product-tile > div:last-child { padding: 6px 8px; }
+  .product-tile .tile-name { height: 28px; font-size: 11px; line-height: 1.25; }
+  .product-tile .tile-price { font-size: 13px; }
+  .product-tile .tile-stock { font-size: 8px; }
+}
+
 /* Brand lockup */
 .sb-brand-title {
   font-family: var(--font-display, 'Montserrat', sans-serif);
@@ -2588,6 +2596,19 @@
 }
 .g-pos-root > * { position: relative; z-index: 1; }
 .g-ticket-panel { border-left: 1px solid var(--hairline); }
+
+/* Mobile corrections: remove the glass-card edge that looked like a
+   persistent sidebar divider, and give the POS catalog usable height. */
+@media (max-width: 767px) {
+  [data-sidebar="sidebar"] .g-sb-card {
+    border-right: 0 !important;
+    box-shadow: none !important;
+  }
+  .g-ticket-panel {
+    border-left: 0 !important;
+    border-top: 1px solid var(--hairline);
+  }
+}
 
 /* ── Settings ──────────────────────────────────────────────── */
 .g-cfg-stage {
