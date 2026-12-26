@@ -2589,6 +2589,19 @@
 .g-pos-root > * { position: relative; z-index: 1; }
 .g-ticket-panel { border-left: 1px solid var(--hairline); }
 
+/* Mobile corrections: remove the glass-card edge that looked like a
+   persistent sidebar divider, and give the POS catalog usable height. */
+@media (max-width: 767px) {
+  [data-sidebar="sidebar"] .g-sb-card {
+    border-right: 0 !important;
+    box-shadow: none !important;
+  }
+  .g-ticket-panel {
+    border-left: 0 !important;
+    border-top: 1px solid var(--hairline);
+  }
+}
+
 /* ── Settings ──────────────────────────────────────────────── */
 .g-cfg-stage {
   display: grid;
