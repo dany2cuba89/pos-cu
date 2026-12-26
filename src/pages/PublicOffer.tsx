@@ -34,7 +34,7 @@ export default function PublicOffer() {
     // Polling keeps price and availability current even when a source table
     // cannot be exposed to anonymous Postgres Changes subscribers.
     timer = setInterval(() => { void refresh(); }, 20000);
-    const channel = supabase.channel("public-offer-" + branchId, { config: { private: false } })
+    const channel = supabase.channel("qr-stock:" + branchId, { config: { private: false } })
       .on("broadcast", { event: "stock_changed" }, () => { void refresh(); })
       .subscribe();
     return () => { active = false; clearInterval(timer); void supabase.removeChannel(channel); };
