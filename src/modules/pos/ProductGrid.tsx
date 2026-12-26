@@ -54,11 +54,6 @@ export function ProductGrid({
     return () => ro.disconnect();
   }, []);
 
-  /* Set --thumb-h CSS variable on scroll container so CSS can reference it */
-  useLayoutEffect(() => {
-    viewportRef.current?.style.setProperty("--thumb-h", `${effectiveThumbHeight}px`);
-  }, [effectiveThumbHeight]);
-
   const compactViewport = viewport.width > 0 && viewport.width < 640;
   const cols = compactViewport ? 2 : (columnsProp ?? (
     viewport.width >= 1536 ? 6
@@ -69,6 +64,11 @@ export function ProductGrid({
   ));
   const rowSize = (compactViewport ? 156 : ROW_HEIGHT) + ROW_GAP;
   const effectiveThumbHeight = compactViewport ? Math.min(thumbHeight, 68) : thumbHeight;
+
+  /* Keep the rendered thumbnail and virtual row measurements in sync. */
+  useLayoutEffect(() => {
+    viewportRef.current?.style.setProperty("--thumb-h", `${effectiveThumbHeight}px`);
+  }, [effectiveThumbHeight]);
 
   const totalRows = Math.ceil(products.length / cols);
 
