@@ -10,6 +10,7 @@ import {
   Sidebar, SidebarContent, useSidebar,
 } from "@/components/ui/sidebar";
 import { useTenantContext } from "@/hooks/useTenantContext";
+import { useAuth } from "@/hooks/useAuth";
 import { canAccessRoles, ROLE_LABEL, type AppRole } from "@/lib/roles";
 import { useWhatsAppNotifs } from "@/contexts/WhatsAppNotifsContext";
 import { cn } from "@/lib/utils";
@@ -91,15 +92,17 @@ export function AppSidebar() {
   const collapsed = state === "collapsed";
   const { pathname } = useLocation();
   const { roles, activeChannels, branchId, branches } = useTenantContext();
+  const { user } = useAuth();
   const currentBranch = branches.find((b) => b.id === branchId);
   const isRetailBranch = currentBranch?.branch_type === "retail";
   const { unreadCount } = useWhatsAppNotifs();
   const navigate = useNavigate();
   const navRef = useRef<HTMLElement>(null);
 
-  const branchName = branches.find((b) => b.id === branchId)?.name ?? "—";
+  const branchName = branchId ? (branches.find((b) => b.id === branchId)?.name ?? "Sucursal") : "Todas las sucursales";
   const userRole = roles[0] ?? "";
-  const initials = userRole.slice(0, 2).toUpperCase() || "U";
+  const displayName = String(user?.user_metadata?.full_name ?? "").trim() || user?.email || "Usuario";
+  const initials = displayName.split(/\\s+/).filter(Boolean).slice(0, 2).map((part) => part[0]).join("").toUpperCase() || "U";
 
   const canSee = (item: Item) => {
     if (isRetailBranch && ["/tables", "/waiter", "/delivery", "/courier", "/kds", "/production", "/digital-orders", "/whatsapp", "/recipes"].includes(item.url)) return false;
@@ -193,8 +196,8 @@ export function AppSidebar() {
               {!collapsed && (
                 <>
                   <div className="flex-1 min-w-0">
-                    <div className="g-sb-user-name truncate">{branchName}</div>
-                    <div className="g-sb-user-sub">{ROLE_LABEL[userRole as AppRole] ?? userRole}</div>
+                    <div className="g-sb-user-name truncate" title={displayName}>{displayName}</div>
+                    <div className="g-sb-user-sub">{ROLE_LABEL[userRole as AppRole] ?? userRole} · {branchName}</div>
                   </div>
                   <button
                     type="button"
