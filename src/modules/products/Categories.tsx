@@ -45,8 +45,11 @@ export default function Categories() {
     if (!confirm(`¿Eliminar la categoría "${cat.name}"?\n\nEsta acción no se puede deshacer. Los productos asociados quedarán sin categoría.`)) return;
     setDeleting(cat.id);
     try {
-      await supabase.from("products").update({ category_id: null }).eq("category_id", cat.id);
-      const { error } = await supabase.from("categories").delete().eq("id", cat.id);
+      const { error: productsError } = await supabase.from("products").update({ category_id: null })
+        .eq("tenant_id", tenantId!).eq("category_id", cat.id);
+      if (productsError) throw productsError;
+      const { error } = await supabase.from("categories").delete()
+        .eq("tenant_id", tenantId!).eq("id", cat.id);
       if (error) throw error;
       toast.success(`Categoría "${cat.name}" eliminada`);
       qc.invalidateQueries({ queryKey: ["categories"] });
@@ -159,13 +162,17 @@ function CategoryDialog({ tenantId, editing, onClose }: { tenantId: string; edit
     e.preventDefault();
     try {
       const payload = {
-        ...form, tenant_id: tenantId, sort_order: Number(form.sort_order),
+        name: String(form.name).trim(), color: form.color, status: form.status,
+        tenant_id: tenantId, sort_order: Number(form.sort_order),
         schedule_from: form.schedule_enabled ? form.schedule_from : null,
         schedule_until: form.schedule_enabled ? form.schedule_until : null,
         schedule_days: form.schedule_enabled ? form.schedule_days : [0,1,2,3,4,5,6],
       };
-      if (editing) await supabase.from("categories").update(payload).eq("id", editing.id);
-      else await supabase.from("categories").insert(payload);
+      if (!payload.name) throw new Error("El nombre de la categoría es obligatorio");
+      const result = editing
+        ? await supabase.from("categories").update(payload).eq("tenant_id", tenantId).eq("id", editing.id)
+        : await supabase.from("categories").insert(payload);
+      if (result.error) throw result.error;
       toast.success("Guardado");
       onClose();
     } catch (err: any) { toast.error(err.message); }
