@@ -2952,3 +2952,27 @@
   .g-content { padding-left: 8px; padding-right: 8px; }
   .g-page-top-actions > *, .g-content .flex.items-center.justify-between > button { max-width: 100%; }
 }
+
+/* Mobile navigation and POS space balancing */
+@media (max-width: 767px) {
+  .g-sb-wrap {
+    padding: 10px;
+    min-height: 100%;
+  }
+  .g-sb-card {
+    padding: 11px;
+    gap: 8px;
+    border-radius: 18px;
+  }
+  .g-pos-main {
+    grid-template-rows: minmax(0, 1fr) minmax(13rem, 40dvh);
+  }
+  .g-ticket-panel > [data-radix-scroll-area-viewport] {
+    overscroll-behavior: contain;
+  }
+}
+@media (max-width: 767px) and (orientation: landscape) {
+  .g-pos-main {
+    grid-template-rows: minmax(0, 1fr) minmax(13rem, 52dvh);
+  }
+}
