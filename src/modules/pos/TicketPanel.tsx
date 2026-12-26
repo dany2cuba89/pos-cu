@@ -14,9 +14,8 @@ interface TicketPanelProps {
 }
 
 export function TicketPanel({ canCharge, onCharge, onSendToTable, reasonDisabled, stockMap = {} }: TicketPanelProps) {
-  const { lines, remove, setQty, clear, subtotal, taxTotal, total } = useCart();
+  const { lines, remove, setQty, clear, subtotal, total } = useCart();
   const subtotalNum = subtotal();
-  const taxNum = taxTotal();
   const totalNum = total();
 
   const isTableOrder = !!onSendToTable;
@@ -95,7 +94,6 @@ export function TicketPanel({ canCharge, onCharge, onSendToTable, reasonDisabled
       <footer className="shrink-0 border-t bg-muted/30 p-4 max-lg:p-2 space-y-1.5">
         <div className="max-lg:hidden">
           <Row label="Subtotal" value={formatCurrency(subtotalNum)} />
-          <Row label="Impuestos" value={formatCurrency(taxNum)} />
           <div className="flex items-baseline justify-between pt-2 border-t mt-2">
             <span className="font-semibold">Total</span>
             <span className="text-3xl font-bold text-primary tabular-nums">{formatCurrency(totalNum)}</span>
@@ -115,7 +113,6 @@ export function TicketPanel({ canCharge, onCharge, onSendToTable, reasonDisabled
         <div className="hidden max-lg:block space-y-1">
           <div className="flex items-center justify-between gap-3 text-[11px] leading-tight">
             <span className="text-muted-foreground">Subtotal <b className="text-foreground tabular-nums">{formatCurrency(subtotalNum)}</b></span>
-            <span className="text-muted-foreground">Impuestos <b className="text-foreground tabular-nums">{formatCurrency(taxNum)}</b></span>
           </div>
           {reasonDisabled && <div className="text-[11px] text-destructive font-medium">{reasonDisabled}</div>}
           <div className="flex items-center justify-between gap-3 border-t pt-1.5">
