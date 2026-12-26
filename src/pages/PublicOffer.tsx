@@ -77,7 +77,7 @@ export default function PublicOffer() {
           </div>
         </article>)}
       </div>}
-      <footer className="mt-8 border-t pt-4 text-center text-xs text-muted-foreground">Solo consulta · Sin pedidos ni reservas{updatedAt ? ` · Actualizado ${updatedAt.toLocaleTimeString()}` : ""}</footer>
+      <footer className="mt-8 border-t pt-4 text-center text-xs text-muted-foreground">{updatedAt ? ` · Actualizado ${updatedAt.toLocaleTimeString()}` : ""}</footer>
     </section>
   </main>;
 }
