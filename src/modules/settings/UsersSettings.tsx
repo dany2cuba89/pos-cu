@@ -57,16 +57,15 @@ export default function UsersSettings() {
         .eq("tenant_id", tenantId!);
       if (error) throw error;
       const userIds = Array.from(new Set((roles ?? []).map((r) => r.user_id)));
+      const { data: users, error: usersError } = await supabase.rpc(
+        "list_tenant_users" as any,
+        { _tenant_id: tenantId! } as any,
+      );
+      if (usersError) throw usersError;
       const profilesMap = new Map<string, { email: string | null; full_name: string | null }>();
-      if (userIds.length > 0) {
-        const { data: profiles } = await supabase
-          .from("profiles")
-          .select("id, email, full_name")
-          .in("id", userIds);
-        (profiles ?? []).forEach((p) =>
-          profilesMap.set(p.id, { email: p.email, full_name: p.full_name }),
-        );
-      }
+      (users ?? []).forEach((profile: { id: string; email: string | null; full_name: string | null }) =>
+        profilesMap.set(profile.id, { email: profile.email, full_name: profile.full_name }),
+      );
       return (roles ?? []).map((r) => ({
         ...r,
         profile: profilesMap.get(r.user_id) ?? null,
@@ -79,7 +78,7 @@ export default function UsersSettings() {
   const changeRole = async (m: Membership, newRoleVal: AppRole) => {
     if (m.role === newRoleVal) return;
     if (m.role === "owner" && newRoleVal !== "owner" && ownersCount <= 1) {
-      return toast.error("Debe haber al menos un dueño en el bar");
+      return toast.error("Debe existir al menos un dueño del negocio");
     }
     const { error } = await supabase
       .from("user_roles")
@@ -105,7 +104,7 @@ export default function UsersSettings() {
       return toast.error("No puedes eliminar tu propio acceso");
     }
     if (m.role === "owner" && ownersCount <= 1) {
-      return toast.error("Debe haber al menos un dueño en el bar");
+      return toast.error("Debe existir al menos un dueño del negocio");
     }
     if (!confirm(`¿Quitar acceso a ${m.profile?.email ?? "este usuario"}?`)) return;
     const { error } = await supabase.from("user_roles").delete().eq("id", m.id);
@@ -150,7 +149,7 @@ export default function UsersSettings() {
           branch_id: inviteBranch === "__all__" ? null : inviteBranch,
         });
       if (insErr) throw insErr;
-      toast.success("Usuario añadido al bar");
+      toast.success("Acceso concedido");
       setInviteEmail("");
       qc.invalidateQueries({ queryKey: ["tenant-members"] });
     } catch (e: any) {
@@ -199,7 +198,7 @@ export default function UsersSettings() {
             <span className="orb orb-sq w-8 h-8">
               <UserPlus className="h-4 w-4" />
             </span>
-            <h3 className="font-semibold text-ink-900">Añadir usuario al bar</h3>
+            <h3 className="font-semibold text-ink-900">Añadir usuario</h3>
           </div>
 
           <Tabs defaultValue="create">
@@ -271,7 +270,7 @@ export default function UsersSettings() {
 
             <TabsContent value="invite" className="mt-4 space-y-3">
               <p className="h-meta">
-                Si el usuario ya tiene cuenta en otro bar del sistema, búscalo por email para asignarle un rol aquí.
+                Si el usuario ya tiene una cuenta en la plataforma, búscalo por email para concederle acceso a este negocio.
               </p>
               <div className="grid grid-cols-1 md:grid-cols-[1fr_180px_180px_auto] gap-3 items-end">
                 <div className="space-y-1.5">
@@ -317,7 +316,7 @@ export default function UsersSettings() {
 
       <div className="glass rounded-2xl overflow-hidden">
         <div className="px-5 py-4 border-b border-black/5">
-          <p className="font-semibold text-ink-900">Miembros del bar</p>
+          <p className="font-semibold text-ink-900">Usuarios con acceso</p>
           <p className="h-meta">
             {memberships?.length ?? 0} {(memberships?.length ?? 0) === 1 ? "usuario" : "usuarios"} con acceso
           </p>
@@ -326,7 +325,7 @@ export default function UsersSettings() {
           <div className="h-meta py-12 text-center">Cargando…</div>
         ) : !memberships || memberships.length === 0 ? (
           <div className="p-6">
-            <EmptyState icon={Users} title="Sin usuarios" description="Aún no hay miembros en este bar" />
+            <EmptyState icon={Users} title="Sin usuarios" description="Aún no hay usuarios con acceso a este negocio" />
           </div>
         ) : (
           <div className="overflow-x-auto">
