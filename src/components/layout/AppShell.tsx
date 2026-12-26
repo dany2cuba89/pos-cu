@@ -3,11 +3,10 @@ import { Outlet, useNavigate } from "react-router-dom";
 import { SidebarProvider, useSidebar } from "@/components/ui/sidebar";
 import { AppSidebar } from "./AppSidebar";
 import { WhatsAppNotifsProvider } from "@/contexts/WhatsAppNotifsContext";
-import { FlaskConical, Menu, X, Search, MessageSquare, Calendar } from "lucide-react";
+import { FlaskConical, Menu, X, Search, MessageSquare, Store } from "lucide-react";
 import { useTenantContext } from "@/hooks/useTenantContext";
 import { useDevMode } from "@/hooks/useDevMode";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { cn } from "@/lib/utils";
 import { NetworkStatusBadge } from "./NetworkStatusBadge";
 import { GlobalSearch } from "@/components/shared/GlobalSearch";
 import { useWhatsAppNotifs } from "@/contexts/WhatsAppNotifsContext";
@@ -60,8 +59,8 @@ function Shell() {
             </button>
 
             {/* Branch / Date */}
-            <div className={cn("glass g-topbar-date", "hidden sm:flex")}>
-              <Calendar size={16} className="text-[--ink-700] shrink-0" />
+            <div className="glass g-topbar-date" aria-label="Sucursal activa">
+              <Store size={16} className="text-[--ink-700] shrink-0" />
               <Select value={branchId ?? undefined} onValueChange={setBranch}>
                 <SelectTrigger className="h-auto border-0 bg-transparent p-0 focus:ring-0 shadow-none text-sm font-semibold min-w-[90px]">
                   <SelectValue placeholder="Sucursal" />
