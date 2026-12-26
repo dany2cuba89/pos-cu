@@ -102,7 +102,7 @@ export function AppSidebar() {
   const branchName = branchId ? (branches.find((b) => b.id === branchId)?.name ?? "Sucursal") : "Todas las sucursales";
   const userRole = roles[0] ?? "";
   const displayName = String(user?.user_metadata?.full_name ?? "").trim() || user?.email || "Usuario";
-  const initials = displayName.split(/\\s+/).filter(Boolean).slice(0, 2).map((part) => part[0]).join("").toUpperCase() || "U";
+  const initials = displayName.split(/\s+/).filter(Boolean).slice(0, 2).map((part) => part[0]).join("").toUpperCase() || "U";
 
   const canSee = (item: Item) => {
     if (isRetailBranch && ["/tables", "/waiter", "/delivery", "/courier", "/kds", "/production", "/digital-orders", "/whatsapp", "/recipes"].includes(item.url)) return false;
