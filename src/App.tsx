@@ -33,6 +33,7 @@ const Sales = lazy(() => import("./modules/sales/Sales"));
 const Production = lazy(() => import("./modules/production/Production"));
 const KDS = lazy(() => import("./modules/kds/KDS"));
 const QRMenu = lazy(() => import("./pages/QRMenu"));
+const PublicOffer = lazy(() => import("./pages/PublicOffer"));
 const WhatsAppInbox = lazy(() => import("./modules/whatsapp/WhatsAppInbox"));
 const Reports = lazy(() => import("./modules/reports/Reports"));
 const Employees = lazy(() => import("./modules/staff/Employees"));
@@ -95,6 +96,7 @@ const App = () => {
                 <Route path="/auth" element={<Auth />} />
                 <Route path="/403" element={<Forbidden />} />
                 <Route path="/qr/:branchId" element={<QRMenu />} />
+                <Route path="/oferta/:branchId" element={<PublicOffer />} />
 
                 {/* ── Rutas protegidas ── */}
                 <Route element={<ProtectedRoute />}>
