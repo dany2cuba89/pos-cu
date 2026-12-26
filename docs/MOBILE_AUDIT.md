@@ -19,7 +19,7 @@
 
 - [x] Barra lateral — revisada y aceptada por el usuario.
 - [x] Punto de venta (POS) — revisado y aceptado por el usuario.
-- [ ] Inventario — **en curso**. Adaptación inicial implementada en código: KPI en dos columnas, acciones reorganizadas, filtros y pestañas desplazables, existencias/Kardex/proyecciones en tarjetas y centros en filas compactas. Falta validar visualmente en Android 360–430 px y revisar diálogos, teclado, OCR y posibles desbordamientos.
+- [ ] Inventario — **en curso**. La pantalla principal quedó adaptada y el usuario la considera bastante bien. Revisión adicional de diálogos: transferencia entre almacenes con ancho adaptable, altura limitada al viewport dinámico y controles a ancho completo; OCR con contenedor móvil y tabla desplazable; importación EAN reorganizada en tarjetas, controles apilables y pie de acciones vertical. Falta validar visualmente en Android 360–430 px, especialmente con teclado abierto y selectores desplegados.
 - [ ] Dashboard.
 - [ ] Mesas y detalle de mesa.
 - [ ] Panel de camarero.
@@ -57,7 +57,7 @@
 - [x] Reorganizar selector de centro y acciones de inventario para pantallas estrechas.
 - [x] Adaptar las vistas de proyecciones, Kardex y centros a tarjetas/filas compactas.
 - [ ] Validar visualmente todas las vistas anteriores en Android 360–430 px y tablet.
-- [ ] Revisar los diálogos de movimiento, transferencia, OCR e importación EAN.
+- [x] Revisar el código de los diálogos de transferencia, OCR e importación EAN; aplicar correcciones responsive iniciales.\n- [ ] Validar transferencia, OCR e importación EAN en Android 360–430 px con teclado abierto, selector desplegado y contenido largo.\n- [ ] Revisar los diálogos de movimientos de entrada/salida/ajuste desde la pantalla principal.
 
 ## Registro de revisiones
 
@@ -65,4 +65,4 @@
 |---|---|---|---|
 | 2026-12-26 | Barra lateral | Aceptada por usuario | No reabrir salvo regresión |
 | 2026-12-26 | POS | Aceptado por usuario | No reabrir salvo regresión |
-| 2026-12-26 | Inventario | Implementación inicial en código; validación pendiente | Tarjetas responsive en stock, Kardex, proyecciones y centros; controles y KPI reorganizados. Falta revisión real en móvil y diálogos |
+| 2026-12-26 | Inventario | Pantalla principal aceptada por el usuario; diálogos revisados en código y adaptados | Transferencia, OCR y EAN ajustados para ancho/alto móvil y controles; falta validación real con teclado y selectores abiertos |\n| 2026-12-26 | Oferta pública | Mejora visual implementada en código | Jerarquía del encabezado refinada, dirección en tipografía secundaria, catálogo y tarjetas más pulidos; falta validación visual en Android |
