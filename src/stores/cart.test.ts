@@ -32,6 +32,15 @@ describe("cart store", () => {
     useCart.getState().clear();
   });
 
+  it("does not add legacy product tax rates to the customer price", () => {
+    useCart.getState().add(product({ price: 1000, tax_rate: 19 }));
+
+    const state = useCart.getState();
+
+    expect(state.taxTotal()).toBe(0);
+    expect(state.total()).toBe(1000);
+  });
+
   it("keeps the same product separated when modifier selections differ", () => {
     const base = product();
 
