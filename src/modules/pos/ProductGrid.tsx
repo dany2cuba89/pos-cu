@@ -62,7 +62,7 @@ export function ProductGrid({
     : viewport.width >= 640  ? 3
     : 2
   ));
-  const rowSize = (compactViewport ? 132 : ROW_HEIGHT) + ROW_GAP;
+  // Mobile tile: 68px thumb + 12px vertical padding + 28px name + 6px gap + 13px price + 2px border.\n  // Keep virtual offsets equal to the rendered row height to prevent cumulative drift.\n  const rowSize = (compactViewport ? 129 : ROW_HEIGHT) + ROW_GAP;
   const effectiveThumbHeight = compactViewport ? Math.min(thumbHeight, 68) : thumbHeight;
 
   /* Keep the rendered thumbnail and virtual row measurements in sync. */
