@@ -9,6 +9,7 @@ import "./dashboard.css";
 
 type SaleRow = { id: string; ticket_number: number | null; total: number; created_at: string; channel: string | null };
 type ProductRow = { product_name: string; quantity: number; line_total: number };
+type DashboardBranch = { id: string; name: string; status: "active" | "inactive" };
 
 function Metric({ label, value, detail, icon }: { label: string; value: string; detail: string; icon: React.ReactNode }) {
   return (
@@ -45,6 +46,30 @@ function localDayStart(date: Date) {
 export default function Dashboard() {
   const { tenantId, branchId, branches } = useTenantContext();
   const branchName = branches.find((b) => b.id === branchId)?.name ?? "—";
+
+  // Dashboard directory includes inactive branches too; the operational selector
+  // intentionally keeps only active branches.
+  const {
+    data: dashboardBranches = [],
+    isLoading: branchesLoading,
+    isError: branchesError,
+    error: branchesLoadError,
+    refetch: refetchBranches,
+  } = useQuery({
+    queryKey: ["dashboard-branches", tenantId],
+    enabled: !!tenantId,
+    staleTime: 0,
+    refetchOnMount: "always",
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("branches")
+        .select("id,name,status")
+        .eq("tenant_id", tenantId!)
+        .order("name");
+      if (error) throw error;
+      return (data ?? []) as DashboardBranch[];
+    },
+  });
 
   const { data, isLoading, isError, error } = useQuery({
     queryKey: ["home-real-metrics", tenantId, branchId],
