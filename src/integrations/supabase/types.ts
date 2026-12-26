@@ -409,7 +409,6 @@ export type Database = {
           updated_at: string
         }
         Insert: {
-          branch_type?: string
           address?: string | null
           branch_type?: string
           created_at?: string
@@ -422,6 +421,7 @@ export type Database = {
           updated_at?: string
         }
         Update: {
+          branch_type?: string
           address?: string | null
           created_at?: string
           id?: string
