@@ -93,7 +93,7 @@ export function TransferDialog({ tenantId, products, allowedBranchIds, onClose }
   const productName = products.find((product: any) => product.id === productId)?.name;
 
   return (
-    <DialogContent className="w-[calc(100vw-2rem)] max-w-lg max-h-[calc(100dvh-2rem)] overflow-x-hidden overflow-y-auto">
+    <DialogContent className="w-[calc(100vw-1rem)] max-w-lg max-h-[calc(100dvh-1rem)] overflow-x-hidden overflow-y-auto overscroll-contain p-4 sm:w-[calc(100vw-2rem)] sm:p-6">
       <DialogHeader>
         <DialogTitle className="flex items-center gap-2 min-w-0 pr-6 text-left leading-snug">
           <ArrowRightLeft className="h-5 w-5 text-primary" />
@@ -104,7 +104,7 @@ export function TransferDialog({ tenantId, products, allowedBranchIds, onClose }
         <div className="space-y-1.5">
           <Label>Producto</Label>
           <Select value={productId} onValueChange={(value) => { setProductId(value); setQty(""); }}>
-            <SelectTrigger className="w-full min-w-0"><SelectValue placeholder="Selecciona un producto..." /></SelectTrigger>
+            <SelectTrigger className="min-h-11 w-full min-w-0"><SelectValue placeholder="Selecciona un producto..." /></SelectTrigger>
             <SelectContent>
               {products.map((product: any) => (
                 <SelectItem key={product.id} value={product.id}>{product.name}</SelectItem>
@@ -116,7 +116,7 @@ export function TransferDialog({ tenantId, products, allowedBranchIds, onClose }
         <div className="space-y-1.5">
           <Label>Almacén de origen</Label>
           <Select value={fromCenterId} onValueChange={(value) => { setFromCenterId(value); setQty(""); }}>
-            <SelectTrigger><SelectValue placeholder={loadingCenters ? "Cargando almacenes..." : "Desde qué sucursal y almacén"} /></SelectTrigger>
+            <SelectTrigger className="min-h-11 w-full min-w-0"><SelectValue placeholder={loadingCenters ? "Cargando almacenes..." : "Desde qué sucursal y almacén"} /></SelectTrigger>
             <SelectContent>
               {centers.map((center: any) => (
                 <SelectItem key={center.id} value={center.id}>
@@ -145,7 +145,7 @@ export function TransferDialog({ tenantId, products, allowedBranchIds, onClose }
         <div className="space-y-1.5">
           <Label>Almacén de destino</Label>
           <Select value={toCenterId} onValueChange={setToCenterId}>
-            <SelectTrigger><SelectValue placeholder="Hacia qué sucursal y almacén" /></SelectTrigger>
+            <SelectTrigger className="min-h-11 w-full min-w-0"><SelectValue placeholder="Hacia qué sucursal y almacén" /></SelectTrigger>
             <SelectContent>
               {centers.map((center: any) => (
                 <SelectItem key={center.id} value={center.id} disabled={center.id === fromCenterId}>
