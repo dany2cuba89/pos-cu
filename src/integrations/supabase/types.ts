@@ -2254,6 +2254,10 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      get_public_branch_catalog: {
+        Args: { _branch_id: string }
+        Returns: Json
+      }
       [key: string]: {
         Args: Record<string, unknown>
         Returns: unknown
