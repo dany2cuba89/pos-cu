@@ -50,7 +50,7 @@ Deno.serve(async (req) => {
     if (!fullName || !username || !password || !role || !tenantId) {
       return json({ error: "Nombre, usuario, contraseña, rol y negocio son obligatorios" }, 400);
     }
-    if (username.length > 120 || !/^[^\\s]{3,120}$/.test(username)) {
+    if (username.length < 3 || username.length > 120 || /\\s/.test(username)) {
       return json({ error: "El usuario debe tener entre 3 y 120 caracteres y no contener espacios" }, 400);
     }
     if (password.length < 8 || password.length > 1024) {
