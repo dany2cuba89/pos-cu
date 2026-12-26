@@ -59,6 +59,13 @@ export default function Branches() {
           .update({ name: form.name, address: form.address || null, phone: form.phone || null, branch_type: form.branch_type })
           .eq("id", editing.id);
         if (error) throw error;
+        if (form.branch_type === "retail") {
+          const { data: warehouse } = await supabase.from("inventory_centers").select("id").eq("branch_id", editing.id).eq("status", "active").limit(1).maybeSingle();
+          if (!warehouse) {
+            const { error: warehouseError } = await supabase.from("inventory_centers").insert({ tenant_id: tenantId, branch_id: editing.id, name: `Almacén ${form.name}`, type: "warehouse" });
+            if (warehouseError) throw warehouseError;
+          }
+        }
         toast.success("Sucursal actualizada");
       } else {
         const { data: branch, error } = await supabase
