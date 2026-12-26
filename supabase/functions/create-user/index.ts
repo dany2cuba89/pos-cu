@@ -2,7 +2,7 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2.104.1";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type, x-pos-session",
 };
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const SERVICE_ROLE = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
@@ -21,6 +21,9 @@ Deno.serve(async (req) => {
       global: { headers: { Authorization: authHeader } },
     });
     const { data: caller, error: authError } = await userClient.auth.getUser();
+    const admin = createClient(SUPABASE_URL, SERVICE_ROLE, {
+      auth: { persistSession: false, autoRefreshToken: false },
+    });
     const rawSession = req.headers.get("x-pos-session") ?? "";
     let callerId: string | null = caller?.user?.id ?? null;
 
@@ -55,13 +58,12 @@ Deno.serve(async (req) => {
     }
     if (!ALLOWED_ROLES.includes(role)) return json({ error: "Rol no permitido para usuarios operativos" }, 400);
 
-    const admin = createClient(SUPABASE_URL, SERVICE_ROLE, {
-      auth: { persistSession: false, autoRefreshToken: false },
-    });
     const { data: callerRoles, error: rolesError } = await admin.from("user_roles")
-      .select("role").eq("user_id", callerId).eq("tenant_id", tenantId);
+      .select("role, tenant_id").eq("user_id", callerId);
     if (rolesError) return json({ error: rolesError.message }, 500);
-    const callerRoleNames = (callerRoles ?? []).map((item: { role: string }) => item.role);
+    const callerRoleNames = (callerRoles ?? [])
+      .filter((item: { role: string; tenant_id: string }) => item.role === "super_admin" || item.tenant_id === tenantId)
+      .map((item: { role: string }) => item.role);
     if (!callerRoleNames.some((r: string) => ["owner", "admin", "super_admin"].includes(r))) {
       return json({ error: "Solo owner/admin pueden crear usuarios" }, 403);
     }
