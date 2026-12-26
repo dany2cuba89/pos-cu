@@ -161,7 +161,7 @@ export function InvoiceOCRDialog({ tenantId, branchId, userId, centers, defaultC
   const pendingCount = products.filter(p => !p.mapped_product_id && !p.skipped).length;
 
   return (
-    <DialogContent className="max-w-4xl max-h-[90vh] overflow-y-auto">
+    <DialogContent className="w-[calc(100vw-1rem)] max-w-4xl max-h-[calc(100dvh-1rem)] overflow-x-hidden overflow-y-auto overscroll-contain p-4 sm:w-[calc(100vw-2rem)] sm:p-6">
       <DialogHeader>
         <DialogTitle className="flex items-center gap-2">
           <FileText className="h-5 w-5 text-primary" />
@@ -221,7 +221,7 @@ export function InvoiceOCRDialog({ tenantId, branchId, userId, centers, defaultC
             </Card>
           )}
 
-          <div className="max-w-xs">
+          <div className="w-full max-w-xs">
             <Label className="text-xs mb-1.5 block">Centro de inventario</Label>
             <Select value={centerId} onValueChange={setCenterId}>
               <SelectTrigger><SelectValue placeholder="Selecciona..." /></SelectTrigger>
@@ -231,7 +231,7 @@ export function InvoiceOCRDialog({ tenantId, branchId, userId, centers, defaultC
             </Select>
           </div>
 
-          <div className="border rounded-lg overflow-hidden">
+          <div className="max-w-full overflow-x-auto rounded-lg border">
             <Table>
               <TableHeader className="bg-muted/40">
                 <TableRow>
