@@ -541,7 +541,7 @@ export default function POS() {
       </div>
 
       {/* ── Sub-header: channels + metrics ticker ─────────── */}
-      <div className="flex items-center gap-2 px-4 py-2 border-b bg-card/60 flex-wrap shrink-0">
+      <div className="flex items-center gap-2 px-4 py-2 border-b bg-card/60 flex-wrap shrink-0 max-sm:flex-nowrap max-sm:overflow-x-auto max-sm:whitespace-nowrap">
         <span className="eyebrow eyebrow-muted text-[9px] shrink-0">CANAL</span>
 
         {CHANNELS.filter(c => activeChannels.includes(c.id)).map((c) => (
@@ -584,11 +584,11 @@ export default function POS() {
 
         {/* Today's metrics ticker */}
         {todayMetrics && (
-          <TickRail items={[
+          <div className="max-lg:hidden"><TickRail items={[
             { key: "VENTAS HOY", value: formatCurrency(todayMetrics.totalSales) },
             { key: "TICKETS",    value: String(todayMetrics.count) },
             { key: "PROM",       value: formatCurrency(todayMetrics.avgTicket) },
-          ]} />
+          ]} /></div>
         )}
 
         {/* Pending tables badge */}
@@ -624,7 +624,7 @@ export default function POS() {
       )}
 
       {/* ── Main body ────────────────────────────────────── */}
-      <div className="flex-1 grid grid-cols-1 grid-rows-[minmax(0,1fr)_minmax(11.5rem,40dvh)] max-lg:overflow-hidden lg:grid-cols-[1fr_420px] lg:grid-rows-1 min-h-0">
+      <div className="flex-1 grid grid-cols-1 grid-rows-[minmax(0,1fr)_minmax(12rem,32dvh)] max-lg:overflow-hidden lg:grid-cols-[1fr_420px] lg:grid-rows-1 min-h-0">
 
         {/* LEFT: catalog */}
         <div className="flex flex-col overflow-hidden min-h-0 border-r max-lg:border-r-0">
@@ -645,12 +645,12 @@ export default function POS() {
             </div>
 
             {/* EAN scan button */}
-            <button type="button" className="chan-chip shrink-0">
+            <button type="button" className="chan-chip shrink-0 max-sm:hidden">
               <ScanLine className="h-3.5 w-3.5" /> EAN
             </button>
 
             {/* Customer selector */}
-            <div className="relative shrink-0">
+            <div className="relative shrink-0 max-sm:hidden">
               {selectedCustomer ? (
                 <div className="flex items-center gap-1.5 h-9 px-3 rounded-full border border-primary/30 bg-primary/10 text-sm font-medium text-primary">
                   <UserRound className="h-3.5 w-3.5" />
