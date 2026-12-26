@@ -70,7 +70,7 @@ export function ProductGrid({
     viewportRef.current?.style.setProperty("--thumb-h", `${effectiveThumbHeight}px`);
   }, [effectiveThumbHeight]);
 
-  const totalRows = Math.ceil(products.length / cols);
+  // A changed search/category or viewport width invalidates the previous virtual offset.\n  // Reset before calculating the visible window so a shorter result set cannot render blank.\n  useLayoutEffect(() => {\n    const node = viewportRef.current;\n    if (node && node.scrollTop !== 0) node.scrollTop = 0;\n    setViewport((current) => current.scrollTop === 0 ? current : { ...current, scrollTop: 0 });\n  }, [products, cols]);\n\n  const totalRows = Math.ceil(products.length / cols);
 
   const visibleWindow = useMemo(() => {
     const overscan = 3;
