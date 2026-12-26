@@ -41,9 +41,10 @@ export default function Auth() {
     e.preventDefault();
     setLoading(true);
     clearEmployeeSessionToken();
+    let legacyOwnerDetected = false;
     try {
       await supabase.auth.signOut();
-      // Supabase Auth is reserved for owner and super_admin accounts.
+      // Supabase Auth is reserved exclusively for the platform super_admin. Company owners use app_users.
       const { data: authData, error: authError } = await supabase.auth.signInWithPassword({
         email: email.trim(), password,
       });
@@ -51,10 +52,13 @@ export default function Auth() {
         const { data: roles, error: rolesError } = await supabase.from("user_roles")
           .select("role").eq("user_id", authData.user.id);
         if (rolesError) throw rolesError;
-        if ((roles ?? []).some((row) => ["owner", "super_admin"].includes(row.role))) {
+        if ((roles ?? []).some((row) => row.role === "super_admin")) {
           toast.success("Bienvenido de vuelta");
           navigate("/dashboard", { replace: true });
           return;
+        }
+        if ((roles ?? []).some((row) => row.role === "owner")) {
+          legacyOwnerDetected = true;
         }
         await supabase.auth.signOut();
       }
@@ -69,9 +73,15 @@ export default function Auth() {
           const details = await (error as any).context?.json?.();
           if (details?.error) message = details.error;
         } catch { /* use the function error */ }
+        if (legacyOwnerDetected) {
+          throw new Error("Tu cuenta de dueño anterior necesita migración a una cuenta nativa de POS-CU. Solicita al superadministrador que cree tu nuevo acceso; tu contraseña anterior de Supabase no se puede reutilizar automáticamente.");
+        }
         throw new Error(data?.error ?? message);
       }
       if (data?.error || !data?.token || !data?.user?.id) {
+        if (legacyOwnerDetected) {
+          throw new Error("Tu cuenta de dueño anterior necesita migración a una cuenta nativa de POS-CU. Solicita al superadministrador que cree tu nuevo acceso; tu contraseña anterior de Supabase no se puede reutilizar automáticamente.");
+        }
         throw new Error(data?.error ?? "Credenciales no válidas");
       }
       setEmployeeSessionToken(data.token);

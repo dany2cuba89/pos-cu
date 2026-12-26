@@ -31,6 +31,7 @@ export default function UsersSettings() {
   const { user } = useAuth();
   const qc = useQueryClient();
   const canManage = hasRole("owner", "admin");
+  const manageableRoles = hasRole("super_admin") ? ROLES : ROLES.filter((role) => role !== "owner");
 
   // Invite (existing user)
   const [inviteEmail, setInviteEmail] = useState("");
@@ -161,8 +162,8 @@ export default function UsersSettings() {
 
   const createNew = async () => {
     if (!tenantId) return;
-    if (!newEmail.trim() || newPassword.length < 6) {
-      return toast.error("Email y contraseña (mín. 6 caracteres) son requeridos");
+    if (!newEmail.trim() || newPassword.length < 8) {
+      return toast.error("Usuario y contraseña (mín. 8 caracteres) son requeridos");
     }
     setCreating(true);
     try {
@@ -233,7 +234,7 @@ export default function UsersSettings() {
                   <Label>Contraseña</Label>
                   <Input
                     type="text"
-                    placeholder="Mínimo 6 caracteres"
+                    placeholder="Mínimo 8 caracteres"
                     value={newPassword}
                     onChange={(e) => setNewPassword(e.target.value)}
                   />
@@ -243,7 +244,7 @@ export default function UsersSettings() {
                   <Select value={newRole} onValueChange={(v) => setNewRole(v as AppRole)}>
                     <SelectTrigger><SelectValue /></SelectTrigger>
                     <SelectContent>
-                      {ROLES.map((r) => (
+                      {manageableRoles.map((r) => (
                         <SelectItem key={r} value={r}>{ROLE_LABEL[r]}</SelectItem>
                       ))}
                     </SelectContent>
@@ -287,7 +288,7 @@ export default function UsersSettings() {
                   <Select value={inviteRole} onValueChange={(v) => setInviteRole(v as AppRole)}>
                     <SelectTrigger><SelectValue /></SelectTrigger>
                     <SelectContent>
-                      {ROLES.map((r) => (
+                      {manageableRoles.filter((role) => role !== "owner").map((r) => (
                         <SelectItem key={r} value={r}>{ROLE_LABEL[r]}</SelectItem>
                       ))}
                     </SelectContent>
@@ -362,7 +363,7 @@ export default function UsersSettings() {
                           >
                             <SelectTrigger className="w-40"><SelectValue /></SelectTrigger>
                             <SelectContent>
-                              {ROLES.map((r) => (
+                              {manageableRoles.map((r) => (
                                 <SelectItem key={r} value={r}>{ROLE_LABEL[r]}</SelectItem>
                               ))}
                             </SelectContent>

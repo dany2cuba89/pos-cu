@@ -68,12 +68,16 @@ export function useTenantContext() {
   }, [branches, branchId, branchScopedIds, setBranch]);
 
   // Roles only for the current domain tenant and selected branch. Null branch_id means all branches.
-  const roles = useMemo(
-    () => tenantMemberships
+  const roles = useMemo(() => {
+    const scoped = tenantMemberships
       .filter((m) => !m.branch_id || !branchId || m.branch_id === branchId)
-      .map((m) => m.role),
-    [branchId, tenantMemberships],
-  );
+      .map((m) => m.role);
+    // super_admin is a platform-wide role, not a tenant membership.
+    if ((memberships ?? []).some((m) => m.role === "super_admin") && !scoped.includes("super_admin")) {
+      scoped.push("super_admin");
+    }
+    return scoped;
+  }, [branchId, memberships, tenantMemberships]);
 
   const hasRole = (...needed: string[]) =>
     roles.includes("super_admin") || roles.some((r) => needed.includes(r));
@@ -81,7 +85,7 @@ export function useTenantContext() {
   // True when the logged-in user has at least one membership in the domain tenant
   const isAuthorizedForDomain =
     !loadingRoles &&
-    tenantMemberships.length > 0;
+    (tenantMemberships.length > 0 || roles.includes("super_admin"));
 
   // Active channels from the domain tenant
   const activeChannels = useMemo(() => {

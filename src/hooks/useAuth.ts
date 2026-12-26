@@ -3,7 +3,7 @@ import type { User } from "@supabase/supabase-js";
 import { supabase } from "@/integrations/supabase/client";
 import { EMPLOYEE_SESSION_EVENT, getEmployeeSessionToken } from "@/lib/employeeSession";
 
-const PRIVILEGED_ROLES = ["owner", "super_admin"];
+const PRIVILEGED_ROLES = ["super_admin"];
 
 type EmployeeSessionUser = {
   id: string;
