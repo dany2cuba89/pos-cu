@@ -16,7 +16,7 @@ import { PaymentDialog, type PayMethod } from "./PaymentDialog";
 import { useOfflineMutation } from "@/hooks/useOfflineMutation";
 import { db } from "@/lib/db";
 import { formatCurrency } from "@/lib/format";
-import { Search, Wallet, LockKeyhole, UtensilsCrossed, UserRound, X, Heart, ScanLine, Minus, Plus, LayoutDashboard } from "lucide-react";
+import { Search, Wallet, LockKeyhole, UtensilsCrossed, UserRound, X, Heart, ScanLine, Minus, Plus, ArrowLeft } from "lucide-react";
 import { toast } from "sonner";
 import { CHANNELS, resolvePrice, type SalesChannel } from "@/lib/channels";
 import { cn } from "@/lib/utils";
@@ -536,11 +536,12 @@ export default function POS() {
         </div>
         <Link
           to="/dashboard"
-          className="flex items-center gap-1.5 shrink-0 px-4 border-l text-[12px] text-muted-foreground hover:text-foreground hover:bg-muted/60 transition-colors"
-          title="Volver al panel principal"
+          className="flex items-center justify-center gap-1.5 shrink-0 px-3 sm:px-4 border-l text-[12px] font-semibold text-foreground hover:bg-muted/60 transition-colors min-h-11"
+          title="Volver a la aplicación"
+          aria-label="Volver a la aplicación"
         >
-          <LayoutDashboard className="h-4 w-4" />
-          <span className="hidden sm:inline font-medium">Panel</span>
+          <ArrowLeft className="h-4 w-4" />
+          <span>Volver</span>
         </Link>
       </div>
 
@@ -609,13 +610,23 @@ export default function POS() {
 
         {/* Cash session status */}
         {isPos && (openSession ? (
-          <span className="s-pill s-pill-green">
-            <LiveDot /> Caja abierta
-          </span>
+          <Link
+            to="/cash"
+            className="s-pill s-pill-green inline-flex items-center gap-1.5 hover:brightness-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
+            title="Abrir la gestión de caja para registrar movimientos o cerrar el turno"
+            aria-label="Caja abierta. Ir a gestionar y cerrar caja"
+          >
+            <LiveDot /> Caja abierta · Gestionar
+          </Link>
         ) : (
-          <span className="s-pill s-pill-danger">
-            <LockKeyhole className="h-3 w-3" /> Sin caja
-          </span>
+          <Link
+            to="/cash"
+            className="s-pill s-pill-danger inline-flex items-center gap-1.5 hover:brightness-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
+            title="Ir a caja para abrir el turno"
+            aria-label="Sin caja. Ir a abrir caja"
+          >
+            <LockKeyhole className="h-3 w-3" /> Sin caja · Abrir
+          </Link>
         ))}
       </div>
 
