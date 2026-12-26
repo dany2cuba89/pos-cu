@@ -56,7 +56,6 @@ export default function UsersSettings() {
         .select("id, user_id, role, branch_id")
         .eq("tenant_id", tenantId!);
       if (error) throw error;
-      const userIds = Array.from(new Set((roles ?? []).map((r) => r.user_id)));
       const { data: users, error: usersError } = await supabase.rpc(
         "list_tenant_users" as any,
         { _tenant_id: tenantId! } as any,
