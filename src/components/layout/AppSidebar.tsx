@@ -102,7 +102,9 @@ export function AppSidebar() {
   const initials = userRole.slice(0, 2).toUpperCase() || "U";
 
   const canSee = (item: Item) => {
-    if (isRetailBranch && ["/tables", "/waiter", "/delivery", "/courier", "/kds", "/production", "/digital-orders", "/whatsapp"].includes(item.url)) return false;
+    if (isRetailBranch && ["/tables", "/waiter", "/delivery", "/courier", "/kds", "/production", "/digital-orders", "/whatsapp", "/recipes"].includes(item.url)) return false;
+    const isRetailCashierOnly = isRetailBranch && roles.includes("cashier") && !roles.some((role) => ["owner", "admin", "manager", "inventory"].includes(role));
+    if (isRetailCashierOnly && ["/inventory", "/branches", "/employees", "/shifts", "/reports", "/settings", "/suppliers", "/expenses"].includes(item.url)) return false;
     if (item.channel && !activeChannels.includes(item.channel)) return false;
     return canAccessRoles(roles, item.roles);
   };
