@@ -184,10 +184,10 @@ export default function Inventory() {
   ];
 
   return (
-    <div className="flex flex-col gap-5">
+    <div className="flex flex-col gap-5 inv-page">
 
       {/* ── Page header ── */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 inv-page-header">
         <div>
           <div className="h-label mb-1 inv-eyebrow">
             Inventario · Stocks
@@ -201,7 +201,7 @@ export default function Inventory() {
         </div>
 
         {/* Action buttons */}
-        <div className="flex items-center gap-2 flex-wrap">
+        <div className="flex items-center gap-2 flex-wrap inv-page-actions">
           {/* EAN */}
           <Dialog open={openEAN} onOpenChange={setOpenEAN}>
             <button type="button" className="g-btn g-btn-ghost" onClick={() => setOpenEAN(true)}>
