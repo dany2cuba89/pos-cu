@@ -182,7 +182,7 @@ export default function Cash() {
                 />
               </div>
 
-              {tenantId && branchId && (
+              {tenantId && branchId && !isRetailBranch && (
                 <PendingTableOrders tenantId={tenantId} branchId={branchId} />
               )}
 
