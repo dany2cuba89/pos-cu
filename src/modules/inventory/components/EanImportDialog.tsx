@@ -182,14 +182,14 @@ export function EanImportDialog({ tenantId, branchId, userId, centers, defaultCe
   };
 
   return (
-    <DialogContent className="max-w-2xl max-h-[90vh] flex flex-col gap-0 p-0">
-      <DialogHeader className="px-6 pt-6 pb-4">
-        <DialogTitle className="flex items-center gap-2">
+    <DialogContent className="w-[calc(100vw-1rem)] max-w-2xl max-h-[calc(100dvh-1rem)] flex flex-col gap-0 overflow-hidden p-0 sm:w-[calc(100vw-2rem)]">
+      <DialogHeader className="px-4 pt-4 pb-3 sm:px-6 sm:pt-6 sm:pb-4">
+        <DialogTitle className="flex min-w-0 items-center gap-2 text-left leading-snug">
           <PackagePlus className="h-5 w-5" /> Cargar inventario por código EAN
         </DialogTitle>
       </DialogHeader>
 
-      <div className="px-6 space-y-3 pb-4">
+      <div className="space-y-3 px-4 pb-4 sm:px-6">
         {/* Centro de inventario */}
         <div className="space-y-1.5">
           <Label>Centro de inventario</Label>
@@ -211,7 +211,7 @@ export function EanImportDialog({ tenantId, branchId, userId, centers, defaultCe
               value={barcodeInput}
               onChange={e => setBarcodeInput(e.target.value)}
               onKeyDown={handleKeyDown}
-              className="font-mono"
+              className="min-w-0 flex-1 font-mono"
               autoFocus
             />
             <Button type="button" variant="outline" size="icon"
@@ -244,8 +244,8 @@ export function EanImportDialog({ tenantId, branchId, userId, centers, defaultCe
 
         {lines.map(line => (
           <div key={line.barcode} className="border rounded-lg p-3 space-y-2">
-            <div className="flex items-start gap-3">
-              <div className="flex-1 min-w-0">
+            <div className="flex flex-col items-stretch gap-3 sm:flex-row sm:items-start">
+              <div className="min-w-0 flex-1">
                 <div className="flex items-center gap-2 flex-wrap">
                   <span className="font-mono text-sm text-muted-foreground">{line.barcode}</span>
                   {line.status === "loading" && <Badge variant="outline" className="gap-1"><Loader2 className="h-3 w-3 animate-spin" />Buscando…</Badge>}
@@ -308,7 +308,7 @@ export function EanImportDialog({ tenantId, branchId, userId, centers, defaultCe
                 )}
               </div>
 
-              <div className="flex items-center gap-2 shrink-0">
+              <div className="flex items-end justify-end gap-2 self-end sm:shrink-0">
                 <div className="space-y-1 text-center">
                   <Label className="text-xs">Cantidad</Label>
                   <Input
@@ -317,7 +317,7 @@ export function EanImportDialog({ tenantId, branchId, userId, centers, defaultCe
                     step="0.01"
                     value={line.quantity}
                     onChange={e => updateLine(line.barcode, { quantity: Number(e.target.value) })}
-                    className="h-8 w-20 text-center text-sm"
+                    className="h-10 w-24 text-center text-sm"
                     disabled={line.status === "loading"}
                   />
                 </div>
@@ -335,12 +335,12 @@ export function EanImportDialog({ tenantId, branchId, userId, centers, defaultCe
       {lines.length > 0 && (
         <>
           <Separator className="mt-4" />
-          <div className="px-6 py-4 flex items-center justify-between gap-3">
+          <div className="flex flex-col items-stretch justify-between gap-3 px-4 py-4 sm:flex-row sm:items-center sm:px-6">
             <p className="text-sm text-muted-foreground">
               {lines.filter(l => l.status === "new" || l.status === "notfound").length} nuevo(s) ·{" "}
               {lines.filter(l => l.status === "found").length} existente(s)
             </p>
-            <Button onClick={submit} disabled={!canSubmit || saving} className="min-w-36">
+            <Button onClick={submit} disabled={!canSubmit || saving} className="w-full sm:min-w-36 sm:w-auto">
               {saving ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : <PackagePlus className="h-4 w-4 mr-2" />}
               Cargar al inventario
             </Button>
