@@ -252,12 +252,19 @@ export default function Dashboard() {
 
             <section className="glass flex flex-col gap-3 g-panel">
               <div className="flex justify-between items-center"><h2 className="g-title-15">Sucursales</h2><Link to="/branches" className="g-link">Ver todas</Link></div>
-              {branches.length ? branches.map((branch) => (
+              {branchesLoading ? (
+                <p className="h-meta text-center py-4">Cargando sucursales…</p>
+              ) : branchesError ? (
+                <div className="space-y-2 py-2">
+                  <p className="text-xs text-destructive">No se pudieron cargar las sucursales: {branchesLoadError instanceof Error ? branchesLoadError.message : "Error de consulta"}.</p>
+                  <button type="button" className="g-link" onClick={() => void refetchBranches()}>Reintentar</button>
+                </div>
+              ) : dashboardBranches.length ? dashboardBranches.map((branch) => (
                 <div key={branch.id} className={cn("flex justify-between items-center gap-2", branch.id === branchId && "font-bold")}>
                   <span className="text-[13px] text-ink-900 truncate">{branch.name}</span>
-                  {branch.id === branchId ? <span className="h-meta">Seleccionada</span> : null}
+                  <span className="h-meta">{branch.id === branchId ? "Seleccionada" : branch.status === "inactive" ? "Inactiva" : "Activa"}</span>
                 </div>
-              )) : <p className="h-meta text-center py-4">No hay sucursales configuradas.</p>}
+              )) : <p className="h-meta text-center py-4">No hay sucursales registradas.</p>}
             </section>
           </div>
         </>
