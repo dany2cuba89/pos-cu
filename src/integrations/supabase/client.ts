@@ -11,10 +11,11 @@ const SUPABASE_PUBLISHABLE_KEY = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY;
 const sessionFetch: typeof fetch = (input, init) => {
   const headers = new Headers(init?.headers ?? (input instanceof Request ? input.headers : undefined));
   const token = getEmployeeSessionToken();
-  const isEmployeeAuthFunction = String(input instanceof Request ? input.url : input)
-    .includes('/functions/v1/employee-auth');
+  const requestUrl = String(input instanceof Request ? input.url : input);
+  const isEmployeeAuthFunction = requestUrl.includes('/functions/v1/employee-auth');
+  const isCustomSessionFunction = isEmployeeAuthFunction || requestUrl.includes('/functions/v1/create-user');
 
-  if (token && isEmployeeAuthFunction) {
+  if (token && isCustomSessionFunction) {
     headers.set('x-pos-session', token);
   } else {
     headers.delete('x-pos-session');
