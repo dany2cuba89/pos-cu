@@ -286,7 +286,7 @@ function ComplementariesEditor({ tenantId, productId }: { tenantId: string; prod
 
 export function ProductForm({ tenantId, categories, editing, onClose }: Props) {
   const [form, setForm] = useState<any>(
-    editing ?? { name: "", product_type: "simple", price: 0, cost: 0, tax_rate: 19, min_stock: 0, status: "active", category_id: null, sku: "", barcode: "", color: "#c2410c", station: null, description: "", sort_order: 0, image_url: null, requires_detail: false, unit_id: null, unit_code: "unit" }
+    editing ?? { name: "", product_type: "simple", price: 0, cost: 0, tax_rate: 0, min_stock: 0, status: "active", category_id: null, sku: "", barcode: "", color: "#c2410c", station: null, description: "", sort_order: 0, image_url: null, requires_detail: false, unit_id: null, unit_code: "unit" }
   );
   const [saving, setSaving] = useState(false);
   const [scanning, setScanning] = useState(false);
@@ -377,7 +377,7 @@ export function ProductForm({ tenantId, categories, editing, onClose }: Props) {
       const payload = {
         ...form, tenant_id: tenantId,
         price: Number(form.price), cost: Number(form.cost),
-        tax_rate: Number(form.tax_rate), min_stock: Number(form.min_stock),
+        tax_rate: 0, min_stock: Number(form.min_stock),
         station: form.station || null,
       };
       delete (payload as any).categories;
@@ -485,15 +485,12 @@ export function ProductForm({ tenantId, categories, editing, onClose }: Props) {
                 </Select>
               </div>
             </div>
-            <div className="grid grid-cols-3 gap-3">
-              <div className="space-y-1.5"><Label>Precio</Label>
+            <div className="grid grid-cols-2 gap-3">
+              <div className="space-y-1.5"><Label>Precio de venta</Label>
                 <Input type="number" value={form.price} onChange={(e) => setForm({ ...form, price: e.target.value })} />
               </div>
               <div className="space-y-1.5"><Label>Costo</Label>
                 <Input type="number" value={form.cost} onChange={(e) => setForm({ ...form, cost: e.target.value })} />
-              </div>
-              <div className="space-y-1.5"><Label>Imp. %</Label>
-                <Input type="number" value={form.tax_rate} onChange={(e) => setForm({ ...form, tax_rate: e.target.value })} />
               </div>
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
