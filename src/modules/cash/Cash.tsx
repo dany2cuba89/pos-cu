@@ -19,7 +19,8 @@ import { PendingTableOrders } from "./PendingTableOrders";
 import { cn } from "@/lib/utils";
 
 export default function Cash() {
-  const { tenantId, branchId, hasRole } = useTenantContext();
+  const { tenantId, branchId, branches, hasRole } = useTenantContext();
+  const isRetailBranch = branches.find((b) => b.id === branchId)?.branch_type === "retail";
   const { user } = useAuth();
   const qc = useQueryClient();
   const [openAmount, setOpenAmount] = useState("0");
@@ -56,10 +57,25 @@ export default function Cash() {
 
   const openSession = async () => {
     if (!tenantId || !branchId || !user) return;
+    let registerId: string | undefined;
+    if (isRetailBranch) {
+      const { data: register, error: registerError } = await supabase
+        .from("cash_registers")
+        .select("id")
+        .eq("tenant_id", tenantId)
+        .eq("branch_id", branchId)
+        .eq("status", "active")
+        .limit(1)
+        .maybeSingle();
+      if (registerError) { toast.error(registerError.message); return; }
+      if (!register) { toast.error("No hay una caja registradora activa en esta sucursal"); return; }
+      registerId = register.id;
+    }
     const { error } = await supabase.rpc("open_cash_session" as any, {
       _tenant_id: tenantId,
       _branch_id: branchId,
       _opening_amount: Number(openAmount),
+      ...(registerId ? { _register_id: registerId } : {}),
     });
     if (error) toast.error(error.message);
     else { toast.success("Caja abierta"); qc.invalidateQueries(); }
