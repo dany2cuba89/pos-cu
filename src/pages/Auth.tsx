@@ -32,6 +32,7 @@ export default function Auth() {
   const [email,    setEmail]    = useState("");
   const [password, setPassword] = useState("");
   const [loading,  setLoading]  = useState(false);
+  const [legacyOwnerDetected, setLegacyOwnerDetected] = useState(false);
 
   useEffect(() => {
     document.title = "Iniciar sesión | BARYKA";
@@ -56,6 +57,9 @@ export default function Auth() {
           navigate("/dashboard", { replace: true });
           return;
         }
+        if ((roles ?? []).some((row) => row.role === "owner")) {
+          setLegacyOwnerDetected(true);
+        }
         await supabase.auth.signOut();
       }
 
@@ -69,9 +73,15 @@ export default function Auth() {
           const details = await (error as any).context?.json?.();
           if (details?.error) message = details.error;
         } catch { /* use the function error */ }
+        if (legacyOwnerDetected) {
+          throw new Error("Tu cuenta de dueño anterior necesita migración a una cuenta nativa de POS-CU. Solicita al superadministrador que cree tu nuevo acceso; tu contraseña anterior de Supabase no se puede reutilizar automáticamente.");
+        }
         throw new Error(data?.error ?? message);
       }
       if (data?.error || !data?.token || !data?.user?.id) {
+        if (legacyOwnerDetected) {
+          throw new Error("Tu cuenta de dueño anterior necesita migración a una cuenta nativa de POS-CU. Solicita al superadministrador que cree tu nuevo acceso; tu contraseña anterior de Supabase no se puede reutilizar automáticamente.");
+        }
         throw new Error(data?.error ?? "Credenciales no válidas");
       }
       setEmployeeSessionToken(data.token);
