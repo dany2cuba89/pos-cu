@@ -20,7 +20,7 @@
 - [x] Barra lateral — revisada y aceptada por el usuario.
 - [x] Punto de venta (POS) — revisado y aceptado por el usuario.
 - [ ] Inventario — **en curso**. La pantalla principal quedó adaptada y el usuario la considera bastante bien. Revisión adicional de diálogos: transferencia entre almacenes con ancho adaptable, altura limitada al viewport dinámico y controles a ancho completo; OCR con contenedor móvil y tabla desplazable; importación EAN reorganizada en tarjetas, controles apilables y pie de acciones vertical. Falta validar visualmente en Android 360–430 px, especialmente con teclado abierto y selectores desplegados.
-- [ ] Dashboard.
+- [ ] Dashboard — **en curso**. Primera adaptación de código: tarjetas KPI con valores flexibles, contenedores con `min-width: 0`, paneles sin desbordamiento y espaciado/tipografía compactos en 360–430 px. Falta inspección visual en Android y revisión de estados reales.
 - [ ] Mesas y detalle de mesa.
 - [ ] Panel de camarero.
 - [ ] Panel de mensajero.
@@ -65,4 +65,4 @@
 |---|---|---|---|
 | 2026-12-26 | Barra lateral | Aceptada por usuario | No reabrir salvo regresión |
 | 2026-12-26 | POS | Aceptado por usuario | No reabrir salvo regresión |
-| 2026-12-26 | Inventario | Pantalla principal aceptada por el usuario; diálogos revisados en código y adaptados | Transferencia, OCR y EAN ajustados para ancho/alto móvil y controles; falta validación real con teclado y selectores abiertos |\n| 2026-12-26 | Oferta pública | Mejora visual implementada en código | Jerarquía del encabezado refinada, dirección en tipografía secundaria, catálogo y tarjetas más pulidos; falta validación visual en Android |
+| 2026-12-26 | Inventario | Pantalla principal aceptada por el usuario; diálogos revisados en código y adaptados | Transferencia, OCR y EAN ajustados para ancho/alto móvil y controles; falta validación real con teclado y selectores abiertos |\n| 2026-12-26 | Oferta pública | Mejora visual implementada en código | Jerarquía del encabezado refinada, dirección en tipografía secundaria, catálogo y tarjetas más pulidos; falta validación visual en Android |\n| 2026-12-26 | Dashboard | Adaptación inicial de código | KPI y paneles preparados para 360–430 px; falta validación visual real y revisión de desbordamientos en contenido con datos largos |
