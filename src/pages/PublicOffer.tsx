@@ -113,7 +113,6 @@ export default function PublicOffer() {
           </div>}
         <footer className="mt-7 flex flex-col items-center gap-1 border-t pt-4 text-center text-[10px] text-muted-foreground sm:text-xs">
           {updatedAt && <span>Disponibilidad actualizada {updatedAt.toLocaleTimeString()}</span>}
-          {offer.branch.address && <span className="flex items-center gap-1"><MapPin className="h-3 w-3" />{offer.branch.address}</span>}
         </footer>
       </section>
     </main>
