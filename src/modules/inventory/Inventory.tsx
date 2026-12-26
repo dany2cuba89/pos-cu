@@ -360,7 +360,7 @@ export default function Inventory() {
       )}
 
       {/* ── Tabs ── */}
-      <div className="flex items-center justify-between gap-3 flex-wrap">
+      <div className="flex items-center justify-between gap-3 flex-wrap inv-tabs-toolbar">
         <div className="glass-thin flex gap-1 p-1 inv-tabs-wrap">
           {tabs.map((t) => (
             <button
@@ -398,7 +398,7 @@ export default function Inventory() {
       {activeTab === "stock" && (
         <div className="flex flex-col gap-3">
           {/* Search + filter pills */}
-          <div className="flex items-center gap-3 flex-wrap">
+          <div className="flex items-center gap-3 flex-wrap inv-stock-toolbar">
             <div className="glass-thin flex items-center gap-2 px-3 inv-search-box">
               <Search size={14} className="inv-ink-400 flex-shrink-0" />
               <input
