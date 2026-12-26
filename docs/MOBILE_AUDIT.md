@@ -19,7 +19,7 @@
 
 - [x] Barra lateral — revisada y aceptada por el usuario.
 - [x] Punto de venta (POS) — revisado y aceptado por el usuario.
-- [ ] Inventario — **prioridad crítica**. El usuario reporta que la pantalla móvil está muy mal. Revisar KPI, filtros, selector de almacén, pestañas, tabla de existencias, historial, previsión, centros, diálogos de entrada/transferencia y OCR.
+- [ ] Inventario — **en curso**. Adaptación inicial implementada en código: KPI en dos columnas, acciones reorganizadas, filtros y pestañas desplazables, existencias/Kardex/proyecciones en tarjetas y centros en filas compactas. Falta validar visualmente en Android 360–430 px y revisar diálogos, teclado, OCR y posibles desbordamientos.
 - [ ] Dashboard.
 - [ ] Mesas y detalle de mesa.
 - [ ] Panel de camarero.
@@ -51,11 +51,12 @@
 
 ## Inventario — primera inspección de código
 
-- [ ] Sustituir el layout de siete columnas de existencias por una presentación móvil orientada a tarjetas, conservando el detalle de SKU, cantidad, almacén, unidad y estado.
-- [ ] Reorganizar los cinco KPI para pantallas estrechas.
-- [ ] Hacer que pestañas y filtros sean desplazables horizontalmente sin reducir demasiado los controles.
-- [ ] Reorganizar el selector de centro y las acciones (aprovisionar, transferir, importar EAN, OCR).
-- [ ] Revisar por separado las vistas de previsión, historial y centros; no asumir que adaptar la tabla principal resuelve las otras pestañas.
+- [x] Implementar tarjetas de stock en móvil conservando producto, cantidad, ubicación, unidad y estado; SKU secundario y sparkline quedan fuera de la vista compacta.
+- [x] Reorganizar los KPI en dos columnas y dar ancho completo a transferencia rápida.
+- [x] Hacer que pestañas y filtros se desplacen horizontalmente.
+- [x] Reorganizar selector de centro y acciones de inventario para pantallas estrechas.
+- [x] Adaptar las vistas de proyecciones, Kardex y centros a tarjetas/filas compactas.
+- [ ] Validar visualmente todas las vistas anteriores en Android 360–430 px y tablet.
 - [ ] Revisar los diálogos de movimiento, transferencia, OCR e importación EAN.
 
 ## Registro de revisiones
@@ -64,4 +65,4 @@
 |---|---|---|---|
 | 2026-12-26 | Barra lateral | Aceptada por usuario | No reabrir salvo regresión |
 | 2026-12-26 | POS | Aceptado por usuario | No reabrir salvo regresión |
-| 2026-12-26 | Inventario | Pendiente | Reporte de mala adaptación móvil; auditoría detallada pendiente |
+| 2026-12-26 | Inventario | Implementación inicial en código; validación pendiente | Tarjetas responsive en stock, Kardex, proyecciones y centros; controles y KPI reorganizados. Falta revisión real en móvil y diálogos |
