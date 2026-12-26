@@ -5,18 +5,19 @@ import { Link } from "react-router-dom";
 import { formatCurrency } from "@/lib/format";
 import { TrendingUp, Wallet, Package, Factory, ShoppingCart, BarChart3, ArrowUpRight } from "lucide-react";
 import { cn } from "@/lib/utils";
+import "./dashboard.css";
 
 type SaleRow = { id: string; ticket_number: number | null; total: number; created_at: string; channel: string | null };
 type ProductRow = { product_name: string; quantity: number; line_total: number };
 
 function Metric({ label, value, detail, icon }: { label: string; value: string; detail: string; icon: React.ReactNode }) {
   return (
-    <div className="glass flex flex-col g-kpi gap-2">
+    <div className="glass dashboard-metric flex min-w-0 flex-col g-kpi gap-2">
       <div className="flex items-center justify-between gap-2">
         <span className="h-label">{label}</span>
         <span className="orb g-orb-38">{icon}</span>
       </div>
-      <div className="h-num g-val-28">{value}</div>
+      <div className="h-num g-val-28 dashboard-metric-value">{value}</div>
       <span className="h-meta">{detail}</span>
     </div>
   );
@@ -139,7 +140,7 @@ export default function Dashboard() {
 
   const money = (value: number) => formatCurrency(value);
   return (
-    <div className="flex flex-col gap-4">
+    <div className="dashboard-page flex min-w-0 flex-col gap-4">
       <div className="flex flex-wrap items-end justify-between gap-2">
         <div>
           <h1 className="text-2xl font-bold text-ink-900">Inicio</h1>
@@ -159,7 +160,7 @@ export default function Dashboard() {
         <div className="glass p-6 text-center h-meta">Cargando datos reales…</div>
       ) : data ? (
         <>
-          <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-5 gap-3.5">
+          <div className="dashboard-metric-grid grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-5">
             <Metric label="Ventas de hoy" value={money(data.totalToday)} detail={`${data.salesCount} ventas completadas`} icon={<TrendingUp size={16} />} />
             <Metric label="Ventas del mes" value={money(data.totalMonth)} detail={`${data.salesMonthCount} ventas completadas`} icon={<ShoppingCart size={16} />} />
             <Metric label="Caja esperada" value={data.expectedCash === null ? "—" : money(data.expectedCash)} detail={data.cashOpen ? "Sesión de caja abierta" : "No hay caja abierta"} icon={<Wallet size={16} />} />
@@ -167,8 +168,8 @@ export default function Dashboard() {
             <Metric label="Producción de hoy" value={String(data.productionToday)} detail="Unidades registradas hoy" icon={<Factory size={16} />} />
           </div>
 
-          <div className="grid grid-cols-1 xl:grid-cols-3 gap-3.5">
-            <section className="glass flex flex-col gap-3.5 g-panel-20 xl:col-span-1">
+          <div className="grid min-w-0 grid-cols-1 gap-3.5 xl:grid-cols-3">
+            <section className="glass dashboard-panel flex min-w-0 flex-col gap-3.5 g-panel-20 xl:col-span-1">
               <div>
                 <h2 className="g-title-16">Ventas por día</h2>
                 <p className="h-meta">Desde el inicio del mes · {branchName}</p>
@@ -184,7 +185,7 @@ export default function Dashboard() {
               <div className="flex justify-between items-center"><span className="font-semibold text-ink-900">Total del mes</span><span className="g-num-18">{money(data.totalMonth)}</span></div>
             </section>
 
-            <section className="glass flex flex-col gap-3.5 g-panel-20">
+            <section className="glass dashboard-panel flex min-w-0 flex-col gap-3.5 g-panel-20">
               <div className="flex justify-between items-center gap-2">
                 <div><h2 className="g-title-16">Productos más vendidos</h2><p className="h-meta">Según ventas de este mes</p></div>
                 <Link to="/products" className="g-link">Productos <ArrowUpRight size={12} /></Link>
@@ -206,8 +207,8 @@ export default function Dashboard() {
             </section>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3.5">
-            <section className="glass flex flex-col gap-3 g-panel">
+          <div className="grid min-w-0 grid-cols-1 gap-3.5 md:grid-cols-2 xl:grid-cols-3">
+            <section className="glass dashboard-panel flex min-w-0 flex-col gap-3 g-panel">
               <div className="flex justify-between items-center"><h2 className="g-title-15">Pagos recibidos</h2><Link to="/sales" className="g-link">Ventas</Link></div>
               {data.payments.length ? data.payments.map(([method, amount]) => (
                 <div key={method} className="flex justify-between items-center gap-2"><span className="text-[13px] font-semibold text-ink-900">{method}</span><span className="g-num-13">{money(amount)}</span></div>
