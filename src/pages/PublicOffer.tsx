@@ -1,12 +1,12 @@
 import { useEffect, useMemo, useState } from "react";
 import { useParams } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
-import { Loader2, Search, Store, ImageOff, RefreshCw } from "lucide-react";
+import { Loader2, Search, Store, ImageOff, RefreshCw, MapPin } from "lucide-react";
 import { formatCurrency } from "@/lib/format";
 
 type OfferProduct = { id: string; name: string; description?: string | null; price: number; image_url?: string | null; stock: number; unit_code?: string | null };
 type OfferCategory = { id: string; name: string; color?: string | null; products: OfferProduct[] };
-type OfferData = { branch: { id: string; name: string; tenant_name: string; tenant_logo?: string | null; tenant_color?: string | null }; categories: OfferCategory[] };
+type OfferData = { branch: { id: string; name: string; address?: string | null; tenant_name: string; tenant_logo?: string | null; tenant_color?: string | null }; categories: OfferCategory[] };
 
 export default function PublicOffer() {
   const { branchId } = useParams<{ branchId: string }>();
@@ -31,8 +31,6 @@ export default function PublicOffer() {
       setLoading(false);
     };
     void refresh();
-    // Polling keeps price and availability current even when a source table
-    // cannot be exposed to anonymous Postgres Changes subscribers.
     timer = setInterval(() => { void refresh(); }, 20000);
     const channel = supabase.channel("qr-stock:" + branchId, { config: { private: false } })
       .on("broadcast", { event: "stock_changed" }, () => { void refresh(); })
@@ -55,7 +53,9 @@ export default function PublicOffer() {
       <div className="mx-auto max-w-6xl px-4 py-8 sm:px-6 sm:py-12">
         <div className="flex items-center gap-3">
           {offer.branch.tenant_logo ? <img src={offer.branch.tenant_logo} alt="" className="h-12 w-12 rounded-2xl object-cover" /> : <div className="grid h-12 w-12 place-items-center rounded-2xl text-white" style={{ background: brand }}><Store /></div>}
-          <div><p className="text-xs font-semibold uppercase tracking-[.18em] text-muted-foreground">{offer.branch.tenant_name}</p><h1 className="text-2xl font-black tracking-tight sm:text-3xl">{offer.branch.name}</h1><p className="text-sm text-muted-foreground">Oferta y disponibilidad de productos</p></div>
+          <div className="min-w-0"><p className="text-xs font-semibold uppercase tracking-[.18em] text-muted-foreground">{offer.branch.tenant_name}</p><h1 className="text-2xl font-black tracking-tight sm:text-3xl">{offer.branch.name}</h1><p className="text-sm text-muted-foreground">Oferta y disponibilidad de productos</p>
+            {offer.branch.address && <p className="mt-2 flex items-start gap-1.5 text-sm text-muted-foreground"><MapPin className="mt-0.5 h-4 w-4 shrink-0" /><span>{offer.branch.address}</span></p>}
+          </div>
         </div>
         <div className="mt-6 flex items-center gap-2 rounded-2xl border bg-background/80 px-4 py-3 shadow-sm">
           <Search className="h-5 w-5 text-muted-foreground" /><input value={search} onChange={e => setSearch(e.target.value)} placeholder="Buscar productos..." className="min-w-0 flex-1 bg-transparent text-sm outline-none" />
