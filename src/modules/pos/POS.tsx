@@ -371,7 +371,7 @@ export default function POS() {
         product_id: l.product.id,
         quantity: l.quantity,
         unit_price: Number(l.product.price),
-        tax_rate: Number(l.product.tax_rate),
+        tax_rate: 0,
         discount: l.discount || 0,
         modifiers: l.product._modifiers ?? [],
       }));
@@ -465,7 +465,7 @@ export default function POS() {
         const unitPrice = Number(l.product.price);
         const qty = l.quantity;
         const disc = l.discount || 0;
-        const taxRate = Number((l.product as any).tax_rate || 0);
+        const taxRate = 0;
         const lineBase = unitPrice * qty - disc;
         return {
           product_id: l.product.id,
