@@ -433,7 +433,7 @@ export default function POS() {
             ticketNumber: sale?.ticket_number ?? saleId.slice(0, 8),
             documentType: selectedCustomer?.customer_type === "company" ? "invoice" : "receipt",
             customerType: selectedCustomer?.customer_type === "company" ? "company" : "individual",
-            customerName: selectedCustomer?.name,
+            customerName: selectedCustomer?.name ?? "Consumidor final",
             customerDocument: selectedCustomer?.document_number ?? undefined,
             customerAddress: selectedCustomer?.address ?? undefined,
             customerEmail: selectedCustomer?.email ?? undefined,
