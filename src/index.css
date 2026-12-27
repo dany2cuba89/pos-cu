@@ -3016,6 +3016,9 @@
   }
   .g-topbar-search-text,
   .g-topbar-kbd { display: none !important; }
+  .g-topbar-qr-alerts { order: 3; }
+  .g-topbar-row > .g-topbar-bell { order: 4; }
+  .g-topbar-network { order: 5; }
 }
 @media (max-width: 420px) {
   .g-topbar-date { max-width: 34vw; padding: 0 7px; gap: 5px; }
