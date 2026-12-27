@@ -46,6 +46,7 @@ export default function POS() {
   const [channel, setChannel] = useState<SalesChannel>("pos");
 
   useEffect(() => { if (isRetailBranch && channel !== "pos") setChannel("pos"); }, [isRetailBranch, channel]);
+  useEffect(() => { setActiveCat("all"); setSelectedTableId(null); }, [branchId]);
   const [selectedTableId, setSelectedTableId] = useState<string | null>(null);
   const [customerId, setCustomerId] = useState<string | null>(null);
   const [customerSearch, setCustomerSearch] = useState("");
@@ -170,13 +171,14 @@ export default function POS() {
   });
 
   const { data: channelPrices } = useQuery({
-    queryKey: ["pos-channel-prices", tenantId],
-    enabled: !!tenantId,
+    queryKey: ["pos-channel-prices", tenantId, branchId],
+    enabled: !!tenantId && !!branchId,
     queryFn: async () => {
       const { data } = await supabase
         .from("product_channel_prices")
         .select("product_id, branch_id, channel, price")
-        .eq("tenant_id", tenantId!);
+        .eq("tenant_id", tenantId!)
+        .or(`branch_id.eq.${branchId},branch_id.is.null`);
       return data ?? [];
     },
   });
@@ -263,6 +265,18 @@ export default function POS() {
         ),
       }));
   }, [products, branchAvailability, branchProducts, channelPrices, branchId, channel, stockMap]);
+
+  // La lista de categorías se limita a las que tienen productos vendibles en la sucursal activa.
+  const branchCategories = useMemo(() => {
+    const usedCategoryIds = new Set((priced ?? []).map((product) => product.category_id).filter(Boolean));
+    return (categories ?? []).filter((category) => usedCategoryIds.has(category.id));
+  }, [categories, priced]);
+
+  useEffect(() => {
+    if (activeCat !== "all" && !branchCategories.some((category) => category.id === activeCat)) {
+      setActiveCat("all");
+    }
+  }, [activeCat, branchCategories]);
 
   const filtered = useMemo(() => {
     let list = priced;
@@ -549,7 +563,7 @@ export default function POS() {
       </div>
 
       {/* ── Sub-header: channels + metrics ticker ─────────── */}
-      <div className="flex items-center gap-2 px-4 py-2 border-b bg-card/60 flex-wrap shrink-0 max-sm:flex-nowrap max-sm:overflow-x-auto max-sm:whitespace-nowrap">
+      <div className="flex items-center gap-1.5 px-3 py-1.5 border-b bg-card/60 flex-wrap shrink-0 max-sm:gap-1 max-sm:px-2 max-sm:py-1">
         <span className="eyebrow eyebrow-muted text-[9px] shrink-0">CANAL</span>
 
         {CHANNELS.filter(c => posChannels.includes(c.id)).map((c) => (
@@ -557,24 +571,25 @@ export default function POS() {
             key={c.id}
             type="button"
             onClick={() => setChannel(c.id)}
-            className={cn("chan-chip", channel === c.id && "is-active")}
+            className={cn("chan-chip max-sm:!px-2 max-sm:!py-1 max-sm:!text-[11px]", channel === c.id && "is-active")}
           >
-            {c.label}
+            <span className="hidden sm:inline">{c.label}</span>
+            <span className="sm:hidden">{c.short}</span>
           </button>
         ))}
 
         {/* Table selector (inline when tables channel active) */}
         {channel === "tables" && (tables ?? []).length > 0 && (
           <>
-            <div className="h-5 w-px bg-border mx-1 shrink-0" />
-            <div className="flex items-center gap-1.5 overflow-x-auto scrollbar-hidden">
+            <div className="hidden sm:block h-5 w-px bg-border mx-1 shrink-0" />
+            <div className="flex items-center gap-1.5 overflow-x-auto scrollbar-hidden max-sm:w-full max-sm:pt-1 max-sm:border-t max-sm:border-border/60">
               {(tables ?? []).map((t) => (
                 <button
                   key={t.id}
                   type="button"
                   onClick={() => setSelectedTableId(t.id)}
                   className={cn(
-                    "chan-chip shrink-0",
+                    "chan-chip shrink-0 max-sm:!px-2 max-sm:!py-1 max-sm:!text-[11px]",
                     selectedTableId === t.id && "is-active",
                     t.status === "occupied" && selectedTableId !== t.id && "border-amber-400/40 text-amber-600"
                   )}
@@ -604,7 +619,7 @@ export default function POS() {
           <button
             type="button"
             onClick={() => navigate("/cash")}
-            className="s-pill s-pill-blue gap-1"
+            className="s-pill s-pill-blue gap-1 max-sm:!px-2 max-sm:!py-1 max-sm:!text-[10px]"
           >
             <UtensilsCrossed className="h-3 w-3" />
             {pendingTables} mesa{pendingTables !== 1 ? "s" : ""}
@@ -615,7 +630,7 @@ export default function POS() {
         {isPos && (openSession ? (
           <Link
             to="/cash"
-            className="s-pill s-pill-green inline-flex items-center gap-1.5 hover:brightness-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
+            className="s-pill s-pill-green inline-flex items-center gap-1.5 hover:brightness-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 max-sm:!px-2 max-sm:!py-1 max-sm:!text-[10px]"
             title="Abrir la gestión de caja para registrar movimientos o cerrar el turno"
             aria-label="Caja abierta. Ir a gestionar y cerrar caja"
           >
@@ -624,7 +639,7 @@ export default function POS() {
         ) : (
           <Link
             to="/cash"
-            className="s-pill s-pill-danger inline-flex items-center gap-1.5 hover:brightness-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
+            className="s-pill s-pill-danger inline-flex items-center gap-1.5 hover:brightness-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 max-sm:!px-2 max-sm:!py-1 max-sm:!text-[10px]"
             title="Ir a caja para abrir el turno"
             aria-label="Sin caja. Ir a abrir caja"
           >
@@ -716,7 +731,7 @@ export default function POS() {
           {/* Category chips */}
           <div className="px-4 max-lg:px-3 border-b shrink-0">
             <CategoryBar
-              categories={categories ?? []}
+              categories={branchCategories}
               active={activeCat}
               onChange={setActiveCat}
               productCount={filtered.length}
