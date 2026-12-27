@@ -235,7 +235,7 @@ export function TableOrderMobile(props: Props) {
                       </div>
                     </div>
 
-                    {!cancelled && status === "ready" && isOpen && (
+                    {!cancelled && status === "ready" && (isOpen || sent) && (
                       <Button className="w-full h-9" onClick={() => onSetItemStatus(it, "dispatched")}>
                         Marcar como servido
                       </Button>
