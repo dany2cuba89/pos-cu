@@ -9,7 +9,7 @@ import { Label } from "@/components/ui/label";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { MetricCard } from "@/components/shared/MetricCard";
-import { formatCurrency } from "@/lib/format";
+import { formatCurrency, formatDateTime, formatDateOnly, formatTime } from "@/lib/format";
 import { toast } from "sonner";
 import {
   LockOpen, LockKeyhole, ArrowDownToLine, ArrowUpFromLine,
@@ -213,7 +213,7 @@ export default function Cash() {
                     (movements ?? []).map((m: any) => (
                       <div key={m.id} className="g-cash-mov-row">
                         <span className="g-cash-mov-time">
-                          {new Date(m.created_at).toLocaleString("es-CO", { hour: "2-digit", minute: "2-digit" })}
+                          {formatTime(m.created_at)}
                         </span>
                         <span>
                           <span className={m.type === "in" ? "g-pill g-pill-ok" : "g-pill g-pill-bad"}>
@@ -286,9 +286,9 @@ export default function Cash() {
               return (
                 <div key={s.id} className="g-cash-hist-row">
                   <div>
-                    <div className="g-cash-hist-date-main">{new Date(s.opened_at).toLocaleDateString()}</div>
+                    <div className="g-cash-hist-date-main">{formatDateOnly(s.opened_at)}</div>
                     <div className="g-cash-hist-date-time">
-                      {new Date(s.opened_at).toLocaleTimeString()} — {s.closed_at ? new Date(s.closed_at).toLocaleTimeString() : "Abierta"}
+                      {formatTime(s.opened_at)} — {s.closed_at ? formatTime(s.closed_at) : "Abierta"}
                     </div>
                   </div>
                   <span className="g-cash-hist-dim">—</span>
