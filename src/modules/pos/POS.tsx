@@ -316,7 +316,9 @@ export default function POS() {
         .order("sort_order")
         .limit(3);
       
-      const items = (comps ?? []).map((c) => c.products).filter(Boolean);
+      const items = (comps ?? [])
+        .map((c) => priced.find((available) => available.id === c.complementary_id))
+        .filter(Boolean);
       if (items.length > 0) {
         setUpsellProduct(product);
         setUpsellItems(items);
@@ -341,7 +343,9 @@ export default function POS() {
       .eq("product_id", modifierProduct.id)
       .order("sort_order")
       .limit(3);
-    const items = (comps ?? []).map((c: any) => c.products).filter(Boolean);
+    const items = (comps ?? [])
+      .map((c: any) => priced.find((available) => available.id === c.complementary_id))
+      .filter(Boolean);
     if (items.length > 0) { setUpsellProduct(modifierProduct); setUpsellItems(items); }
   };
 
