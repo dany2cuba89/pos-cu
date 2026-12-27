@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { formatCurrency } from "@/lib/format";
-import { Banknote, CreditCard, Smartphone, QrCode, Loader2, Heart, Tag } from "lucide-react";
+import { Banknote, CreditCard, Smartphone, QrCode, Loader2, Heart, Tag, ChevronDown } from "lucide-react";
 import { NumPad } from "./NumPad";
 import { cn } from "@/lib/utils";
 import { supabase } from "@/integrations/supabase/client";
@@ -68,9 +68,6 @@ export function PaymentDialog({ open, onOpenChange, total, tenantId, submitting,
   const cashReceivedNum = Math.max(0, Number(cashReceived) || 0);
   const splitTotal = cashPartNum + transferPartNum;
   const splitValid = Math.abs(splitTotal - grandTotal) <= 0.01;
-  // Cada método individual liquida el total completo; solo efectivo exige
-  // validar el efectivo entregado. Los métodos electrónicos no dependen del
-  // valor residual del teclado numérico.
   const canConfirm = mixed
     ? splitValid && cashReceivedNum >= cashPartNum && splitTotal > 0
     : grandTotal >= 0 && (method !== "cash" || tenderedNum >= grandTotal);
@@ -135,22 +132,22 @@ export function PaymentDialog({ open, onOpenChange, total, tenantId, submitting,
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="w-[calc(100vw-1rem)] max-w-3xl max-h-[92dvh] p-0 gap-0 overflow-y-auto">
-        <DialogHeader className="px-4 sm:px-6 pt-4 sm:pt-5 pb-3 border-b border-[var(--g-hairline)]">
-          <DialogTitle className="text-xl flex items-center justify-between gap-3">
-            <span className="h-display text-xl">Cobrar venta</span>
-            <div className="text-right shrink-0">
-              <div className="h-meta">Total a pagar (inc. propina)</div>
-              <div className="h-num text-2xl sm:text-3xl text-brand-600">{formatCurrency(grandTotal)}</div>
+      <DialogContent className="flex w-[calc(100vw-0.5rem)] max-w-3xl h-[min(92dvh,760px)] max-h-[calc(100dvh-0.5rem)] flex-col gap-0 overflow-hidden p-0 sm:rounded-xl">
+        <DialogHeader className="shrink-0 border-b border-[var(--g-hairline)] px-4 pb-3 pt-3 text-left sm:px-6 sm:pt-4">
+          <DialogTitle className="flex items-center justify-between gap-3 pr-7">
+            <span className="h-display text-lg sm:text-xl">Cobrar venta</span>
+            <div className="shrink-0 text-right">
+              <div className="h-meta">Total a pagar</div>
+              <div className="h-num text-2xl text-brand-600 sm:text-3xl">{formatCurrency(grandTotal)}</div>
             </div>
           </DialogTitle>
         </DialogHeader>
 
-        <div className="grid grid-cols-1 md:grid-cols-[1fr_320px] gap-0">
-          <div className="p-4 sm:p-6 md:border-r border-[var(--g-hairline)] space-y-5">
-            <section className="space-y-3">
+        <div className="grid min-h-0 flex-1 grid-cols-1 overflow-y-auto overscroll-contain md:grid-cols-[minmax(0,1fr)_300px] md:overflow-hidden">
+          <div className="order-1 min-w-0 space-y-4 p-3 sm:space-y-5 sm:p-5 md:overflow-y-auto">
+            <section className="space-y-2.5">
               <div className="h-label uppercase tracking-widest">Método de pago</div>
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+              <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
                 {METHODS.map(m => {
                   const active = !mixed && method === m.id;
                   return (
@@ -161,24 +158,24 @@ export function PaymentDialog({ open, onOpenChange, total, tenantId, submitting,
                         setTendered(String(Math.ceil(grandTotal)));
                         setCashReceived(String(Math.ceil(grandTotal)));
                       }}
-                      className={cn("flex flex-col items-center justify-center gap-2 min-h-16 sm:h-20 rounded-xl border-2 transition-all active:scale-95",
+                      className={cn("flex min-h-14 flex-row items-center justify-center gap-2 rounded-xl border-2 px-2 py-2 transition-all active:scale-95 sm:min-h-16 sm:flex-col sm:gap-1.5",
                         active ? "border-[var(--brand-600)] glass-strong text-[var(--ink-900)] shadow-md"
                           : "border-[var(--g-hairline)] glass text-[var(--ink-500)] hover:border-[var(--brand-600)]/40",
                         mixed && "opacity-40")}
                     >
-                      <m.icon className="h-5 w-5 sm:h-6 sm:w-6" />
-                      <span className="font-semibold text-xs sm:text-sm">{m.label}</span>
+                      <m.icon className="h-5 w-5 shrink-0" />
+                      <span className="text-xs font-semibold sm:text-sm">{m.label}</span>
                     </button>
                   );
                 })}
               </div>
               <button type="button" onClick={() => toggleMixed(!mixed)}
-                className={cn("w-full rounded-xl border px-3 py-3 text-sm font-semibold transition-colors",
+                className={cn("min-h-11 w-full rounded-xl border px-3 py-2 text-sm font-semibold transition-colors",
                   mixed ? "border-[var(--brand-600)] bg-[var(--brand-600)]/10 text-[var(--ink-900)]" : "border-[var(--g-hairline)] text-[var(--ink-500)]")}>
                 {mixed ? "✓ Pago mixto: efectivo + transferencia" : "Dividir entre efectivo y transferencia"}
               </button>
               {mixed && (
-                <div className="grid grid-cols-2 gap-3 rounded-xl border border-[var(--g-hairline)] p-3">
+                <div className="grid grid-cols-2 gap-2 rounded-xl border border-[var(--g-hairline)] p-3">
                   <label className="space-y-1 text-xs font-semibold">Efectivo aportado
                     <Input type="number" min="0" inputMode="decimal" value={cashPart}
                       onChange={e => { setCashPart(e.target.value); setCashReceived(e.target.value); }} />
@@ -196,52 +193,79 @@ export function PaymentDialog({ open, onOpenChange, total, tenantId, submitting,
               )}
             </section>
 
-            <section className="space-y-3">
-              <div className="flex items-center justify-between">
-                <div className="h-label uppercase tracking-widest flex items-center gap-1.5"><Heart className="h-3.5 w-3.5 text-[var(--g-bad)]" /> Propina</div>
-                <div className="text-sm font-bold tabular-nums text-g-bad">{tip > 0 ? "+" + formatCurrency(tip) : "Sin propina"}</div>
+            <section className="space-y-2.5 rounded-xl border border-[var(--g-hairline)] p-3 md:hidden">
+              <div className="flex items-center justify-between gap-2">
+                <span className="h-label uppercase tracking-widest">{mixed || method === "cash" ? "Efectivo recibido" : "Importe a cobrar"}</span>
+                <span className="h-num text-lg">{formatCurrency(mixed ? cashReceivedNum : method === "cash" ? tenderedNum : grandTotal)}</span>
               </div>
-              <div className="grid grid-cols-4 gap-2">
-                {TIP_SUGGESTIONS.map(s => {
-                  const active = tip === (s.percent ? Math.round(discountedTotal * s.percent) : s.value);
-                  return <button key={s.label} type="button" className={cn("g-pill g-pill-h28 transition-all", active ? "g-pill-bad" : "g-pill-ghost")}
-                    onClick={() => s.percent !== undefined ? handleTipPercent(s.percent) : setTip(s.value)}>{s.label}</button>;
-                })}
-              </div>
-              <div className="relative">
-                <span className="absolute left-3 top-1/2 -translate-y-1/2 h-meta">$</span>
-                <Input type="number" placeholder="Monto personalizado" className="pl-7" value={tip || ""}
-                  onChange={e => setTip(Number(e.target.value) || 0)} />
-              </div>
+              {mixed && <Input type="number" min="0" inputMode="decimal" value={cashReceived}
+                onChange={e => setCashReceived(e.target.value)} aria-label="Efectivo recibido" />}
+              {!mixed && method === "cash" && (
+                <NumPad value={tendered} onChange={setTendered} shortcuts={SHORTCUTS}
+                  onShortcut={n => setTendered(String(tenderedNum + n))} />
+              )}
+              {(method === "cash" || mixed) && (
+                <div className="flex items-center justify-between border-t border-[var(--g-hairline)] pt-2">
+                  <span className="h-label uppercase tracking-wider">Cambio</span>
+                  <span className={cn("h-num text-lg", insufficient ? "text-[var(--g-bad)]" : "text-[var(--g-ok)]")}>
+                    {insufficient ? (mixed ? "Revisa los importes" : "Faltan " + formatCurrency(Math.max(0, grandTotal - tenderedNum))) : formatCurrency(change)}
+                  </span>
+                </div>
+              )}
             </section>
 
-            <section className="space-y-3 pt-1">
-              <div className="h-label uppercase tracking-widest flex items-center gap-1.5"><Tag className="h-3.5 w-3.5" /> Cupón de descuento</div>
-              <div className="flex gap-2">
-                <Input placeholder="Ingresa código..." value={coupon}
-                  onChange={e => { setCoupon(e.target.value.toUpperCase()); setCouponDiscount(0); }}
-                  className="uppercase font-mono" />
-                <button type="button" className="g-btn g-btn-ghost px-4" onClick={applyCoupon} disabled={validatingCoupon}>
-                  {validatingCoupon ? <Loader2 className="h-4 w-4 animate-spin" /> : "Aplicar"}
-                </button>
+            <details className="group rounded-xl border border-[var(--g-hairline)]">
+              <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 px-3 py-2 text-sm font-semibold text-[var(--ink-600)] [&::-webkit-details-marker]:hidden">
+                <span>Opciones adicionales · Propina y cupón</span>
+                <ChevronDown className="h-4 w-4 shrink-0 transition-transform group-open:rotate-180" />
+              </summary>
+              <div className="space-y-4 border-t border-[var(--g-hairline)] p-3">
+                <section className="space-y-2.5">
+                  <div className="flex items-center justify-between">
+                    <div className="h-label flex items-center gap-1.5 uppercase tracking-widest"><Heart className="h-3.5 w-3.5 text-[var(--g-bad)]" /> Propina</div>
+                    <div className="text-sm font-bold tabular-nums text-g-bad">{tip > 0 ? "+" + formatCurrency(tip) : "Sin propina"}</div>
+                  </div>
+                  <div className="grid grid-cols-4 gap-2">
+                    {TIP_SUGGESTIONS.map(s => {
+                      const active = tip === (s.percent ? Math.round(discountedTotal * s.percent) : s.value);
+                      return <button key={s.label} type="button" className={cn("g-pill g-pill-h28 transition-all", active ? "g-pill-bad" : "g-pill-ghost")}
+                        onClick={() => s.percent !== undefined ? handleTipPercent(s.percent) : setTip(s.value)}>{s.label}</button>;
+                    })}
+                  </div>
+                  <div className="relative">
+                    <span className="absolute left-3 top-1/2 -translate-y-1/2 h-meta">$</span>
+                    <Input type="number" placeholder="Monto personalizado" className="pl-7" value={tip || ""}
+                      onChange={e => setTip(Number(e.target.value) || 0)} />
+                  </div>
+                </section>
+                <section className="space-y-2.5">
+                  <div className="h-label flex items-center gap-1.5 uppercase tracking-widest"><Tag className="h-3.5 w-3.5" /> Cupón de descuento</div>
+                  <div className="flex gap-2">
+                    <Input placeholder="Ingresa código..." value={coupon}
+                      onChange={e => { setCoupon(e.target.value.toUpperCase()); setCouponDiscount(0); }}
+                      className="min-w-0 uppercase font-mono" />
+                    <button type="button" className="g-btn g-btn-ghost shrink-0 px-4" onClick={applyCoupon} disabled={validatingCoupon}>
+                      {validatingCoupon ? <Loader2 className="h-4 w-4 animate-spin" /> : "Aplicar"}
+                    </button>
+                  </div>
+                  {couponDiscount > 0 && <div className="text-xs font-semibold text-[var(--g-ok)]">Descuento aplicado: -{formatCurrency(couponDiscount)}</div>}
+                </section>
               </div>
-              {couponDiscount > 0 && <div className="text-xs font-semibold text-[var(--g-ok)]">Descuento aplicado: -{formatCurrency(couponDiscount)}</div>}
-            </section>
+            </details>
           </div>
 
-          <div className="p-4 sm:p-6 glass-thin flex flex-col justify-between gap-4">
+          <aside className="order-2 hidden min-w-0 flex-col justify-between gap-4 border-l border-[var(--g-hairline)] p-4 glass-thin md:flex md:overflow-y-auto">
             <div className="space-y-4">
               <div className="glass rounded-xl px-4 py-3">
-                <div className="h-label uppercase tracking-widest mb-1">{mixed ? "Efectivo recibido" : method === "cash" ? "Efectivo recibido" : "Confirmar monto"}</div>
+                <div className="h-label mb-1 uppercase tracking-widest">{mixed ? "Efectivo recibido" : method === "cash" ? "Efectivo recibido" : "Confirmar monto"}</div>
                 {mixed
-                  ? <Input type="number" min="0" inputMode="decimal" value={cashReceived} onChange={e => setCashReceived(e.target.value)} className="text-2xl font-bold h-12" />
+                  ? <Input type="number" min="0" inputMode="decimal" value={cashReceived} onChange={e => setCashReceived(e.target.value)} className="h-12 text-2xl font-bold" />
                   : <div className="h-num text-3xl">{formatCurrency(tenderedNum)}</div>}
               </div>
-              {!mixed && <NumPad value={tendered} onChange={setTendered}
-                shortcuts={method === "cash" ? SHORTCUTS : undefined}
-                onShortcut={n => setTendered(String(tenderedNum + n))} />}
+              {!mixed && method === "cash" && <NumPad value={tendered} onChange={setTendered}
+                shortcuts={SHORTCUTS} onShortcut={n => setTendered(String(tenderedNum + n))} />}
               {(method === "cash" || mixed) && (
-                <div className="glass rounded-xl px-4 py-3 flex items-center justify-between">
+                <div className="glass flex items-center justify-between rounded-xl px-4 py-3">
                   <span className="h-label uppercase tracking-wider">Cambio</span>
                   <span className={cn("h-num text-xl", insufficient ? "text-[var(--g-bad)]" : "text-[var(--g-ok)]")}>
                     {insufficient ? (mixed ? "Revisa los importes" : "Faltan " + formatCurrency(Math.max(0, grandTotal - tenderedNum))) : formatCurrency(change)}
@@ -249,12 +273,14 @@ export function PaymentDialog({ open, onOpenChange, total, tenantId, submitting,
                 </div>
               )}
             </div>
-            <button type="button" className="g-btn g-btn-primary g-btn-touch w-full text-lg font-black shadow-lg mt-2"
-              disabled={submitting || !canConfirm}
-              onClick={confirmPayment}>
-              {submitting ? <Loader2 className="h-5 w-5 animate-spin" /> : <>PAGAR {formatCurrency(grandTotal)}</>}
-            </button>
-          </div>
+          </aside>
+        </div>
+
+        <div className="shrink-0 border-t border-[var(--g-hairline)] bg-background/95 p-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] backdrop-blur sm:px-5">
+          <button type="button" className="g-btn g-btn-primary g-btn-touch min-h-12 w-full text-base font-black shadow-lg sm:text-lg"
+            disabled={submitting || !canConfirm} onClick={confirmPayment}>
+            {submitting ? <Loader2 className="h-5 w-5 animate-spin" /> : <>PAGAR {formatCurrency(grandTotal)}</>}
+          </button>
         </div>
       </DialogContent>
     </Dialog>
