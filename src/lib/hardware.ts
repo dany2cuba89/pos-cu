@@ -147,7 +147,7 @@ export function webPrintFallback(data: TicketData): void {
       }
       @media print{body{padding:0}.paper{max-width:none}.no-print{display:none}}
       ${invoice ? '@page{size:A4;margin:14mm 15mm}' : '@page{size:80mm auto;margin:0}'}
-    </style></head><body><nav class="print-actions no-print" aria-label="Acciones del documento"><button class="save" id="save-pdf" type="button">Guardar como PDF / Imprimir</button><button class="close" id="close-document" type="button">Cerrar</button></nav><main class="paper ${invoice ? 'invoice' : 'receipt'}">
+    </style></head><body><nav class="print-actions no-print" aria-label="Acciones del documento"><button class="save" id="save-pdf" type="button">Guardar como PDF</button><button class="close" id="close-document" type="button">Cerrar</button></nav><main class="paper ${invoice ? 'invoice' : 'receipt'}">
       <header>${config.show_logo !== false && config.logo_url ? `<img src="${escapePrintHtml(config.logo_url)}" alt="" style="max-width:90px;max-height:70px;object-fit:contain;margin:0 auto 8px;display:block">` : ''}<h1>${escapePrintHtml(data.businessName)}</h1>
         <div>${escapePrintHtml(data.branchName ?? '')}</div>
         ${data.address ? `<div>${escapePrintHtml(data.address)}</div>` : ''}
@@ -183,8 +183,48 @@ export function webPrintFallback(data: TicketData): void {
       ...images.map((image) => image.decode?.().catch(() => undefined) ?? Promise.resolve()),
     ]);
     doc.getElementById('save-pdf')?.addEventListener('click', () => {
-      win.focus();
-      win.print();
+      // Android Chrome/PWA may ignore print() when it is called on an iframe.
+      // Open a real top-level document directly from the tap, then invoke the
+      // native print UI there so the user can choose "Save as PDF".
+      const printWindow = window.open('', '_blank');
+      if (!printWindow) {
+        // Popup blockers: keep a usable fallback in the visible document.
+        win.focus();
+        win.print();
+        return;
+      }
+
+      printWindow.document.open();
+      printWindow.document.write(html);
+      printWindow.document.close();
+
+      let printStarted = false;
+      const startNativePrint = async () => {
+        if (printStarted || printWindow.closed) return;
+        printStarted = true;
+        try {
+          await printWindow.document.fonts?.ready;
+          await Promise.all(Array.from(printWindow.document.images).map((image) =>
+            image.decode?.().catch(() => undefined) ?? Promise.resolve()
+          ));
+        } catch {
+          // A failed external logo must not prevent saving the document.
+        }
+        printWindow.focus();
+        printWindow.print();
+      };
+
+      // The popup is created synchronously during the tap (so Android does
+      // not block it); wait for the standalone page to finish rendering.
+      printWindow.addEventListener('load', () => {
+        window.setTimeout(() => { void startNativePrint(); }, 150);
+      }, { once: true });
+      // about:blank + document.write can complete before load listeners fire.
+      window.setTimeout(() => {
+        if (!printWindow.closed) {
+          void startNativePrint();
+        }
+      }, 900);
     });
     doc.getElementById('close-document')?.addEventListener('click', () => frame.remove());
     win.addEventListener('afterprint', () => {
