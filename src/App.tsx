@@ -15,7 +15,7 @@ import { useEffect } from "react";
 import { toast } from "sonner";
 import { useSyncEngine } from "@/hooks/useSyncEngine";
 import { useAutoUpdater } from "@/hooks/useHardware";
-import { OfflineBanner } from "@/components/shared/OfflineBanner";
+import { OfflineBanner } from "@/components/shared/OfflineBanner";\nimport { RealtimeQuerySync } from "@/components/shared/RealtimeQuerySync";
 import Auth from "./pages/Auth";
 import Landing from "./pages/Landing";
 import Onboarding from "./pages/Onboarding";
