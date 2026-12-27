@@ -4,52 +4,6 @@ import { supabase } from "@/integrations/supabase/client";
 import { useTenantContext } from "@/hooks/useTenantContext";
 import { useAuth } from "@/hooks/useAuth";
 
-// Operational tables carrying tenant_id and enabled in supabase_realtime.
-// Every client invalidates its active queries when another authorized session
-// changes tenant data; query functions still enforce the selected branch.
-const TENANT_TABLES = [
-  "branches",
-  "branch_products",
-  "cash_movements",
-  "cash_registers",
-  "cash_sessions",
-  "categories",
-  "customers",
-  "delivery_orders",
-  "digital_order_items",
-  "digital_orders",
-  "discount_codes",
-  "employee_shifts",
-  "employees",
-  "expense_categories",
-  "expenses",
-  "inventory_centers",
-  "inventory_movements",
-  "inventory_stocks",
-  "inventory_transfers",
-  "modifier_groups",
-  "payments",
-  "product_channel_prices",
-  "product_complementaries",
-  "product_components",
-  "production_consumptions",
-  "production_orders",
-  "products",
-  "purchase_order_items",
-  "purchase_orders",
-  "sale_items",
-  "sale_returns",
-  "sales",
-  "suppliers",
-  "table_order_items",
-  "table_orders",
-  "tables",
-  "units",
-  "user_roles",
-  "wa_quick_replies",
-  "waiter_calls",
-] as const;
-
 export function RealtimeQuerySync() {
   const queryClient = useQueryClient();
   const { tenantId } = useTenantContext();
@@ -66,26 +20,18 @@ export function RealtimeQuerySync() {
       }, 120);
     };
 
-    let channel = supabase.channel(`tenant-data:${tenantId}`);
-    for (const table of TENANT_TABLES) {
-      channel = channel.on(
-        "postgres_changes",
-        {
-          event: "*",
-          schema: "public",
-          table,
-          filter: `tenant_id=eq.${tenantId}`,
-        } as any,
-        refresh,
-      );
-    }
-
-    channel.subscribe((status) => {
-      if (status === "SUBSCRIBED") {
-        // Reconcile any changes made while this client was disconnected.
-        void queryClient.invalidateQueries();
-      }
-    });
+    // A public Broadcast channel carries only a tenant-scoped invalidation signal,
+    // never business rows. This also supports operational app_users sessions,
+    // which authenticate REST requests with x-client-info rather than a Supabase JWT.
+    const channel = supabase
+      .channel(`tenant-data:${tenantId}`, { config: { private: false } })
+      .on("broadcast", { event: "tenant-data-changed" }, refresh)
+      .subscribe((status) => {
+        if (status === "SUBSCRIBED") {
+          // Reconcile any changes made while this client was disconnected.
+          void queryClient.invalidateQueries();
+        }
+      });
 
     return () => {
       if (refreshTimer) clearTimeout(refreshTimer);
