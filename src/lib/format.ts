@@ -96,7 +96,7 @@ export const formatTime = (value: string | Date, options: Intl.DateTimeFormatOpt
     minute: "2-digit",
     timeZone: CUBA_TIME_ZONE,
     ...options,
-  }).format(new Date(value));
+  }).format(parseCubaDate(value));
 
 export const formatDate = formatDateTime;
 
