@@ -122,9 +122,11 @@ export function webPrintFallback(data: TicketData): void {
   frame.setAttribute('aria-hidden', 'true');
   frame.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0;';
   frame.onload = () => {
+    frame.contentWindow?.addEventListener('afterprint', () => frame.remove(), { once: true });
     frame.contentWindow?.focus();
     frame.contentWindow?.print();
-    window.setTimeout(() => frame.remove(), 1500);
+    // Fallback por si el navegador no emite afterprint.
+    window.setTimeout(() => frame.remove(), 60000);
   };
   document.body.appendChild(frame);
   frame.srcdoc = html;
