@@ -95,7 +95,7 @@ export default function Dashboard() {
       }
 
       const sales = (salesRes.data ?? []) as SaleRow[];
-      const todaySales = sales.filter((sale) => new Date(sale.created_at) >= todayStart);
+      const todaySales = sales.filter((sale) => new Date(sale.created_at) >= new Date(todayStart));
       const totalToday = todaySales.reduce((sum, sale) => sum + Number(sale.total ?? 0), 0);
       const totalMonth = sales.reduce((sum, sale) => sum + Number(sale.total ?? 0), 0);
 
