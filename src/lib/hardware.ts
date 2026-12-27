@@ -53,7 +53,7 @@ function escapePrintHtml(value: unknown): string {
 }
 
 function printMoney(value: number): string {
-  return `${Number(value || 0).toLocaleString('es-CU', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} CUP`;
+  return `${Number(value || 0).toLocaleString('es-CU', { minimumFractionDigits: 0, maximumFractionDigits: 2 })}\\u00a0CUP`;
 }
 
 /**
@@ -156,7 +156,7 @@ export function webPrintFallback(data: TicketData): void {
         <div class="muted">${header}</div>
       </header>
       <div class="doc-title">${invoice ? 'FACTURA COMERCIAL' : 'COMPROBANTE DE PAGO'}</div>
-      <div class="meta"><strong>No. ${escapePrintHtml(data.ticketNumber)}</strong><span>${escapePrintHtml(new Date(data.date ?? Date.now()).toLocaleString('es-CU'))}</span></div>
+      <div class="meta"><strong>No. ${escapePrintHtml(data.ticketNumber)}</strong><span>${escapePrintHtml(new Intl.DateTimeFormat('es-CU', { dateStyle: 'short', timeStyle: 'short', timeZone: 'America/Havana' }).format(new Date(data.date ?? Date.now())))}</span></div>
       ${customer}
       <table><thead><tr><th>Descripción</th><th class="num">Importe</th></tr></thead><tbody>${items}</tbody></table>
       <section class="totals">
