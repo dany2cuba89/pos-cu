@@ -81,7 +81,7 @@ export function webPrintFallback(data: TicketData): void {
   const header = escapePrintHtml(config.header_text ?? '').replace(/\r?\n/g, '<br>');
   const footer = escapePrintHtml(config.footer_text?.trim() || '¡Gracias por su compra!');
   const receiptFontSize = ({ small: '10px', medium: '11px', large: '12px' } as Record<string, string>)[config.font_size ?? 'small'] ?? '10px';
-  const html = `<!doctype html><html lang="es"><head><meta charset="utf-8">
+  const html = `<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
     <title>${invoice ? 'Factura comercial' : 'Comprobante de pago'} #${escapePrintHtml(data.ticketNumber)}</title>
     <style>
       *{box-sizing:border-box}body{font:12px Arial,sans-serif;color:#111;margin:0;padding:24px}
@@ -163,16 +163,36 @@ export function webPrintFallback(data: TicketData): void {
       <section class="payments"><strong>Forma de pago</strong>${payments}</section>
       <footer class="footer">${footer}</footer>
       ${invoice ? '<div class="legal">Documento comercial generado por BARYKA. No constituye comprobante fiscal electrónico ni acredita validación tributaria.</div>' : ''}
-    </main></body></html>`;
+    </main><nav class="print-actions no-print" aria-label="Acciones del documento"><button class="save" id="save-pdf" type="button">Guardar como PDF / Imprimir</button><button class="close" id="close-document" type="button">Cerrar</button></nav></body></html>`;
+  const isMobileInvoice = invoice && window.matchMedia('(max-width: 767px)').matches;
   const frame = document.createElement('iframe');
-  frame.setAttribute('aria-hidden', 'true');
-  frame.style.cssText = 'position:fixed;left:0;top:0;width:100vw;height:100vh;border:0;pointer-events:none;z-index:-1;';
-  frame.onload = () => {
-    frame.contentWindow?.addEventListener('afterprint', () => frame.remove(), { once: true });
-    frame.contentWindow?.focus();
-    frame.contentWindow?.print();
-    // Fallback por si el navegador no emite afterprint.
-    window.setTimeout(() => frame.remove(), 60000);
+  frame.setAttribute('title', invoice ? 'Vista previa de factura comercial' : 'Comprobante de pago');
+  frame.style.cssText = 'position:fixed;inset:0;width:100vw;height:100dvh;min-height:100vh;border:0;background:#fff;z-index:2147483647;';
+  frame.onload = async () => {
+    const doc = frame.contentDocument;
+    const win = frame.contentWindow;
+    if (!doc || !win) return;
+    const images = Array.from(doc.images);
+    await Promise.all([
+      doc.fonts?.ready ?? Promise.resolve(),
+      ...images.map((image) => image.decode?.().catch(() => undefined) ?? Promise.resolve()),
+    ]);
+    doc.getElementById('save-pdf')?.addEventListener('click', () => {
+      win.focus();
+      win.print();
+    });
+    doc.getElementById('close-document')?.addEventListener('click', () => frame.remove());
+    win.addEventListener('afterprint', () => {
+      if (!isMobileInvoice) frame.remove();
+    }, { once: true });
+    if (!isMobileInvoice) {
+      win.requestAnimationFrame(() => win.requestAnimationFrame(() => {
+        win.focus();
+        win.print();
+      }));
+      // Fallback por si el navegador no emite afterprint.
+      window.setTimeout(() => frame.remove(), 60000);
+    }
   };
   document.body.appendChild(frame);
   frame.srcdoc = html;
