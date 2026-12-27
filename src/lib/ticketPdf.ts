@@ -147,24 +147,24 @@ export function createTicketPdf(data: TicketData): Blob {
     text('Documento comercial BARYKA. No constituye comprobante fiscal electrónico.', margin, y, 7);
   }
 
-  const stream = commands.join('\\n');
+  const stream = commands.join('\n');
   const objects: string[] = [
     '<< /Type /Catalog /Pages 2 0 R >>',
     '<< /Type /Pages /Kids [5 0 R] /Count 1 >>',
     '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>',
     '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>',
     `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${page.width.toFixed(2)} ${page.height.toFixed(2)}] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents 6 0 R >>`,
-    `<< /Length ${new TextEncoder().encode(stream).length} >>\\nstream\\n${stream}\\nendstream`,
+    `<< /Length ${new TextEncoder().encode(stream).length} >>\nstream\n${stream}\nendstream`,
   ];
-  let pdf = '%PDF-1.4\\n%âãÏÓ\\n';
+  let pdf = '%PDF-1.4\n%âãÏÓ\n';
   const offsets = [0];
   for (let i = 0; i < objects.length; i++) {
     offsets.push(new TextEncoder().encode(pdf).length);
-    pdf += `${i + 1} 0 obj\\n${objects[i]}\\nendobj\\n`;
+    pdf += `${i + 1} 0 obj\n${objects[i]}\nendobj\n`;
   }
   const xref = new TextEncoder().encode(pdf).length;
-  pdf += `xref\\n0 ${objects.length + 1}\\n0000000000 65535 f \\n`;
-  for (const offset of offsets.slice(1)) pdf += `${String(offset).padStart(10, '0')} 00000 n \\n`;
-  pdf += `trailer\\n<< /Size ${objects.length + 1} /Root 1 0 R >>\\nstartxref\\n${xref}\\n%%EOF`;
+  pdf += `xref\n0 ${objects.length + 1}\n0000000000 65535 f \n`;
+  for (const offset of offsets.slice(1)) pdf += `${String(offset).padStart(10, '0')} 00000 n \n`;
+  pdf += `trailer\n<< /Size ${objects.length + 1} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF`;
   return new Blob([new TextEncoder().encode(pdf)], { type: 'application/pdf' });
 }
