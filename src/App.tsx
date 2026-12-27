@@ -87,19 +87,18 @@ const App = () => {
           <PWAInstallPrompt />
           <BrowserRouter>
             <OfflineBanner />
-            <Suspense fallback={<PageFallback />}>
-              <Routes>
+            <Routes>
                 {/* ── Rutas públicas ── */}
                 <Route path="/" element={<Landing />} />
                 <Route path="/auth" element={<Auth />} />
                 <Route path="/403" element={<Forbidden />} />
-                <Route path="/qr/:branchId" element={<QRMenu />} />
-                <Route path="/oferta/:branchId" element={<PublicOffer />} />
+                <Route path="/qr/:branchId" element={<Suspense fallback={<PageFallback />}><QRMenu /></Suspense>} />
+                <Route path="/oferta/:branchId" element={<Suspense fallback={<PageFallback />}><PublicOffer /></Suspense>} />
 
                 {/* ── Rutas protegidas ── */}
                 <Route element={<ProtectedRoute />}>
                   <Route path="/onboarding" element={<Onboarding />} />
-                  <Route path="/pos" element={<POS />} />
+                  <Route path="/pos" element={<Suspense fallback={<PageFallback />}><POS /></Suspense>} />
                   <Route element={<AppShell />}>
                     <Route path="/tables" element={<Tables />} />
                     <Route path="/tables/:id" element={<TableOrder />} />
@@ -130,7 +129,6 @@ const App = () => {
                 </Route>
                 <Route path="*" element={<NotFound />} />
               </Routes>
-            </Suspense>
           </BrowserRouter>
         </TooltipProvider>
       </TenantProvider>
