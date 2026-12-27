@@ -203,7 +203,7 @@ export default function CourierDashboard() {
     <div className="p-6 space-y-6">
       <PageHeader
         eyebrow="OPERACIÓN · DOMICILIOS"
-        title="Panel del domiciliario"
+        title="Panel del mensajero"
         description={`${employee?.full_name ?? (isSuperAdmin ? "Super Admin" : "—")} · ${branchName}`}
       />
 
