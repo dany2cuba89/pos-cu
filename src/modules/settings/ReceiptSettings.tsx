@@ -71,7 +71,7 @@ export default function ReceiptSettings() {
                 value={config.logo_url ?? ""}
                 onChange={(e) => setConfig({ ...config, logo_url: e.target.value })}
               />
-              <p className="h-meta">Imagen opcional que se incluirá en el comprobante web si está activada la opción Mostrar Logo.</p>
+              <p className="h-meta">Imagen opcional que se incluirá en el comprobante web y en el PDF descargado si está activada la opción Mostrar Logo.</p>
             </div>
 
             <div className="space-y-2">
