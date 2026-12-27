@@ -987,9 +987,9 @@ function StockCountDialog({ tenantId, branchId, userId, products, centers, stock
           <Label>Motivo <span className="text-muted-foreground font-normal">(opcional)</span></Label>
           <Textarea value={reason} onChange={(event) => setReason(event.target.value)} placeholder="Ej. Corrección de entrada inicial o conteo físico" rows={2} />
         </div>
-        <Button type="submit" className="w-full" disabled={saving || !productId || !centerId || countedQuantity === null || !Number.isFinite(countedQuantity) || countedQuantity < 0}>
+        <button type="submit" className="g-btn g-btn-primary w-full" disabled={saving || !productId || !centerId || countedQuantity === null || !Number.isFinite(countedQuantity) || countedQuantity < 0}>
           {saving ? "Guardando ajuste…" : "Guardar existencia correcta"}
-        </Button>
+        </button>
       </form>
     </DialogContent>
   );
