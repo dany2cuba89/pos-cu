@@ -553,7 +553,7 @@ export default function TableOrder() {
                     </div>
 
                     {/* Solo el camarero sirve productos que cocina ya marcó como listos. */}
-                    {!cancelled && status === "ready" && isOpen && (
+                    {!cancelled && status === "ready" && (isOpen || sent) && (
                       <button type="button" className="g-btn g-btn-primary h-9 w-full" onClick={() => setItemStatus(it, "dispatched")}>
                         Marcar como servido
                       </button>
