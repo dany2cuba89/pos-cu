@@ -71,7 +71,7 @@ export function createTicketPdf(data: TicketData): Blob {
     text(`No. ${data.ticketNumber}`, margin, y, 10, true);
     text(new Date(data.date ?? Date.now()).toLocaleString('es-CU'), page.width - margin - 145, y, 9);
     y -= 20;
-    if (data.customerName) {
+    if (data.receiptConfig?.show_customer_info !== false && data.customerName) {
       commands.push('0.95 0.97 0.98 rg');
       commands.push(`${margin} ${(page.height-y-54).toFixed(2)} ${usable} 54 re f`);
       commands.push('0 0 0 rg');
