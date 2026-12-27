@@ -33,7 +33,7 @@ export function CategoryBar({ categories, active, onChange, productCount }: Cate
             type="button"
             onClick={() => onChange(c.id)}
             className={cn(
-              "g-pill g-pill-h28 transition-all",
+              "g-pill g-pill-h28 min-h-8 px-3 text-[12px] transition-all",
               active === c.id ? "g-pill-brand" : "g-pill-ghost"
             )}
           >
