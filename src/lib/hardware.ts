@@ -147,7 +147,7 @@ export function webPrintFallback(data: TicketData): void {
       }
       @media print{body{padding:0}.paper{max-width:none}.no-print{display:none}}
       ${invoice ? '@page{size:A4;margin:14mm 15mm}' : '@page{size:80mm auto;margin:0}'}
-    </style></head><body><main class="paper ${invoice ? 'invoice' : 'receipt'}">
+    </style></head><body><nav class="print-actions no-print" aria-label="Acciones del documento"><button class="save" id="save-pdf" type="button">Guardar como PDF / Imprimir</button><button class="close" id="close-document" type="button">Cerrar</button></nav><main class="paper ${invoice ? 'invoice' : 'receipt'}">
       <header>${config.show_logo !== false && config.logo_url ? `<img src="${escapePrintHtml(config.logo_url)}" alt="" style="max-width:90px;max-height:70px;object-fit:contain;margin:0 auto 8px;display:block">` : ''}<h1>${escapePrintHtml(data.businessName)}</h1>
         <div>${escapePrintHtml(data.branchName ?? '')}</div>
         ${data.address ? `<div>${escapePrintHtml(data.address)}</div>` : ''}
@@ -168,7 +168,7 @@ export function webPrintFallback(data: TicketData): void {
       <section class="payments"><strong>Forma de pago</strong>${payments}</section>
       <footer class="footer">${footer}</footer>
       ${invoice ? '<div class="legal">Documento comercial generado por BARYKA. No constituye comprobante fiscal electrónico ni acredita validación tributaria.</div>' : ''}
-    </main><nav class="print-actions no-print" aria-label="Acciones del documento"><button class="save" id="save-pdf" type="button">Guardar como PDF / Imprimir</button><button class="close" id="close-document" type="button">Cerrar</button></nav></body></html>`;
+    </main></body></html>`;
   const isMobileInvoice = invoice && window.matchMedia('(max-width: 767px)').matches;
   const frame = document.createElement('iframe');
   frame.setAttribute('title', invoice ? 'Vista previa de factura comercial' : 'Comprobante de pago');
