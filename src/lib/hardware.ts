@@ -185,8 +185,12 @@ export function webPrintFallback(data: TicketData): void {
     ]);
     doc.getElementById('save-pdf')?.addEventListener('click', () => {
       try {
-        // Generate a real PDF file; do not route through Android's print dialog.
-        const pdf = createTicketPdf(data);
+        // Reuse the already-loaded preview logo so the download remains inside
+        // the direct user gesture and Android does not block it after an await.
+        const logo = config.show_logo !== false && config.logo_url
+          ? doc.querySelector<HTMLImageElement>('header img')
+          : null;
+        const pdf = createTicketPdf(data, logo);
         const url = URL.createObjectURL(pdf);
         const link = document.createElement('a');
         const safeNumber = String(data.ticketNumber).replace(/[^a-zA-Z0-9-_]/g, '-');
