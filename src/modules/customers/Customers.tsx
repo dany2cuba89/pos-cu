@@ -161,7 +161,10 @@ export default function Customers() {
               key={c.id}
               className={`grid grid-cols-[2fr_1fr_2fr_2fr_100px_72px] gap-3 px-4 py-3 items-center hover:bg-white/5 transition-colors${idx < filtered.length - 1 ? " border-b border-white/10" : ""}`}
             >
-              <span className="font-medium text-sm text-ink-900">{c.name}</span>
+              <span className="font-medium text-sm text-ink-900">
+                {c.name}
+                {c.customer_type === "company" && <span className="ml-2 rounded bg-primary/10 px-1.5 py-0.5 text-[10px] font-bold text-primary">EMPRESA</span>}
+              </span>
 
               <span className="text-sm tabular-nums text-ink-500">
                 {c.document_number ?? "—"}
