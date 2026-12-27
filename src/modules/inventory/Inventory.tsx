@@ -786,8 +786,7 @@ function MovementDialog({ tenantId, branchId, userId, products, centers, default
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!productId) return toast.error("Selecciona un producto");
-    if (type === "purchase" && !supplierId) return toast.error("Selecciona el proveedor de la compra");
-    if (!centerId) return toast.error("Selecciona el centro de inventario");
+        if (!centerId) return toast.error("Selecciona el centro de inventario");
     if (!qty || Number(qty) <= 0) return toast.error("Cantidad inválida");
     setSaving(true);
     try {
@@ -800,7 +799,7 @@ function MovementDialog({ tenantId, branchId, userId, products, centers, default
           _reason: reason.trim() || "Compra a proveedor",
           _user_id: userId,
           _inventory_center_id: centerId,
-          _supplier_id: supplierId,
+          _supplier_id: supplierId || null,
         } as any);
         if (error) throw error;
       } else {
@@ -886,17 +885,18 @@ function MovementDialog({ tenantId, branchId, userId, products, centers, default
 
         {type === "purchase" && (
           <div className="space-y-1.5">
-            <Label>Proveedor</Label>
-            <Select value={supplierId} onValueChange={setSupplierId}>
-              <SelectTrigger><SelectValue placeholder={loadingSuppliers ? "Cargando proveedores…" : "Selecciona el proveedor"} /></SelectTrigger>
+            <Label>Proveedor <span className="text-muted-foreground font-normal">(opcional)</span></Label>
+            <Select value={supplierId || "__none__"} onValueChange={(value) => setSupplierId(value === "__none__" ? "" : value)}>
+              <SelectTrigger><SelectValue placeholder={loadingSuppliers ? "Cargando proveedores…" : "Sin proveedor asociado"} /></SelectTrigger>
               <SelectContent>
+                <SelectItem value="__none__">Sin asociar proveedor</SelectItem>
                 {suppliers.map((supplier: any) => (
                   <SelectItem key={supplier.id} value={supplier.id}>{supplier.name}{supplier.tax_id ? " · NIT " + supplier.tax_id : ""}</SelectItem>
                 ))}
               </SelectContent>
             </Select>
             {!loadingSuppliers && suppliers.length === 0 && (
-              <p className="text-xs text-muted-foreground">No hay proveedores activos registrados para esta empresa. Registra uno en el módulo Proveedores.</p>
+              <p className="text-xs text-muted-foreground">No hay proveedores activos registrados. Puedes registrar la compra sin asociar un proveedor.</p>
             )}
           </div>
         )}
@@ -936,7 +936,7 @@ function MovementDialog({ tenantId, branchId, userId, products, centers, default
         <button
           type="submit"
           className="g-btn g-btn-primary w-full"
-          disabled={saving || !productId || !qty || !centerId || (type === "purchase" && (!supplierId || suppliers.length === 0))}
+          disabled={saving || !productId || !qty || !centerId}
         >
           {saving ? "Registrando…" : "Registrar movimiento"}
         </button>
