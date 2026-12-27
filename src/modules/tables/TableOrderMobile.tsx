@@ -33,13 +33,17 @@ interface Props {
   onUndispatch: (item: any) => void;
   onCancel: () => void;
   onReopenBill: () => void;
+  onSendToCashier: () => void;
+  canSendToCashier: boolean;
+  unservedCount: number;
   onPay: () => void;
 }
 
 export function TableOrderMobile(props: Props) {
   const {
     order, items, filtered, search, setSearch, selectedCategory, setSelectedCategory, categories, isOpen, sent, billRequested, devMode = false,
-    onBack, onAdd, onSetQty, onSetItemStatus, onUndispatch, onCancel, onReopenBill, onPay,
+    onBack, onAdd, onSetQty, onSetItemStatus, onUndispatch, onCancel, onReopenBill,
+    onSendToCashier, canSendToCashier, unservedCount, onPay,
   } = props;
   const [tab, setTab] = useState<Tab>(isOpen && !billRequested ? "products" : "order");
 
@@ -300,15 +304,21 @@ export function TableOrderMobile(props: Props) {
                 )}
               </div>
             )}
-            {(billRequested || sent) && (
-              <Button
-                size="lg"
-                className="w-full h-13 min-h-[52px]"
-                onClick={onPay}
-                disabled={Number(order.total) <= 0}
-              >
-                <CreditCard className="h-5 w-5 mr-2" />
-                Cobrar {formatCurrency(Number(order.total))}
+            {billRequested && isOpen && (
+              <div className="space-y-1">
+                <Button size="lg" className="w-full h-13 min-h-[52px]"
+                  onClick={onSendToCashier} disabled={!canSendToCashier}>
+                  <CreditCard className="h-5 w-5 mr-2" /> Enviar a caja
+                </Button>
+                {!canSendToCashier && <p className="text-xs text-muted-foreground text-center">
+                  Sirve todos los productos antes de enviar a caja. Faltan {unservedCount}.
+                </p>}
+              </div>
+            )}
+            {sent && (
+              <Button size="lg" className="w-full h-13 min-h-[52px]"
+                onClick={onPay} disabled={Number(order.total) <= 0}>
+                <CreditCard className="h-5 w-5 mr-2" /> Cobrar {formatCurrency(Number(order.total))}
               </Button>
             )}
           </div>
