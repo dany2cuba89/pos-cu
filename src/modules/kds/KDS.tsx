@@ -282,7 +282,7 @@ export default function KDS() {
       {/* Header */}
       <div className="g-kds-header">
         <div className="g-kds-header-info">
-          <div className="h-display g-page-title">KDS Cocina</div>
+          <div className="h-display g-page-title">Cocina</div>
           <div className="h-meta g-page-subtitle">Estación activa · {station}</div>
         </div>
 

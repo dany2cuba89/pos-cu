@@ -4,14 +4,13 @@ import {
   LayoutDashboard, ShoppingCart, Package, Boxes, ChefHat, Factory,
   Wallet, Receipt, Users, Calendar, BarChart3, Settings, Store,
   Bike, UtensilsCrossed, UserRound, Truck,
-  LogOut, ChevronRight, Bot,
+  LogOut,
 } from "lucide-react";
 import {
   Sidebar, SidebarContent, useSidebar,
 } from "@/components/ui/sidebar";
 import { useTenantContext } from "@/hooks/useTenantContext";
 import { canAccessRoles, ROLE_LABEL, type AppRole } from "@/lib/roles";
-import { useWhatsAppNotifs } from "@/contexts/WhatsAppNotifsContext";
 import { cn } from "@/lib/utils";
 import { signOutFully } from "@/lib/signOut";
 import type { LucideIcon } from "lucide-react";
@@ -40,11 +39,10 @@ const sections: Section[] = [
       { title: "Mesas",       url: "/tables",         icon: UtensilsCrossed, roles: ["owner","admin","manager","cashier","waiter"], channel: "tables" },
       { title: "Mesero",      url: "/waiter",         icon: UtensilsCrossed, roles: ["waiter"], channel: "tables" },
       { title: "Domicilios",  url: "/delivery",       icon: Bike,            roles: ["owner","admin","manager","cashier","courier","staff"], channel: "delivery" },
-      { title: "Courier",     url: "/courier",        icon: Bike,            roles: ["courier","staff"], channel: "delivery" },
+      { title: "Mensajeros",  url: "/courier",        icon: Bike,            roles: ["courier","staff"], channel: "delivery" },
       { title: "Caja",        url: "/cash",           icon: Wallet,          roles: ["owner","admin","manager","cashier"] },
       { title: "Ventas",      url: "/sales",          icon: Receipt,         roles: ["owner","admin","manager","cashier"] },
       { title: "Clientes",    url: "/customers",      icon: UserRound,       roles: ["owner","admin","manager","cashier"] },
-      { title: "WhatsApp",     url: "/whatsapp",        icon: Bot,              roles: ["owner","admin","manager","cashier"] },
     ],
   },
   {
@@ -59,7 +57,7 @@ const sections: Section[] = [
     items: [
       { title: "Inventario",  url: "/inventory",  icon: Boxes,     roles: ["owner","admin","manager","inventory","cashier"] },
       { title: "Producción",  url: "/production", icon: Factory,   roles: ["owner","admin","manager","kitchen"] },
-      { title: "KDS Cocina",  url: "/kds",        icon: ChefHat,   roles: ["owner","admin","manager","kitchen"] },
+      { title: "Cocina", url: "/kds", icon: ChefHat, roles: ["owner","admin","manager","kitchen"] },
       { title: "Proveedores", url: "/suppliers",  icon: Truck,     roles: ["owner","admin","manager"] },
     ],
   },
@@ -93,7 +91,6 @@ export function AppSidebar() {
   const { roles, activeChannels, branchId, branches } = useTenantContext();
   const currentBranch = branches.find((b) => b.id === branchId);
   const isRetailBranch = currentBranch?.branch_type === "retail";
-  const { unreadCount } = useWhatsAppNotifs();
   const navigate = useNavigate();
   const navRef = useRef<HTMLElement>(null);
 
@@ -102,7 +99,7 @@ export function AppSidebar() {
   const initials = userRole.slice(0, 2).toUpperCase() || "U";
 
   const canSee = (item: Item) => {
-    if (isRetailBranch && ["/tables", "/waiter", "/delivery", "/courier", "/kds", "/production", "/digital-orders", "/whatsapp", "/recipes"].includes(item.url)) return false;
+    if (isRetailBranch && ["/tables", "/waiter", "/kds", "/production", "/digital-orders", "/recipes"].includes(item.url)) return false;
     const isRetailCashierOnly = isRetailBranch && roles.includes("cashier") && !roles.some((role) => ["owner", "admin", "manager", "inventory"].includes(role));
     if (isRetailCashierOnly && ["/inventory", "/branches", "/employees", "/shifts", "/reports", "/settings", "/suppliers", "/expenses"].includes(item.url)) return false;
     if (item.channel && !activeChannels.includes(item.channel)) return false;
@@ -173,11 +170,6 @@ export function AppSidebar() {
                           <item.icon size={18} style={{ flexShrink: 0 }} />
                           {!collapsed && (
                             <span className="truncate flex-1">{item.title}</span>
-                          )}
-                          {item.url === "/whatsapp" && unreadCount > 0 && (
-                            <span className={cn("g-sb-badge", collapsed && "g-sb-badge-float")}>
-                              {unreadCount > 99 ? "99+" : unreadCount}
-                            </span>
                           )}
                         </NavLink>
                       );

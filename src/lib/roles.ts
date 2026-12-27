@@ -11,7 +11,7 @@ export const ROLE_LABEL: Record<AppRole, string> = {
   waiter: "Mesero",
   kitchen: "Cocina",
   inventory: "Inventario",
-  courier: "Domiciliario",
+  courier: "Mensajero",
   staff: "Personal",
 };
 
@@ -29,7 +29,6 @@ export const MANAGEABLE_ROLES: AppRole[] = [
 
 export const ROUTE_ROLES: Array<{ prefix: string; roles: AppRole[] }> = [
   { prefix: "/pos",           roles: ["owner", "admin", "manager", "cashier"] },
-  { prefix: "/whatsapp",      roles: ["owner", "admin", "manager", "cashier"] },
   { prefix: "/tables",        roles: ["owner", "admin", "manager", "cashier", "waiter"] },
   { prefix: "/waiter",        roles: ["owner", "admin", "manager", "waiter"] },
   { prefix: "/courier",       roles: ["owner", "admin", "manager", "courier", "staff"] },

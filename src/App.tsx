@@ -34,7 +34,6 @@ const Production = lazy(() => import("./modules/production/Production"));
 const KDS = lazy(() => import("./modules/kds/KDS"));
 const QRMenu = lazy(() => import("./pages/QRMenu"));
 const PublicOffer = lazy(() => import("./pages/PublicOffer"));
-const WhatsAppInbox = lazy(() => import("./modules/whatsapp/WhatsAppInbox"));
 const Reports = lazy(() => import("./modules/reports/Reports"));
 const Employees = lazy(() => import("./modules/staff/Employees"));
 const Shifts = lazy(() => import("./modules/staff/Shifts"));
@@ -51,7 +50,6 @@ const CourierDashboard = lazy(() => import("./modules/courier/CourierDashboard")
 const Customers = lazy(() => import("./modules/customers/Customers"));
 const Suppliers = lazy(() => import("./modules/suppliers/Suppliers"));
 const Expenses = lazy(() => import("./modules/expenses/Expenses"));
-const AIAgent  = lazy(() => import("./modules/ai-agent/AIAgent"));
 
 const PageFallback = () => (
   <div className="min-h-screen grid place-items-center">
@@ -119,7 +117,6 @@ const App = () => {
                     <Route path="/production" element={<Production />} />
                     <Route path="/kds" element={<KDS />} />
                     <Route path="/digital-orders" element={<DigitalOrders />} />
-                    <Route path="/whatsapp" element={<WhatsAppInbox />} />
                     <Route path="/delivery" element={<Delivery />} />
                     <Route path="/branches" element={<Branches />} />
                     <Route path="/employees" element={<Employees />} />
@@ -129,7 +126,6 @@ const App = () => {
                     <Route path="/suppliers" element={<Suppliers />} />
                     <Route path="/expenses" element={<Expenses />} />
                     <Route path="/settings" element={<Settings />} />
-                    <Route path="/ai" element={<AIAgent />} />
                   </Route>
                 </Route>
                 <Route path="*" element={<NotFound />} />

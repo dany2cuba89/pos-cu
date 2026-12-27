@@ -1,21 +1,17 @@
 import { useEffect, useState, type CSSProperties } from "react";
-import { Outlet, useNavigate } from "react-router-dom";
+import { Outlet } from "react-router-dom";
 import { SidebarProvider, useSidebar } from "@/components/ui/sidebar";
 import { AppSidebar } from "./AppSidebar";
-import { WhatsAppNotifsProvider } from "@/contexts/WhatsAppNotifsContext";
-import { FlaskConical, Menu, X, Search, MessageSquare, Store } from "lucide-react";
+import { FlaskConical, Menu, X, Search, Store } from "lucide-react";
 import { useTenantContext } from "@/hooks/useTenantContext";
 import { useDevMode } from "@/hooks/useDevMode";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { NetworkStatusBadge } from "./NetworkStatusBadge";
 import { GlobalSearch } from "@/components/shared/GlobalSearch";
-import { useWhatsAppNotifs } from "@/contexts/WhatsAppNotifsContext";
 import { QROrderAlerts } from "@/components/shared/QROrderAlerts";
 
 function Shell() {
-  const navigate = useNavigate();
   const [searchOpen, setSearchOpen] = useState(false);
-  const { unreadCount, clearUnread } = useWhatsAppNotifs();
   const { branchId, setBranch, branches } = useTenantContext();
   const { devMode } = useDevMode();
   const { toggleSidebar, isMobile, openMobile } = useSidebar();
@@ -77,12 +73,6 @@ function Shell() {
             {/* QR order notification center */}
             <QROrderAlerts />
 
-            {/* WhatsApp inbox shortcut */}
-            <button type="button" className="glass g-topbar-bell" aria-label="Mensajes de WhatsApp" title="Mensajes de WhatsApp" onClick={() => { clearUnread(); navigate("/whatsapp"); }}>
-              <MessageSquare size={18} />
-              {unreadCount > 0 && <span className="g-topbar-bell-dot">{unreadCount > 9 ? "9+" : unreadCount}</span>}
-            </button>
-
             {/* Network */}
             <NetworkStatusBadge />
 
@@ -107,12 +97,10 @@ function Shell() {
 
 export function AppShell() {
   return (
-    <WhatsAppNotifsProvider>
-      <SidebarProvider
-        style={{ "--sidebar-width-icon": "5rem" } as CSSProperties}
-      >
-        <Shell />
-      </SidebarProvider>
-    </WhatsAppNotifsProvider>
+    <SidebarProvider
+      style={{ "--sidebar-width-icon": "5rem" } as CSSProperties}
+    >
+      <Shell />
+    </SidebarProvider>
   );
 }

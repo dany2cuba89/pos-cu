@@ -93,7 +93,7 @@ export default function CourierDashboard() {
     return (
       <div className="p-6">
         <div className="glass rounded-2xl p-8 text-center h-meta">
-          Tu usuario no está vinculado a un empleado en esta sucursal. Pide al administrador que te registre como domiciliario.
+          Tu usuario no está vinculado a un empleado en esta sucursal. Pide al administrador que te registre como mensajero.
         </div>
       </div>
     );
@@ -203,7 +203,7 @@ export default function CourierDashboard() {
     <div className="p-6 space-y-6">
       <PageHeader
         eyebrow="OPERACIÓN · DOMICILIOS"
-        title="Panel del domiciliario"
+        title="Panel del mensajero"
         description={`${employee?.full_name ?? (isSuperAdmin ? "Super Admin" : "—")} · ${branchName}`}
       />
 

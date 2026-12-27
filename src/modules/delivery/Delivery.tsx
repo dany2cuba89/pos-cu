@@ -81,8 +81,8 @@ export default function Delivery() {
     refetchInterval: 20000,
   });
 
-  const { data: couriers } = useQuery({
-    queryKey: ["couriers", tenantId],
+  const { data: messengers } = useQuery({
+    queryKey: ["messengers", tenantId],
     enabled: !!tenantId,
     queryFn: async () => {
       const { data } = await supabase
@@ -300,16 +300,16 @@ export default function Delivery() {
                         <span className="tabular-nums text-ink-900 font-semibold">{formatCurrency(Number(o.delivery_fee))}</span>
                       </div>
 
-                      {(col.id === "ready" || col.id === "assigned") && (couriers?.length ?? 0) > 0 && (
+                      {(col.id === "ready" || col.id === "assigned") && (messengers?.length ?? 0) > 0 && (
                         <Select
                           value={o.courier_id ?? undefined}
                           onValueChange={(v) => updateStatus(o.id, "assigned", v)}
                         >
                           <SelectTrigger className="h-8 text-xs">
-                            <SelectValue placeholder="Asignar domiciliario" />
+                            <SelectValue placeholder="Asignar mensajero" />
                           </SelectTrigger>
                           <SelectContent>
-                            {(couriers ?? []).map((c) => (
+                            {(messengers ?? []).map((c) => (
                               <SelectItem key={c.id} value={c.id}>{c.full_name}</SelectItem>
                             ))}
                           </SelectContent>
