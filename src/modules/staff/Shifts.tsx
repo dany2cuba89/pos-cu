@@ -12,12 +12,7 @@ import { toast } from "sonner";
 import { todayISO, cubaLocalDateTimeToISO, formatDateTime, formatDateOnly, formatTime } from "@/lib/format";
 
 function toLocalInput(d: Date) {
-  const parts = new Intl.DateTimeFormat("en-CA", {
-    timeZone: "America/Havana", year: "numeric", month: "2-digit", day: "2-digit",
-    hour: "2-digit", minute: "2-digit", hourCycle: "h23",
-  }).formatToParts(d);
-  const p = Object.fromEntries(parts.map((part) => [part.type, part.value]));
-  return `${p.year}-${p.month}-${p.day}T${p.hour}:${p.minute}`;
+  return formatCubaDateTimeInput(d);
 }
 
 function startOfWeek(d = new Date()) {
