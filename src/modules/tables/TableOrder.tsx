@@ -316,14 +316,25 @@ export default function TableOrder() {
   const cancelOrder = async () => {
     if (!orderId || !order) return;
     if (!confirm("¿Cancelar este pedido? Se revertirán los items despachados.")) return;
-    // Revertir despachos
+    // Revertir los artículos servidos antes de cancelar la comanda.
+    // Si una reversión falla, no cancelar parcialmente el pedido.
     for (const it of (items ?? [])) {
       if (it.status === "dispatched") {
-        await supabase.rpc("undispatch_table_item", { _item_id: it.id });
+        const { error } = await supabase.rpc("undispatch_table_item", { _item_id: it.id });
+        if (error) {
+          toast.error(error.message || "No se pudo devolver al inventario un producto servido.");
+          return;
+        }
       }
     }
-    await supabase.from("table_orders").update({ status: "cancelled", closed_at: new Date().toISOString() }).eq("id", orderId);
-    // Manual status update removed: handled by database trigger
+    const { error } = await supabase.from("table_orders")
+      .update({ status: "cancelled", closed_at: new Date().toISOString() })
+      .eq("id", orderId);
+    if (error) {
+      toast.error(error.message || "No se pudo cancelar la comanda.");
+      return;
+    }
+    // La base de datos cancela los artículos pendientes y libera sus reservas.
     toast.success("Pedido cancelado");
     qc.invalidateQueries({ queryKey: ["table-orders-open"] });
     qc.invalidateQueries({ queryKey: ["tables"] });
