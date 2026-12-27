@@ -92,6 +92,17 @@ export default function ReceiptSettings() {
               />
             </div>
 
+            <div className="space-y-2">
+              <Label>Tamaño de letra del ticket</Label>
+              <select value={config.font_size} onChange={(e) => setConfig({ ...config, font_size: e.target.value })}
+                className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm">
+                <option value="small">Pequeño · más información por ticket</option>
+                <option value="medium">Mediano</option>
+                <option value="large">Grande · mayor legibilidad</option>
+              </select>
+              <p className="h-meta">Se aplica al comprobante térmico de 80 mm. La factura de empresa conserva su jerarquía tipográfica A4.</p>
+            </div>
+
             <div className="grid grid-cols-1 md:grid-cols-2 gap-5 pt-2">
               <div className="flex items-center justify-between gap-2">
                 <div>
