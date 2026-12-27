@@ -172,7 +172,6 @@ export function webPrintFallback(data: TicketData): void {
       <footer class="footer">${footer}</footer>
       ${invoice ? '<div class="legal">Documento comercial generado por BARYKA. No constituye comprobante fiscal electrónico ni acredita validación tributaria.</div>' : ''}
     </main></body></html>`;
-  const isMobileInvoice = invoice && window.matchMedia('(max-width: 767px)').matches;
   const frame = document.createElement('iframe');
   frame.setAttribute('title', invoice ? 'Vista previa de factura comercial' : 'Comprobante de pago');
   frame.style.cssText = 'position:fixed;inset:0;width:100vw;height:100dvh;min-height:100vh;border:0;background:#fff;z-index:2147483647;';
