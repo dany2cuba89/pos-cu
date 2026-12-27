@@ -12,7 +12,7 @@ import { applyInventoryMovement } from "@/lib/inventory";
 import {
   Plus, AlertTriangle, Search, Warehouse, FileText, History,
   Settings2, Barcode, TrendingUp, PackagePlus, Package,
-  ArrowRightLeft, ChevronRight, RefreshCw,
+  ArrowRightLeft, ChevronRight, RefreshCw, ClipboardCheck,
 } from "lucide-react";
 import { toast } from "sonner";
 import { useInventoryCenters } from "@/hooks/useInventoryCenters";
@@ -32,6 +32,10 @@ const MOVE_TYPE_LABELS: Record<typeof MOVE_TYPES[number], string> = {
 };
 
 /* ── Stock bar component (inline dynamic styles OK: data-driven widths) ── */
+function formatDateTime(value: string) {
+  return new Intl.DateTimeFormat("es-CU", { dateStyle: "short", timeStyle: "short" }).format(new Date(value));
+}
+
 function StockBar({ qty, minStock }: { qty: number; minStock: number }) {
   const max = Math.max(qty, minStock * 2, 100);
   const pct = Math.min(100, (qty / max) * 100);
@@ -78,6 +82,7 @@ export default function Inventory() {
   const [open, setOpen] = useState(false);
   const [openOCR, setOpenOCR] = useState(false);
   const [openTransfer, setOpenTransfer] = useState(false);
+  const [openStockCount, setOpenStockCount] = useState(false);
   const [openEAN, setOpenEAN] = useState(false);
   const [search, setSearch] = useState("");
   const [activeTab, setActiveTab] = useState<TabId>("stock");
@@ -253,6 +258,27 @@ export default function Inventory() {
               products={catalogProducts ?? []}
               onClose={() => {
                 setOpenTransfer(false);
+                qc.invalidateQueries({ queryKey: ["stocks"] });
+                qc.invalidateQueries({ queryKey: ["movements"] });
+              }}
+            />
+          </Dialog>
+
+          {/* Physical stock count correction */}
+          <Dialog open={openStockCount} onOpenChange={setOpenStockCount}>
+            <button type="button" className="g-btn g-btn-ghost" onClick={() => setOpenStockCount(true)}>
+              <ClipboardCheck size={15} /> Corregir existencia
+            </button>
+            <StockCountDialog
+              tenantId={tenantId!}
+              branchId={branchId!}
+              userId={user!.id}
+              products={catalogProducts ?? []}
+              centers={centers}
+              stocks={stocks ?? []}
+              defaultCenterId={activeCenterId || defaultCenter?.id}
+              onClose={() => {
+                setOpenStockCount(false);
                 qc.invalidateQueries({ queryKey: ["stocks"] });
                 qc.invalidateQueries({ queryKey: ["movements"] });
               }}
@@ -867,6 +893,103 @@ function MovementDialog({ tenantId, branchId, userId, products, centers, default
         >
           {saving ? "Registrando…" : "Registrar movimiento"}
         </button>
+      </form>
+    </DialogContent>
+  );
+}
+
+
+/* ── Physical stock count correction ── */
+function StockCountDialog({ tenantId, branchId, userId, products, centers, stocks, defaultCenterId, onClose }: any) {
+  const [productId, setProductId] = useState("");
+  const [centerId, setCenterId] = useState(defaultCenterId || "");
+  const [counted, setCounted] = useState("");
+  const [reason, setReason] = useState("");
+  const [saving, setSaving] = useState(false);
+  const selectedProduct = products.find((p: any) => p.id === productId);
+  const currentStock = stocks.find((s: any) => s.product_id === productId && s.inventory_center_id === centerId);
+  const currentQuantity = Number(currentStock?.quantity ?? 0);
+  const countedQuantity = counted === "" ? null : Number(counted);
+  const difference = countedQuantity === null ? null : countedQuantity - currentQuantity;
+
+  const submit = async (event: React.FormEvent) => {
+    event.preventDefault();
+    if (!productId || !centerId || countedQuantity === null || !Number.isFinite(countedQuantity) || countedQuantity < 0) {
+      toast.error("Selecciona el producto, el centro e introduce una existencia válida");
+      return;
+    }
+    setSaving(true);
+    try {
+      const { data, error } = await supabase.rpc("set_inventory_stock_count" as any, {
+        _tenant_id: tenantId,
+        _branch_id: branchId,
+        _inventory_center_id: centerId,
+        _product_id: productId,
+        _counted_quantity: countedQuantity,
+        _reason: reason.trim() || "Corrección por conteo físico",
+        _user_id: userId,
+      } as any);
+      if (error) throw error;
+      const result = Array.isArray(data) ? data[0] : data;
+      if (Number(result?.difference ?? 0) === 0) {
+        toast.info("La existencia ya coincide con el conteo físico");
+      } else {
+        toast.success("Existencia corregida: " + currentQuantity + " → " + countedQuantity + " (" + (Number(result.difference) > 0 ? "+" : "") + result.difference + ")");
+      }
+      onClose();
+    } catch (error: any) {
+      toast.error(error.message || "No se pudo corregir la existencia");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <DialogContent className="max-w-md">
+      <DialogHeader>
+        <DialogTitle className="flex items-center gap-2">
+          <ClipboardCheck className="h-5 w-5" /> Corregir existencia física
+        </DialogTitle>
+      </DialogHeader>
+      <form onSubmit={submit} className="space-y-4">
+        <p className="text-sm text-muted-foreground">
+          Introduce la cantidad que realmente tienes. El sistema calcula la diferencia y la registra en el Kardex como un ajuste, sin borrar movimientos anteriores.
+        </p>
+        <div className="space-y-1.5">
+          <Label>Producto</Label>
+          <Select value={productId} onValueChange={setProductId}>
+            <SelectTrigger><SelectValue placeholder="Selecciona un producto" /></SelectTrigger>
+            <SelectContent>
+              {products.map((product: any) => <SelectItem key={product.id} value={product.id}>{product.name}</SelectItem>)}
+            </SelectContent>
+          </Select>
+        </div>
+        <div className="space-y-1.5">
+          <Label>Centro de inventario</Label>
+          <Select value={centerId} onValueChange={setCenterId}>
+            <SelectTrigger><SelectValue placeholder="Selecciona el centro" /></SelectTrigger>
+            <SelectContent>
+              {centers.map((center: any) => <SelectItem key={center.id} value={center.id}>{center.name}</SelectItem>)}
+            </SelectContent>
+          </Select>
+        </div>
+        {productId && centerId && (
+          <div className="rounded-lg border bg-muted/40 p-3 space-y-1">
+            <div className="flex justify-between text-sm"><span className="text-muted-foreground">Existencia en sistema</span><strong>{currentQuantity.toLocaleString("es-CU")}</strong></div>
+            {difference !== null && <div className="flex justify-between text-sm"><span className="text-muted-foreground">Diferencia del conteo</span><strong className={difference < 0 ? "text-destructive" : "text-emerald-600"}>{difference > 0 ? "+" : ""}{difference.toLocaleString("es-CU")}</strong></div>}
+          </div>
+        )}
+        <div className="space-y-1.5">
+          <Label>Cantidad física correcta {selectedProduct?.unit_code ? "(" + selectedProduct.unit_code + ")" : ""}</Label>
+          <Input type="number" min="0" step="0.001" required value={counted} onChange={(event) => setCounted(event.target.value)} placeholder="Cantidad real contada" className="h-12 text-lg font-semibold" />
+        </div>
+        <div className="space-y-1.5">
+          <Label>Motivo <span className="text-muted-foreground font-normal">(opcional)</span></Label>
+          <Textarea value={reason} onChange={(event) => setReason(event.target.value)} placeholder="Ej. Corrección de entrada inicial o conteo físico" rows={2} />
+        </div>
+        <Button type="submit" className="w-full" disabled={saving || !productId || !centerId || countedQuantity === null || !Number.isFinite(countedQuantity) || countedQuantity < 0}>
+          {saving ? "Guardando ajuste…" : "Guardar existencia correcta"}
+        </Button>
       </form>
     </DialogContent>
   );
