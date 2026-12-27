@@ -9,7 +9,7 @@ export const formatCurrency = (value: number, currency = DEFAULT_CURRENCY) => {
     minimumFractionDigits: 0,
     maximumFractionDigits: 2,
   }).format(Number(value) || 0);
-  return `${amount}\\u00a0${currency}`;
+  return `${amount} ${currency}`;
 };
 
 const timeZoneForLocalDate = getCubaTimeZoneForLocalDate;
