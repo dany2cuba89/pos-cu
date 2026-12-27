@@ -8,7 +8,6 @@ import { useDevMode } from "@/hooks/useDevMode";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { NetworkStatusBadge } from "./NetworkStatusBadge";
 import { GlobalSearch } from "@/components/shared/GlobalSearch";
-import { useWhatsAppNotifs } from "@/contexts/WhatsAppNotifsContext";
 import { QROrderAlerts } from "@/components/shared/QROrderAlerts";
 
 function Shell() {
