@@ -36,9 +36,12 @@ export default function Products() {
   const [editing, setEditing] = useState<any | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
 
-  const { data: products } = useQuery({
-    queryKey: ["products", tenantId],
+  const { data: products, isError: productsError, error: productsQueryError } = useQuery({
+    // Separate the catalog screen cache from older persisted product lists.
+    queryKey: ["products", tenantId, "catalog"],
     enabled: !!tenantId,
+    staleTime: 0,
+    refetchOnMount: "always",
     queryFn: async () => {
       const { data, error } = await supabase.from("products").select("*, categories(name)")
         .eq("tenant_id", tenantId!).order("name");
@@ -284,6 +287,12 @@ export default function Products() {
           />
         </Dialog>
       </div>
+
+      {productsError && (
+        <div role="alert" className="rounded-xl border border-destructive/30 bg-destructive/5 px-4 py-3 text-sm text-destructive">
+          No se pudo cargar el catálogo: {productsQueryError instanceof Error ? productsQueryError.message : "Error de conexión o permisos."}
+        </div>
+      )}
 
       {/* Products table */}
       <div className="glass rounded-2xl overflow-hidden">
