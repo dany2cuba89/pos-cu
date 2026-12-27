@@ -23,7 +23,7 @@ function pdfText(value: unknown): string {
 
 function money(value: number): string {
   const amount = new Intl.NumberFormat("es-CU", { minimumFractionDigits: 0, maximumFractionDigits: 2 }).format(Number(value) || 0);
-  return `${amount}\\u00a0CUP`;
+  return `${amount} CUP`;
 }
 
 function formatCubaDate(value: string | Date): string {
