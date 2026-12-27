@@ -99,7 +99,7 @@ export default function PublicOffer() {
                 <div className="relative aspect-[4/3] overflow-hidden bg-muted">
                   {p.image_url ? <img src={p.image_url} alt={p.name} loading="lazy" className="h-full w-full object-contain p-1.5 sm:p-2" /> : <div className="grid h-full place-items-center text-muted-foreground/60"><ImageOff className="h-7 w-7 sm:h-8 sm:w-8" /></div>}
                 </div>
-                <div className="p-2.5 sm:p-3.5">
+                <div className="bg-white p-2.5 text-gray-900 sm:p-3.5">
                   <p className="mb-1 truncate text-[10px] font-semibold uppercase tracking-wide text-muted-foreground sm:text-[11px]">{p.category}</p>
                   <h2 className="line-clamp-2 min-h-9 text-xs font-bold leading-snug sm:min-h-10 sm:text-sm">{p.name}</h2>
                   {p.description && <p className="mt-1 line-clamp-2 text-[11px] leading-snug text-muted-foreground sm:text-xs">{p.description}</p>}
