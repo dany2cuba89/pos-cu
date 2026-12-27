@@ -93,7 +93,7 @@ export default function CourierDashboard() {
     return (
       <div className="p-6">
         <div className="glass rounded-2xl p-8 text-center h-meta">
-          Tu usuario no está vinculado a un empleado en esta sucursal. Pide al administrador que te registre como domiciliario.
+          Tu usuario no está vinculado a un empleado en esta sucursal. Pide al administrador que te registre como mensajero.
         </div>
       </div>
     );
