@@ -53,7 +53,7 @@ function escapePrintHtml(value: unknown): string {
 }
 
 function printMoney(value: number): string {
-  return `${Number(value || 0).toLocaleString('es-CU', { minimumFractionDigits: 0, maximumFractionDigits: 2 })}\\u00a0CUP`;
+  return `${Number(value || 0).toLocaleString('es-CU', { minimumFractionDigits: 0, maximumFractionDigits: 2 })} CUP`;
 }
 
 /**
