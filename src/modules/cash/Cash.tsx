@@ -151,7 +151,7 @@ export default function Cash() {
                 <div className="space-y-1.5">
                   <Label className="h-label">Monto inicial en efectivo</Label>
                   <div className="relative">
-                    <span className="absolute left-3 top-1/2 -translate-y-1/2 text-xl font-bold g-prefix-muted">$</span>
+                    <span className="absolute left-3 top-1/2 -translate-y-1/2 text-xs font-bold g-prefix-muted">CUP</span>
                     <Input
                       type="number"
                       value={openAmount}
