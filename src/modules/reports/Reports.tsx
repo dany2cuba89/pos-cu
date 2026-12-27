@@ -285,15 +285,15 @@ export default function Reports() {
           { icon: <Receipt size={16} />,    label: "Total Tickets",   value: String(data?.count ?? 0) },
           { icon: <ShoppingBag size={16} />,label: "Ticket Promedio", value: formatCurrency(data?.avg ?? 0) },
           { icon: <Package size={16} />,    label: "Impuestos registrados", value: formatCurrency(data?.taxTotal ?? 0) },
-          { icon: <TrendingDown size={16} />, label: "Pérdidas de inventario", value: formatCurrency(data?.inventoryLossTotal ?? 0), detail: `${data?.inventoryLossCount ?? 0} ajustes con impacto · sin salida de caja` },
-        ].map(({ icon, label, value, accent, detail }) => (
+          { icon: <TrendingDown size={16} />, label: "Pérdidas inventario · no caja", value: formatCurrency(data?.inventoryLossTotal ?? 0) },
+        ].map(({ icon, label, value, accent }) => (
           <div key={label} className={`glass flex flex-col g-kpi${accent ? " border-l-2 border-brand-600" : ""}`}>
             <div className="flex items-center justify-between gap-2.5">
               <div className="h-label">{label}</div>
               <div className="orb g-orb-36">{icon}</div>
             </div>
             <div className="h-num g-val-24 mt-2">{value}</div>
-            {detail && <div className="h-meta mt-1">{detail}</div>}
+
           </div>
         ))}
       </div>
