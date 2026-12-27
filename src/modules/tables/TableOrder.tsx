@@ -296,7 +296,7 @@ export default function TableOrder() {
     if (!orderId) return;
     const { error } = await supabase.rpc("send_table_order_to_cashier" as any, { _order_id: orderId } as any);
     if (error) return toast.error(error.message);
-    toast.success("Comanda enviada a caja");
+    toast.success("Pedido enviado a caja");
     await Promise.all([
       qc.invalidateQueries({ queryKey: ["table-order", orderId] }),
       qc.invalidateQueries({ queryKey: ["table-orders-open"] }),
@@ -308,7 +308,7 @@ export default function TableOrder() {
     if (!orderId) return;
     const { error } = await supabase.rpc("cancel_table_bill_request" as any, { _order_id: orderId } as any);
     if (error) return toast.error(error.message);
-    toast.success("Comanda reabierta. Ya se pueden agregar productos.");
+    toast.success("Pedido reabierto. Ya se pueden agregar productos.");
     await qc.invalidateQueries({ queryKey: ["table-order", orderId] });
     await qc.invalidateQueries({ queryKey: ["global-waiter-calls", branchId] });
   };
@@ -316,7 +316,7 @@ export default function TableOrder() {
   const cancelOrder = async () => {
     if (!orderId || !order) return;
     if (!confirm("¿Cancelar este pedido? Se revertirán los items despachados.")) return;
-    // Revertir los artículos servidos antes de cancelar la comanda.
+    // Revertir los artículos servidos antes de cancelar el pedido.
     // Si una reversión falla, no cancelar parcialmente el pedido.
     for (const it of (items ?? [])) {
       if (it.status === "dispatched") {
@@ -331,7 +331,7 @@ export default function TableOrder() {
       .update({ status: "cancelled", closed_at: new Date().toISOString() })
       .eq("id", orderId);
     if (error) {
-      toast.error(error.message || "No se pudo cancelar la comanda.");
+      toast.error(error.message || "No se pudo cancelar el pedido.");
       return;
     }
     // La base de datos cancela los artículos pendientes y libera sus reservas.
