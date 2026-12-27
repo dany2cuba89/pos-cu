@@ -27,7 +27,7 @@ BEGIN
     RAISE EXCEPTION 'Cantidad inválida';
   END IF;
 
-  SELECT i.*, o.* INTO _item, _order
+  SELECT i, o INTO _item, _order
   FROM public.table_order_items i
   JOIN public.table_orders o ON o.id = i.order_id
   WHERE i.id = _item_id
