@@ -1,19 +1,101 @@
 import { supabase } from "@/integrations/supabase/client";
 
 export const DEFAULT_CURRENCY = "CUP";
+export const CUBA_TIME_ZONE = "America/Havana";
 
-export const formatCurrency = (n: number, currency = DEFAULT_CURRENCY) =>
-  new Intl.NumberFormat("es-CU", {
-    style: "currency",
-    currency,
-    currencyDisplay: currency === "CUP" ? "code" : "symbol",
-    maximumFractionDigits: 0,
-  }).format(n || 0);
+/** Los importes se presentan primero y el código ISO después: 1,250.00 CUP. */
+export const formatCurrency = (value: number, currency = DEFAULT_CURRENCY) => {
+  const amount = new Intl.NumberFormat("es-CU", {
+    minimumFractionDigits: 0,
+    maximumFractionDigits: 2,
+  }).format(Number(value) || 0);
+  return `${amount}\u00a0${currency}`;
+};
 
-export const todayISO = () => new Date().toISOString().slice(0, 10);
+function dateParts(date: Date) {
+  const parts = new Intl.DateTimeFormat("en-CA", {
+    timeZone: CUBA_TIME_ZONE,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).formatToParts(date);
+  return Object.fromEntries(parts.map((part) => [part.type, part.value]));
+}
 
-export const formatDate = (d: string | Date) =>
-  new Intl.DateTimeFormat("es-CU", { dateStyle: "short", timeStyle: "short" }).format(new Date(d));
+/** Fecha de calendario de Cuba, independiente de la zona horaria del dispositivo. */
+export const todayISO = (date = new Date()) => {
+  const p = dateParts(date);
+  return `${p.year}-${p.month}-${p.day}`;
+};
+
+export function addCalendarDays(dateISO: string, amount: number): string {
+  const [year, month, day] = dateISO.split("-").map(Number);
+  const date = new Date(Date.UTC(year, month - 1, day + amount));
+  return date.toISOString().slice(0, 10);
+}
+
+/** Convierte una fecha/hora de pared de Cuba a un instante UTC ISO. */
+export function cubaLocalDateTimeToISO(dateISO: string, time = "00:00"): string {
+  const [year, month, day] = dateISO.split("-").map(Number);
+  const [hour, minute] = time.split(":").map(Number);
+  const desired = Date.UTC(year, month - 1, day, hour, minute, 0, 0);
+  let guess = desired;
+
+  for (let attempt = 0; attempt < 3; attempt += 1) {
+    const p = new Intl.DateTimeFormat("en-GB", {
+      timeZone: CUBA_TIME_ZONE,
+      year: "numeric", month: "2-digit", day: "2-digit",
+      hour: "2-digit", minute: "2-digit", second: "2-digit",
+      hourCycle: "h23",
+    }).formatToParts(new Date(guess));
+    const values = Object.fromEntries(p.map((part) => [part.type, Number(part.value)]));
+    const represented = Date.UTC(values.year, values.month - 1, values.day, values.hour, values.minute, values.second);
+    guess += desired - represented;
+  }
+  return new Date(guess).toISOString();
+}
+
+export function cubaDayRange(date = new Date()) {
+  const day = todayISO(date);
+  return {
+    start: cubaLocalDateTimeToISO(day),
+    end: cubaLocalDateTimeToISO(addCalendarDays(day, 1)),
+  };
+}
+
+export function cubaMonthRange(date = new Date()) {
+  const p = dateParts(date);
+  const first = `${p.year}-${p.month}-01`;
+  return {
+    start: cubaLocalDateTimeToISO(first),
+    end: cubaDayRange(date).end,
+  };
+}
+
+export const formatDateTime = (value: string | Date, options: Intl.DateTimeFormatOptions = {}) =>
+  new Intl.DateTimeFormat("es-CU", {
+    dateStyle: "short",
+    timeStyle: "short",
+    timeZone: CUBA_TIME_ZONE,
+    ...options,
+  }).format(new Date(value));
+
+export const formatDateOnly = (value: string | Date, options: Intl.DateTimeFormatOptions = {}) =>
+  new Intl.DateTimeFormat("es-CU", {
+    dateStyle: "short",
+    timeZone: CUBA_TIME_ZONE,
+    ...options,
+  }).format(new Date(value));
+
+export const formatTime = (value: string | Date, options: Intl.DateTimeFormatOptions = {}) =>
+  new Intl.DateTimeFormat("es-CU", {
+    hour: "2-digit",
+    minute: "2-digit",
+    timeZone: CUBA_TIME_ZONE,
+    ...options,
+  }).format(new Date(value));
+
+export const formatDate = formatDateTime;
 
 export async function getCurrentUserId(): Promise<string | null> {
   try {
