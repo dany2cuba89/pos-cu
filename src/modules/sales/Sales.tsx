@@ -23,7 +23,7 @@ type Sale = {
   status: string;
   created_at: string;
   sale_items: SaleItem[];
-  payments: { method: string; amount: number }[];
+  payments: { method: string; amount: number; reference: string | null }[];
 };
 
 export default function Sales() {
@@ -37,7 +37,7 @@ export default function Sales() {
       ((await supabase
         .from("sales")
         .select(
-          "id, ticket_number, total, status, created_at, sale_items(id, product_id, product_name, quantity, unit_price, line_total), payments(method, amount)"
+          "id, ticket_number, total, status, created_at, sale_items(id, product_id, product_name, quantity, unit_price, line_total), payments(method, amount, reference)"
         )
         .eq("branch_id", branchId!)
         .order("created_at", { ascending: false })
@@ -80,7 +80,18 @@ export default function Sales() {
                 {s.sale_items?.length ?? 0} prod.
               </span>
               <span className="g-sales-pay">
-                {s.payments?.map((p) => p.method).join(", ") || "—"}
+                {s.payments?.length ? s.payments.map((p, i) => (
+                  <span key={i} className="block">
+                    <span className="font-medium">{p.method === "transfer" ? "Transferencia" : p.method === "qr" ? "QR bancario" : p.method === "card" ? "Tarjeta" : "Efectivo"}</span>
+                    {" · "}{formatCurrency(Number(p.amount))}
+                    {p.method === "transfer" && p.reference && (
+                      <span className="block break-all text-[10px] text-muted-foreground">Ref.: {p.reference}</span>
+                    )}
+                    {p.method === "transfer" && !p.reference && (
+                      <span className="block text-[10px] text-amber-600">Sin referencia registrada</span>
+                    )}
+                  </span>
+                )) : "—"}
               </span>
               <span className="g-sales-total">
                 {formatCurrency(Number(s.total))}
