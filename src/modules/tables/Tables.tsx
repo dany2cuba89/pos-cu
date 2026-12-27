@@ -267,7 +267,7 @@ function TablePanel({
             onClick={onOpen}
             className="g-btn g-btn-primary g-btn-touch tbl-panel-cta-btn"
           >
-            Ver comanda
+            Ver pedido
             <ChevronRight size={16} />
           </button>
         </div>
