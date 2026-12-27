@@ -324,7 +324,7 @@ export default function POS() {
         setUpsellItems(items);
       }
     }
-  }, [add]);
+  }, [add, priced]);
 
   const confirmModifiers = async () => {
     if (!modifierProduct) return;
