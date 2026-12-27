@@ -19,6 +19,7 @@ export default function ReceiptSettings() {
     show_tax_details: true,
     show_customer_info: true,
     font_size: "small",
+    logo_url: "",
   });
 
   const { data: tenant } = useQuery({
@@ -60,6 +61,17 @@ export default function ReceiptSettings() {
           </div>
 
           <div className="space-y-5">
+            <div className="space-y-2">
+              <Label>URL del logo</Label>
+              <Input
+                type="url"
+                placeholder="https://.../logo.png"
+                value={config.logo_url ?? ""}
+                onChange={(e) => setConfig({ ...config, logo_url: e.target.value })}
+              />
+              <p className="h-meta">Imagen opcional que se incluirá en el comprobante web si está activada la opción Mostrar Logo.</p>
+            </div>
+
             <div className="space-y-2">
               <Label>Texto de Encabezado (Debajo del nombre)</Label>
               <Input
@@ -131,10 +143,8 @@ export default function ReceiptSettings() {
         </div>
         <div className="bg-white text-black p-6 font-mono text-[10px] shadow-lg border-2 border-dashed rounded-xl">
           <div className="text-center space-y-1 mb-4">
-            {config.show_logo && (
-              <div className="h-12 w-12 bg-gray-100 rounded-full mx-auto mb-2 grid place-items-center">
-                <Image className="h-6 w-6 text-gray-300" />
-              </div>
+            {config.show_logo && config.logo_url && (
+              <img src={config.logo_url} alt="Logo del negocio" className="max-h-14 max-w-24 object-contain mx-auto mb-2" />
             )}
             <div className="font-bold text-sm uppercase">{tenant?.name || "MI NEGOCIO"}</div>
             <div className="whitespace-pre-line text-slate-600">
