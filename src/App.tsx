@@ -80,6 +80,7 @@ const App = () => {
   return (
     <PersistQueryClientProvider client={queryClient} persistOptions={{ persister }}>
       <TenantProvider>
+        <RealtimeQuerySync />
         <TooltipProvider>
           <ThemeApplier />
           <Toaster />
