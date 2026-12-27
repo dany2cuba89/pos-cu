@@ -188,12 +188,12 @@ export function webPrintFallback(data: TicketData): void {
         // Generate a real PDF file; do not route through Android's print dialog.
         const pdf = createTicketPdf(data);
         const url = URL.createObjectURL(pdf);
-        const link = doc.createElement('a');
+        const link = document.createElement('a');
         const safeNumber = String(data.ticketNumber).replace(/[^a-zA-Z0-9-_]/g, '-');
         link.href = url;
         link.download = `${invoice ? 'Factura' : 'Comprobante'}-${safeNumber}.pdf`;
         link.style.display = 'none';
-        doc.body.appendChild(link);
+        document.body.appendChild(link);
         link.click();
         link.remove();
         window.setTimeout(() => URL.revokeObjectURL(url), 60000);
