@@ -6,8 +6,6 @@ import TablesSettings from "./TablesSettings";
 import SalesChannelsSettings from "./SalesChannelsSettings";
 import ReceiptSettings from "./ReceiptSettings";
 import AppearanceSettings from "./AppearanceSettings";
-import WhatsAppSettings from "./WhatsAppSettings";
-import AiAgentSettings from "./AiAgentSettings";
 import { DataManagement } from "./DataManagement";
 import { SystemMaintenance } from "./SystemMaintenance";
 import UnitsSettings from "./UnitsSettings";
@@ -15,7 +13,7 @@ import Categories from "@/modules/products/Categories";
 import { cn } from "@/lib/utils";
 import {
   Building2, GitBranch, UtensilsCrossed, Users, Globe,
-  MessageCircle, Bot, Receipt, Palette, Database, Wrench,
+  Receipt, Palette, Database, Wrench,
   ChevronRight, Ruler, Tags,
 } from "lucide-react";
 
@@ -26,8 +24,6 @@ const TABS = [
   { id: "users",      label: "Usuarios y permisos", icon: Users },
   { id: "canales",    label: "Canales de venta",  icon: Globe },
   { id: "categories", label: "Categorías de productos", icon: Tags },
-  { id: "whatsapp",   label: "WhatsApp IA",       icon: MessageCircle },
-  { id: "agente",     label: "Agente IA",         icon: Bot },
   { id: "receipt",    label: "Recibo",            icon: Receipt },
   { id: "apariencia", label: "Apariencia",        icon: Palette },
   { id: "datos",      label: "Datos",             icon: Database },
@@ -74,8 +70,6 @@ export default function Settings() {
         {active === "users"      && <UsersSettings />}
         {active === "canales"    && <SalesChannelsSettings />}
         {active === "categories" && <Categories />}
-        {active === "whatsapp"   && <WhatsAppSettings />}
-        {active === "agente"     && <AiAgentSettings />}
         {active === "receipt"    && <ReceiptSettings />}
         {active === "apariencia" && <AppearanceSettings />}
         {active === "datos"      && <DataManagement />}
