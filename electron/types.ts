@@ -18,8 +18,23 @@ export interface TicketPayment {
   amount: number;
 }
 
+export interface ReceiptConfig {
+  header_text?: string;
+  footer_text?: string;
+  show_logo?: boolean;
+  show_tax_details?: boolean;
+  show_customer_info?: boolean;
+  font_size?: string;
+}
+
 export interface TicketData {
   ticketNumber: string | number;
+  documentType?: 'receipt' | 'invoice';
+  customerType?: 'individual' | 'company';
+  customerDocument?: string;
+  customerAddress?: string;
+  customerEmail?: string;
+  receiptConfig?: ReceiptConfig;
   businessName: string;
   branchName?: string;
   address?: string;
