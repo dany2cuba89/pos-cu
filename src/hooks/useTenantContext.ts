@@ -59,16 +59,22 @@ export function useTenantContext() {
     [tenantMemberships],
   );
 
-  // Auto-select the first branch the user can actually use in the domain tenant.
+  // Select El Cerro by default for users with access. Wait for memberships
+  // before deciding, so branch-restricted staff are never briefly assigned elsewhere.
   useEffect(() => {
-    if (!branches || branches.length === 0) return;
-    // Ignore persisted selections that no longer belong to this tenant or are inactive.
+    if (loadingRoles || !branches || branches.length === 0) return;
+    const preferred = branches.find(
+      (branch) => branch.name.trim().toLocaleLowerCase("es") === "punto de venta el cerro",
+    );
+    const preferredIsAllowed = preferred && (
+      branchScopedIds.length === 0 || branchScopedIds.includes(preferred.id)
+    );
+    const fallback = branches.find((branch) => branchScopedIds.includes(branch.id)) ?? branches[0];
     const selectedBranchIsValid = !!branchId && branches.some((branch) => branch.id === branchId);
     if (!selectedBranchIsValid) {
-      const scoped = branches.find((branch) => branchScopedIds.includes(branch.id));
-      setBranch(scoped?.id ?? branches[0].id);
+      setBranch((preferredIsAllowed ? preferred : fallback).id);
     }
-  }, [branches, branchId, branchScopedIds, setBranch]);
+  }, [branches, branchId, branchScopedIds, loadingRoles, setBranch]);
 
   // Roles only for the current domain tenant and selected branch. Null branch_id means all branches.
   const roles = useMemo(() => {
