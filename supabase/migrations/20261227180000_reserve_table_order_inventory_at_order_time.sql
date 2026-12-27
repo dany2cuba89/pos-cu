@@ -27,15 +27,23 @@ BEGIN
     RAISE EXCEPTION 'Cantidad inválida';
   END IF;
 
-  SELECT i, o INTO _item, _order
+  SELECT i.* INTO _item
   FROM public.table_order_items i
-  JOIN public.table_orders o ON o.id = i.order_id
   WHERE i.id = _item_id
     AND i.tenant_id = _tenant_id
     AND i.product_id = _product_id
+  FOR UPDATE;
+
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'El artículo no pertenece a esta comanda o sucursal';
+  END IF;
+
+  SELECT o.* INTO _order
+  FROM public.table_orders o
+  WHERE o.id = _item.order_id
     AND o.tenant_id = _tenant_id
     AND o.branch_id = _branch_id
-  FOR UPDATE OF i, o;
+  FOR UPDATE;
 
   IF NOT FOUND THEN
     RAISE EXCEPTION 'El artículo no pertenece a esta comanda o sucursal';
