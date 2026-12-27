@@ -168,13 +168,17 @@ export default function TableOrder() {
     if (existing) {
       const newQty = Number(existing.quantity) + 1;
       const lineSub = newQty * Number(existing.unit_price) - Number(existing.discount);
-      await supabase.from("table_order_items").update({
+      const { error } = await supabase.from("table_order_items").update({
         quantity: newQty,
         line_total: lineSub,
       }).eq("id", existing.id);
+      if (error) {
+        toast.error(error.message || "No se pudo reservar el inventario para este producto.");
+        return;
+      }
     } else {
       const lineSub = Number(p.price);
-      await supabase.from("table_order_items").insert({
+      const { error } = await supabase.from("table_order_items").insert({
         tenant_id: tenantId, order_id: orderId, product_id: p.id,
         product_name: p.name, product_type: p.product_type,
         quantity: 1, unit_price: Number(p.price), tax_rate: 0, discount: 0,
@@ -182,6 +186,10 @@ export default function TableOrder() {
         status: "pending",
         notes: notes?.trim() || null,
       });
+      if (error) {
+        toast.error(error.message || "No se pudo reservar el inventario para este producto.");
+        return;
+      }
     }
     await refetchItems();
     await recalc();
@@ -206,13 +214,21 @@ export default function TableOrder() {
 
   const setQty = async (item: any, qty: number) => {
     if (qty <= 0) {
-      await supabase.from("table_order_items").delete().eq("id", item.id);
+      const { error } = await supabase.from("table_order_items").delete().eq("id", item.id);
+      if (error) {
+        toast.error(error.message || "No se pudo liberar la reserva del producto.");
+        return;
+      }
     } else {
       const lineSub = qty * Number(item.unit_price) - Number(item.discount);
-      await supabase.from("table_order_items").update({
+      const { error } = await supabase.from("table_order_items").update({
         quantity: qty,
         line_total: lineSub,
       }).eq("id", item.id);
+      if (error) {
+        toast.error(error.message || "No se pudo ajustar la reserva de inventario.");
+        return;
+      }
     }
     await refetchItems();
     await recalc();
