@@ -10,7 +10,8 @@ import { toast } from "sonner";
 import { Image, Layout, Save, Eye } from "lucide-react";
 
 export default function ReceiptSettings() {
-  const { tenantId } = useTenantContext();
+  const { tenantId, branchId, branches } = useTenantContext();
+  const activeBranch = branches.find((branch) => branch.id === branchId);
   const qc = useQueryClient();
   const [config, setConfig] = useState({
     header_text: "",
