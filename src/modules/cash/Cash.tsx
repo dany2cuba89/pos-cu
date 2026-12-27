@@ -150,14 +150,14 @@ export default function Cash() {
               <div className="space-y-4">
                 <div className="space-y-1.5">
                   <Label className="h-label">Monto inicial en efectivo</Label>
-                  <div className="relative">
-                    <span className="absolute left-3 top-1/2 -translate-y-1/2 text-xs font-bold g-prefix-muted">CUP</span>
+                  <div className="flex items-center gap-2">
                     <Input
                       type="number"
                       value={openAmount}
                       onChange={(e) => setOpenAmount(e.target.value)}
-                      className="h-14 pl-8 text-2xl font-black tabular-nums border-2 focus:border-primary"
+                      className="h-14 min-w-0 flex-1 text-2xl font-black tabular-nums border-2 focus:border-primary"
                     />
+                    <span className="shrink-0 text-xs font-bold g-prefix-muted">CUP</span>
                   </div>
                 </div>
                 <button type="button" className="g-btn g-btn-primary g-btn-touch w-full" onClick={openSession}>
