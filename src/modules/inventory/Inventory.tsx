@@ -601,7 +601,7 @@ export default function Inventory() {
                 className="grid items-center gap-3 px-5 py-3 inv-history-grid inv-table-row"
               >
                 <span className="h-meta g-mono inv-text-11">
-                  {new Date(m.created_at).toLocaleString("es-CO")}
+                  {formatDateTime(m.created_at)}
                 </span>
                 <span className="font-semibold text-ink-900 truncate inv-text-13">
                   {m.products?.name}
