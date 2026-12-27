@@ -41,6 +41,7 @@ export function PaymentDialog({ open, onOpenChange, total, tenantId, submitting,
   const [tendered, setTendered] = useState("");
   const [cashPart, setCashPart] = useState("0");
   const [transferPart, setTransferPart] = useState("0");
+  const [transferReference, setTransferReference] = useState("");
   const [cashReceived, setCashReceived] = useState("0");
   const [tip, setTip] = useState(0);
   const [coupon, setCoupon] = useState("");
@@ -54,6 +55,7 @@ export function PaymentDialog({ open, onOpenChange, total, tenantId, submitting,
     setTendered(String(Math.round(total)));
     setCashPart("0");
     setTransferPart("0");
+    setTransferReference("");
     setCashReceived(String(Math.round(total)));
     setTip(0);
     setCoupon("");
@@ -68,9 +70,11 @@ export function PaymentDialog({ open, onOpenChange, total, tenantId, submitting,
   const cashReceivedNum = Math.max(0, Number(cashReceived) || 0);
   const splitTotal = cashPartNum + transferPartNum;
   const splitValid = Math.abs(splitTotal - grandTotal) <= 0.01;
+  const transferRequired = mixed ? transferPartNum > 0 : method === "transfer";
+  const hasTransferReference = transferReference.trim().length > 0;
   const canConfirm = mixed
-    ? splitValid && cashReceivedNum >= cashPartNum && splitTotal > 0
-    : grandTotal >= 0 && (method !== "cash" || tenderedNum >= grandTotal);
+    ? splitValid && cashReceivedNum >= cashPartNum && splitTotal > 0 && (!transferRequired || hasTransferReference)
+    : grandTotal >= 0 && (method !== "cash" || tenderedNum >= grandTotal) && (!transferRequired || hasTransferReference);
   const insufficient = !canConfirm;
   const change = mixed
     ? Math.max(0, cashReceivedNum - cashPartNum)
@@ -123,9 +127,9 @@ export function PaymentDialog({ open, onOpenChange, total, tenantId, submitting,
     const payments: PaymentLine[] = mixed
       ? [
           ...(cashPartNum > 0 ? [{ method: "cash" as const, amount: cashPartNum, reference: null }] : []),
-          ...(transferPartNum > 0 ? [{ method: "transfer" as const, amount: transferPartNum, reference: null }] : []),
+          ...(transferPartNum > 0 ? [{ method: "transfer" as const, amount: transferPartNum, reference: transferReference.trim() }] : []),
         ]
-      : [{ method, amount: grandTotal, reference: null }];
+      : [{ method, amount: grandTotal, reference: method === "transfer" ? transferReference.trim() : null }];
     onConfirm(payments, mixed ? cashReceivedNum : tenderedNum, tip,
       couponDiscount > 0 ? coupon.trim().toUpperCase() : undefined, couponDiscount);
   };
@@ -184,6 +188,9 @@ export function PaymentDialog({ open, onOpenChange, total, tenantId, submitting,
                     <Input type="number" min="0" inputMode="decimal" value={transferPart}
                       onChange={e => setTransferPart(e.target.value)} />
                   </label>
+                  {transferPartNum > 0 && <label className="col-span-2 space-y-1 text-xs font-semibold">Número de referencia bancaria *
+                    <Input value={transferReference} onChange={e => setTransferReference(e.target.value)} placeholder="Referencia de la operación" maxLength={120} />
+                  </label>}
                   <div className="col-span-2 text-xs text-muted-foreground">
                     {splitValid ? "Distribución completa." : splitTotal > grandTotal
                       ? "Sobran " + formatCurrency(splitTotal - grandTotal) + "."
@@ -192,6 +199,16 @@ export function PaymentDialog({ open, onOpenChange, total, tenantId, submitting,
                 </div>
               )}
             </section>
+
+            {!mixed && method === "transfer" && (
+              <section className="space-y-2 rounded-xl border border-[var(--g-hairline)] p-3">
+                <label className="block space-y-1.5 text-xs font-semibold">Número de referencia bancaria *
+                  <Input value={transferReference} onChange={e => setTransferReference(e.target.value)} placeholder="Referencia de la operación" maxLength={120} autoComplete="off" />
+                </label>
+                <p className="text-xs text-muted-foreground">Introduce el identificador que aparece en el comprobante de la transferencia.</p>
+              </section>
+            )}
+            <p className="text-xs text-muted-foreground">El método registra cómo se recibió el pago; no verifica automáticamente la operación bancaria ni procesa pagos con QR o tarjeta.</p>
 
             <section className="space-y-2.5 rounded-xl border border-[var(--g-hairline)] p-3 md:hidden">
               <div className="flex items-center justify-between gap-2">
