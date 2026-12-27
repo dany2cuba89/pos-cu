@@ -386,7 +386,7 @@ export default function WhatsAppInbox() {
                       >
                         <span className="truncate">{p.name}</span>
                         <span className="text-xs text-muted-foreground shrink-0">
-                          ${Number(p.price).toLocaleString("es-CO")}
+                          ${formatCurrency(Number(p.price))}
                         </span>
                       </button>
                     ))}
