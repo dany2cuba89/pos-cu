@@ -16,6 +16,12 @@ export const useTenantStore = create<TenantState>()(
       setTenant: (tenantId) => set({ tenantId }),
       setBranch: (branchId) => set({ branchId }),
     }),
-    {\n      name: "foodpos-tenant",\n      version: 1,\n      // Reset old alphabetical/previous branch selections once so each device\n      // gets the new default branch; manual changes remain persisted afterward.\n      migrate: (persistedState: any) => ({ ...persistedState, branchId: null }),\n    }
+    {
+      name: "foodpos-tenant",
+      version: 1,
+      // Reset previous alphabetical/manual selections once on upgrade.
+      // After initialization, a user's manual branch selection stays persisted.
+      migrate: (persistedState: any) => ({ ...persistedState, branchId: null }),
+    }
   )
 );
