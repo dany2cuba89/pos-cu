@@ -37,7 +37,6 @@ const TENANT_TABLES = [
   "products",
   "purchase_order_items",
   "purchase_orders",
-  "qr_inventory_reservations",
   "sale_items",
   "sale_returns",
   "sales",
