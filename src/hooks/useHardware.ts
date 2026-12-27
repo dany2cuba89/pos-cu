@@ -149,7 +149,7 @@ export function useHardware(): UseHardwareReturn {
     async (data: TicketData): Promise<PrintResult> => {
       if (!available || !hardware) {
         // Fallback web
-        webPrintFallback();
+        webPrintFallback(data);
         return { ok: true };
       }
 
