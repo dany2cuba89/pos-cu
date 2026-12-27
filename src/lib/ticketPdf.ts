@@ -15,8 +15,8 @@ function pdfText(value: unknown): string {
   return Array.from(String(value ?? "")).map((char) => {
     const code = cp1252[char] ?? char.codePointAt(0)!;
     const byte = code <= 255 ? code : 63;
-    if (byte === 40 || byte === 41 || byte === 92) return `\\\\${String.fromCharCode(byte)}`;
-    if (byte < 32 || byte > 126) return `\\\\${byte.toString(8).padStart(3, "0")}`;
+    if (byte === 40 || byte === 41 || byte === 92) return `\\${String.fromCharCode(byte)}`;
+    if (byte < 32 || byte > 126) return `\\${byte.toString(8).padStart(3, "0")}`;
     return String.fromCharCode(byte);
   }).join("");
 }
@@ -33,7 +33,7 @@ function formatCubaDate(value: string | Date): string {
 }
 
 function wrap(value: string, max: number): string[] {
-  const words = String(value ?? "").split(/\\s+/).filter(Boolean);
+  const words = String(value ?? "").split(/\s+/).filter(Boolean);
   const lines: string[] = [];
   let line = "";
   for (const word of words) {
@@ -243,12 +243,12 @@ export function createTicketPdf(data: TicketData, logoElement?: HTMLImageElement
   const pagesId = addObject("");
   const regularFontId = addObject("<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>");
   const boldFontId = addObject("<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>");
-  const logoId = logo ? addObject(`<< /Type /XObject /Subtype /Image /Width ${logo.width} /Height ${logo.height} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter [/ASCIIHexDecode /DCTDecode] /Length ${logo.hex.length + 1} >>\\nstream\\n${logo.hex}>\\nendstream`) : null;
+  const logoId = logo ? addObject(`<< /Type /XObject /Subtype /Image /Width ${logo.width} /Height ${logo.height} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter [/ASCIIHexDecode /DCTDecode] /Length ${logo.hex.length + 1} >>\nstream\n${logo.hex}>\nendstream`) : null;
   const pageIds: number[] = [];
 
   for (const pageCommands of pages) {
-    const stream = pageCommands.join("\\n");
-    const contentId = addObject(`<< /Length ${stream.length} >>\\nstream\\n${stream}\\nendstream`);
+    const stream = pageCommands.join("\n");
+    const contentId = addObject(`<< /Length ${stream.length} >>\nstream\n${stream}\nendstream`);
     const resources = `/Font << /F1 ${regularFontId} 0 R /F2 ${boldFontId} 0 R >>${logoId ? ` /XObject << /Im1 ${logoId} 0 R >>` : ""}`;
     const pageId = addObject(`<< /Type /Page /Parent ${pagesId} 0 R /MediaBox [0 0 ${page.width.toFixed(2)} ${page.height.toFixed(2)}] /Resources << ${resources} >> /Contents ${contentId} 0 R >>`);
     pageIds.push(pageId);
@@ -257,15 +257,15 @@ export function createTicketPdf(data: TicketData, logoElement?: HTMLImageElement
   objects[catalogId - 1] = `<< /Type /Catalog /Pages ${pagesId} 0 R >>`;
   objects[pagesId - 1] = `<< /Type /Pages /Kids [${pageIds.map((id) => `${id} 0 R`).join(" ")}] /Count ${pageIds.length} >>`;
 
-  let pdf = "%PDF-1.4\\n% BARYKA PDF\\n";
+  let pdf = "%PDF-1.4\n% BARYKA PDF\n";
   const offsets = [0];
   for (let index = 0; index < objects.length; index += 1) {
     offsets.push(pdf.length);
-    pdf += `${index + 1} 0 obj\\n${objects[index]}\\nendobj\\n`;
+    pdf += `${index + 1} 0 obj\n${objects[index]}\nendobj\n`;
   }
   const xref = pdf.length;
-  pdf += `xref\\n0 ${objects.length + 1}\\n0000000000 65535 f \\n`;
-  for (const offset of offsets.slice(1)) pdf += `${String(offset).padStart(10, "0")} 00000 n \\n`;
-  pdf += `trailer\\n<< /Size ${objects.length + 1} /Root ${catalogId} 0 R >>\\nstartxref\\n${xref}\\n%%EOF`;
+  pdf += `xref\n0 ${objects.length + 1}\n0000000000 65535 f \n`;
+  for (const offset of offsets.slice(1)) pdf += `${String(offset).padStart(10, "0")} 00000 n \n`;
+  pdf += `trailer\n<< /Size ${objects.length + 1} /Root ${catalogId} 0 R >>\nstartxref\n${xref}\n%%EOF`;
   return new Blob([new TextEncoder().encode(pdf)], { type: "application/pdf" });
 }
