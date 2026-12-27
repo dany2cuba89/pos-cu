@@ -33,7 +33,7 @@ export default function ReceiptSettings() {
 
   useEffect(() => {
     if (tenant?.receipt_config) {
-      setConfig(tenant.receipt_config as any);
+      setConfig({ header_text: "", footer_text: "", show_logo: true, show_tax_details: true, show_customer_info: true, font_size: "small", logo_url: "", ...(tenant.receipt_config as any) });
     }
   }, [tenant]);
 
