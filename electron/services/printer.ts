@@ -85,7 +85,7 @@ export async function printTicket(
       day: '2-digit',
     });
     const timeStr = date.toLocaleTimeString('es-CU', {
-      timeZone: 'America/Havana',
+      timeZone: getCubaTimeZone(date),
       hour: '2-digit',
       minute: '2-digit',
     });
