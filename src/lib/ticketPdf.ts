@@ -1,8 +1,8 @@
 import type { TicketData } from "../../electron/types";
+import { formatDateTime } from "./format";
 
 const A4 = { width: 595.28, height: 841.89 };
 const RECEIPT_WIDTH = 226.77;
-const CUBA_TIME_ZONE = "America/Havana";
 
 function pdfText(value: unknown): string {
   const cp1252: Record<string, number> = {
@@ -27,9 +27,7 @@ function money(value: number): string {
 }
 
 function formatCubaDate(value: string | Date): string {
-  return new Intl.DateTimeFormat("es-CU", {
-    dateStyle: "short", timeStyle: "short", timeZone: CUBA_TIME_ZONE,
-  }).format(new Date(value));
+  return formatDateTime(value);
 }
 
 function wrap(value: string, max: number): string[] {
