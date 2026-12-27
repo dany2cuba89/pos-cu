@@ -136,7 +136,8 @@ export function webPrintFallback(data: TicketData): void {
       .invoice .legal{font-size:9px;text-align:left;color:#7a8790;margin-top:12px}
       .print-actions{position:sticky;top:0;z-index:10;display:flex;justify-content:flex-end;gap:10px;padding:12px 16px;background:#183b4e;color:#fff;font:600 14px Arial,sans-serif;box-shadow:0 2px 8px #0002}
       .print-actions button{border:0;border-radius:7px;padding:10px 16px;font:inherit;cursor:pointer}
-      .print-actions .save{background:#fff;color:#183b4e}
+      .print-actions .print{background:#fff;color:#183b4e}
+      .print-actions .save{background:#d8e9ed;color:#183b4e}
       .print-actions .close{background:#315466;color:#fff}
       @media print{
         .print-actions{display:none!important}
@@ -149,7 +150,7 @@ export function webPrintFallback(data: TicketData): void {
       }
       @media print{body{padding:0}.paper{max-width:none}.no-print{display:none}}
       ${invoice ? '@page{size:A4;margin:14mm 15mm}' : '@page{size:80mm auto;margin:0}'}
-    </style></head><body><nav class="print-actions no-print" aria-label="Acciones del documento"><button class="save" id="save-pdf" type="button">Guardar como PDF</button><button class="close" id="close-document" type="button">Cerrar</button></nav><main class="paper ${invoice ? 'invoice' : 'receipt'}">
+    </style></head><body><nav class="print-actions no-print" aria-label="Acciones del documento"><button class="print" id="print-document" type="button">Imprimir</button><button class="save" id="save-pdf" type="button">Guardar PDF</button><button class="close" id="close-document" type="button">Cerrar</button></nav><main class="paper ${invoice ? 'invoice' : 'receipt'}">
       <header>${config.show_logo !== false && config.logo_url ? `<img src="${escapePrintHtml(config.logo_url)}" alt="" style="max-width:90px;max-height:70px;object-fit:contain;margin:0 auto 8px;display:block">` : ''}<h1>${escapePrintHtml(data.businessName)}</h1>
         <div>${escapePrintHtml(data.branchName ?? '')}</div>
         ${data.address ? `<div>${escapePrintHtml(data.address)}</div>` : ''}
@@ -171,7 +172,6 @@ export function webPrintFallback(data: TicketData): void {
       <footer class="footer">${footer}</footer>
       ${invoice ? '<div class="legal">Documento comercial generado por BARYKA. No constituye comprobante fiscal electrónico ni acredita validación tributaria.</div>' : ''}
     </main></body></html>`;
-  const isMobileInvoice = invoice && window.matchMedia('(max-width: 767px)').matches;
   const frame = document.createElement('iframe');
   frame.setAttribute('title', invoice ? 'Vista previa de factura comercial' : 'Comprobante de pago');
   frame.style.cssText = 'position:fixed;inset:0;width:100vw;height:100dvh;min-height:100vh;border:0;background:#fff;z-index:2147483647;';
@@ -207,18 +207,18 @@ export function webPrintFallback(data: TicketData): void {
         win.alert('No se pudo generar el archivo PDF. Inténtalo nuevamente.');
       }
     });
-    doc.getElementById('close-document')?.addEventListener('click', () => frame.remove());
-    win.addEventListener('afterprint', () => {
-      if (!isMobileInvoice) frame.remove();
-    }, { once: true });
-    if (!isMobileInvoice) {
-      win.requestAnimationFrame(() => win.requestAnimationFrame(() => {
+    // La vista previa es el único flujo visible. Nunca abrir el diálogo del
+    // sistema automáticamente al cobrar: en móviles eso superponía dos UIs.
+    doc.getElementById('print-document')?.addEventListener('click', () => {
+      try {
         win.focus();
         win.print();
-      }));
-      // Fallback por si el navegador no emite afterprint.
-      window.setTimeout(() => frame.remove(), 60000);
-    }
+      } catch (error) {
+        console.error('[BARYKA] No se pudo abrir el diálogo de impresión:', error);
+        win.alert('No se pudo abrir la impresión. Usa «Guardar PDF» para descargar el comprobante.');
+      }
+    });
+    doc.getElementById('close-document')?.addEventListener('click', () => frame.remove());
   };
   document.body.appendChild(frame);
   frame.srcdoc = html;
