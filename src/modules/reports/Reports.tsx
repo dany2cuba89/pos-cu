@@ -5,7 +5,7 @@ import { useTenantContext } from "@/hooks/useTenantContext";
 import { Input } from "@/components/ui/input";
 import { PageHeader } from "@/components/shared/PageHeader";
 import { formatCurrency, todayISO, addCalendarDays, cubaLocalDateTimeToISO, formatDateOnly } from "@/lib/format";
-import { TrendingUp, Receipt, ShoppingBag, Package, Download, Calendar } from "lucide-react";
+import { TrendingUp, TrendingDown, Receipt, ShoppingBag, Package, Download, Calendar } from "lucide-react";
 import { toast } from "sonner";
 
 export default function Reports() {
@@ -31,7 +31,7 @@ export default function Reports() {
       const from = cubaLocalDateTimeToISO(dateFrom);
       const toExclusive = cubaLocalDateTimeToISO(addCalendarDays(dateTo, 1));
 
-      const [salesRes, itemsRes, paymentsRes, cashRes, stocksRes] = await Promise.all([
+      const [salesRes, itemsRes, paymentsRes, cashRes, stocksRes, inventoryLossesRes] = await Promise.all([
         supabase.from("sales").select("id, branch_id, total, tax_total, created_at, channel, branches(name)").in("branch_id", queryBranchIds)
           .eq("status", "completed").gte("created_at", from).lt("created_at", toExclusive),
         supabase.from("sale_items").select("product_name, quantity, line_total, sales!inner(branch_id, created_at, status)")
@@ -42,9 +42,12 @@ export default function Reports() {
           .in("branch_id", queryBranchIds).gte("opened_at", from).lt("opened_at", toExclusive),
         supabase.from("inventory_stocks").select("branch_id, quantity, products(min_stock, status)")
           .in("branch_id", queryBranchIds),
+        supabase.from("inventory_movements").select("branch_id, adjustment_category, business_impact_amount, reason, created_at, products(name)")
+          .in("branch_id", queryBranchIds).eq("affects_business_results", true)
+          .gte("created_at", from).lt("created_at", toExclusive),
       ]);
 
-      const queryError = salesRes.error ?? itemsRes.error ?? paymentsRes.error ?? cashRes.error ?? stocksRes.error;
+      const queryError = salesRes.error ?? itemsRes.error ?? paymentsRes.error ?? cashRes.error ?? stocksRes.error ?? inventoryLossesRes.error;
       if (queryError) throw queryError;
 
       const sales = salesRes.data ?? [];
@@ -52,6 +55,8 @@ export default function Reports() {
       const payments = paymentsRes.data ?? [];
       const cashSessions = cashRes.data ?? [];
       const stockRows = stocksRes.data ?? [];
+      const inventoryLosses = inventoryLossesRes.data ?? [];
+      const inventoryLossTotal = inventoryLosses.reduce((sum: number, movement: any) => sum + Number(movement.business_impact_amount ?? 0), 0);
 
       const byDay: Record<string, { date: string; total: number; tickets: number }> = {};
       sales.forEach((s) => {
@@ -143,6 +148,7 @@ export default function Reports() {
         cashByBranch: Object.values(cashByBranch).sort((a, b) => a.name.localeCompare(b.name)),
         stockByBranch: Object.values(stockByBranch).sort((a, b) => a.name.localeCompare(b.name)),
         totals, taxTotal, count: sales.length, avg: sales.length ? totals / sales.length : 0,
+        inventoryLossTotal, inventoryLossCount: inventoryLosses.length,
       };
     },
   });
@@ -273,19 +279,21 @@ export default function Reports() {
       )}
 
       {/* KPI row */}
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-3.5">
+      <div className="grid grid-cols-2 md:grid-cols-5 gap-3.5">
         {[
           { icon: <TrendingUp size={16} />, label: "Ventas Totales", value: formatCurrency(data?.totals ?? 0), accent: true },
           { icon: <Receipt size={16} />,    label: "Total Tickets",   value: String(data?.count ?? 0) },
           { icon: <ShoppingBag size={16} />,label: "Ticket Promedio", value: formatCurrency(data?.avg ?? 0) },
           { icon: <Package size={16} />,    label: "Impuestos registrados", value: formatCurrency(data?.taxTotal ?? 0) },
-        ].map(({ icon, label, value, accent }) => (
+          { icon: <TrendingDown size={16} />, label: "Pérdidas de inventario", value: formatCurrency(data?.inventoryLossTotal ?? 0), detail: `${data?.inventoryLossCount ?? 0} ajustes con impacto · sin salida de caja` },
+        ].map(({ icon, label, value, accent, detail }) => (
           <div key={label} className={`glass flex flex-col g-kpi${accent ? " border-l-2 border-brand-600" : ""}`}>
             <div className="flex items-center justify-between gap-2.5">
               <div className="h-label">{label}</div>
               <div className="orb g-orb-36">{icon}</div>
             </div>
             <div className="h-num g-val-24 mt-2">{value}</div>
+            {detail && <div className="h-meta mt-1">{detail}</div>}
           </div>
         ))}
       </div>
