@@ -9,7 +9,6 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { applyInventoryMovement } from "@/lib/inventory";
-import { formatCurrency } from "@/lib/format";
 import {
   Plus, AlertTriangle, Search, Warehouse, FileText, History,
   Settings2, Barcode, TrendingUp, PackagePlus, Package,
@@ -154,7 +153,7 @@ export default function Inventory() {
 
   const lowStock = activeStocks.filter((s: any) => Number(s.quantity) <= Number(s.products?.min_stock ?? 0) && Number(s.quantity) > 0);
   const outOfStock = activeStocks.filter((s: any) => Number(s.quantity) === 0);
-  const totalValue = activeStocks.reduce((acc: number, s: any) => acc + Number(s.quantity), 0);
+  const totalUnits = activeStocks.reduce((acc: number, s: any) => acc + Number(s.quantity), 0);
 
   /* Build sparkline data per product from movements */
   const sparklineMap: Record<string, number[]> = {};
@@ -323,10 +322,10 @@ export default function Inventory() {
         {/* Valor inventario */}
         <div className="glass g-kpi">
           <div className="flex items-center justify-between">
-            <span className="h-label">Valor del inventario</span>
+            <span className="h-label">Unidades totales</span>
             <div className="orb g-orb-38 orb-sq"><TrendingUp size={15} /></div>
           </div>
-          <div className="g-num-28">{formatCurrency(totalValue)}</div>
+          <div className="g-num-28">{totalUnits.toLocaleString("es-CU", { maximumFractionDigits: 2 })}</div>
           <span className="h-meta">en todos los centros</span>
         </div>
 
