@@ -198,7 +198,10 @@ export function webPrintFallback(data: TicketData): void {
       printWindow.document.write(html);
       printWindow.document.close();
 
+      let printStarted = false;
       const startNativePrint = async () => {
+        if (printStarted || printWindow.closed) return;
+        printStarted = true;
         try {
           await printWindow.document.fonts?.ready;
           await Promise.all(Array.from(printWindow.document.images).map((image) =>
@@ -218,7 +221,7 @@ export function webPrintFallback(data: TicketData): void {
       }, { once: true });
       // about:blank + document.write can complete before load listeners fire.
       window.setTimeout(() => {
-        if (!printWindow.closed && !printWindow.document.hidden) {
+        if (!printWindow.closed) {
           void startNativePrint();
         }
       }, 900);
