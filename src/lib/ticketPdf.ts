@@ -23,7 +23,7 @@ function pdfText(value: unknown): string {
 
 function money(value: number): string {
   const amount = new Intl.NumberFormat("es-CU", { minimumFractionDigits: 0, maximumFractionDigits: 2 }).format(Number(value) || 0);
-  return `${amount} CUP`;
+  return `${amount}\\u00a0CUP`;
 }
 
 function formatCubaDate(value: string | Date): string {
@@ -79,7 +79,7 @@ export function createTicketPdf(data: TicketData, logoElement?: HTMLImageElement
   const logo = showLogo ? logoImageObject(logoElement) : null;
   const page = invoice
     ? { width: A4.width, height: A4.height }
-    : { width: RECEIPT_WIDTH, height: Math.max(390, 330 + data.items.length * 42 + wrap(config.header_text ?? "", 32).length * 10 + wrap(config.footer_text ?? "", 32).length * 10) };
+    : { width: RECEIPT_WIDTH, height: Math.max(390, 300 + data.items.reduce((total, item) => total + wrap(item.name, 31).length * 9 + 22, 0) * ({ small: 1, medium: 1.1, large: 1.2 } as Record<string, number>)[config.font_size ?? "small"] + wrap(config.header_text ?? "", 32).length * 12 + wrap(config.footer_text ?? "", 32).length * 12) };
   const margin = invoice ? 44 : 13;
   const pages: string[][] = [[]];
   let commands = pages[0];
@@ -96,7 +96,7 @@ export function createTicketPdf(data: TicketData, logoElement?: HTMLImageElement
     for (const row of wrap(value, maxChars)) {
       ensureSpace(leading + 4);
       text(row, x, y, size);
-      y -= leading;
+      y -= leading * fontScale;
     }
   };
   const drawLogo = (x: number, top: number, maxWidth: number, maxHeight: number) => {
@@ -120,6 +120,13 @@ export function createTicketPdf(data: TicketData, logoElement?: HTMLImageElement
     commands.push("0 0 0 rg");
     line(margin, y, page.width - margin, y, 0.8);
     y -= 18;
+    commands.push("0.09 0.23 0.31 rg");
+    commands.push(`${margin} ${(page.height - y - 18).toFixed(2)} ${page.width - margin * 2} 18 re f`);
+    commands.push("1 1 1 rg");
+    text("DESCRIPCIÓN", margin + 8, y - 12, 8, true);
+    text("IMPORTE", page.width - margin - 78, y - 12, 8, true);
+    commands.push("0 0 0 rg");
+    y -= 25;
   };
   function ensureSpace(required: number) {
     if (invoice && y - required < 42) newPage();
@@ -132,7 +139,7 @@ export function createTicketPdf(data: TicketData, logoElement?: HTMLImageElement
     const logoWidth = drawLogo(margin, y - 4, 88, 58);
     const titleX = margin + (logoWidth ? 102 : 0);
     text(data.businessName, titleX, y, 21, true); y -= 20;
-    text(data.branchName ?? "", titleX, y, 9); y -= 13;
+    text(data.branchName ?? "", titleX, y, 9); y -= 13 * fontScale;
     if (data.address) { text(data.address, titleX, y, 8); y -= 11; }
     if (data.phone) { text(`Tel. ${data.phone}`, titleX, y, 8); y -= 11; }
     if (config.header_text) paragraph(config.header_text, margin, 8, 90, 11);
@@ -196,7 +203,7 @@ export function createTicketPdf(data: TicketData, logoElement?: HTMLImageElement
     }
     line(margin, y, page.width - margin, y); y -= 12;
     for (const item of data.items) {
-      for (const part of wrap(item.name, 31)) { text(part, margin, y, 7, true); y -= 9; }
+      for (const part of wrap(item.name, 31)) { text(part, margin, y, 7, true); y -= 9 * fontScale; }
       text(`${item.quantity} x ${money(item.unitPrice)}`, margin, y, 6);
       text(money(item.total), page.width - margin - 76, y, 6); y -= 13;
     }
