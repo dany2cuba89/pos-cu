@@ -200,6 +200,7 @@ export async function printTicket(
     printer.newLine();
     printer.alignCenter();
     printer.println(receiptConfig.footer_text?.trim() || '¡Gracias por su preferencia!');
+    if (isInvoice) printer.println('Documento comercial; no es factura fiscal electrónica.');
     printer.newLine();
 
     // Feed y corte
