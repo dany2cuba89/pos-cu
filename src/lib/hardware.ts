@@ -120,7 +120,7 @@ export function webPrintFallback(data: TicketData): void {
     </main></body></html>`;
   const frame = document.createElement('iframe');
   frame.setAttribute('aria-hidden', 'true');
-  frame.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0;';
+  frame.style.cssText = 'position:fixed;inset:0;width:100vw;height:100vh;border:0;background:#fff;z-index:2147483647;';
   frame.onload = () => {
     frame.contentWindow?.addEventListener('afterprint', () => frame.remove(), { once: true });
     frame.contentWindow?.focus();
