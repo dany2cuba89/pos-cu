@@ -3,26 +3,52 @@ import { supabase } from "@/integrations/supabase/client";
 export const DEFAULT_CURRENCY = "CUP";
 export const CUBA_TIME_ZONE = "America/Havana";
 
-/** Los importes se presentan primero y el código ISO después: 1,250.00 CUP. */
+// Cuba suspended the 2026 autumn clock rollback and stays at UTC-4 until
+// 2027-11-07. Some browser/Node tzdata releases still apply the old UTC-5 rule.
+const EXTENDED_DST_START_UTC = Date.UTC(2026, 10, 1, 4, 0, 0);
+const EXTENDED_DST_END_UTC = Date.UTC(2027, 10, 7, 5, 0, 0);
+const EXTENDED_DST_START_DATE = "2026-11-01";
+const EXTENDED_DST_END_DATE = "2027-11-07";
+
 export const formatCurrency = (value: number, currency = DEFAULT_CURRENCY) => {
   const amount = new Intl.NumberFormat("es-CU", {
     minimumFractionDigits: 0,
     maximumFractionDigits: 2,
   }).format(Number(value) || 0);
-  return `${amount}\u00a0${currency}`;
+  return `${amount}\\u00a0${currency}`;
 };
+
+/** Selects a fixed UTC-4 zone during Cuba's exceptional 2026-27 DST extension. */
+export function getCubaTimeZone(date: Date = new Date()): string {
+  const instant = date.getTime();
+  return instant >= EXTENDED_DST_START_UTC && instant < EXTENDED_DST_END_UTC
+    ? "Etc/GMT+4"
+    : CUBA_TIME_ZONE;
+}
+
+function timeZoneForLocalDate(dateISO: string, time = "00:00"): string {
+  if (dateISO >= EXTENDED_DST_START_DATE && dateISO < EXTENDED_DST_END_DATE) {
+    return "Etc/GMT+4";
+  }
+  if (dateISO === EXTENDED_DST_END_DATE && time < "01:00") {
+    return "Etc/GMT+4";
+  }
+  return CUBA_TIME_ZONE;
+}
 
 function dateParts(date: Date) {
   const parts = new Intl.DateTimeFormat("en-CA", {
-    timeZone: CUBA_TIME_ZONE,
+    timeZone: getCubaTimeZone(date),
     year: "numeric",
     month: "2-digit",
     day: "2-digit",
   }).formatToParts(date);
-  return Object.fromEntries(parts.map((part) => [part.type, part.value]));
+  return Object.fromEntries(parts.filter((part) => part.type !== "literal").map((part) => [part.type, part.value])) as {
+    year: string; month: string; day: string;
+  };
 }
 
-/** Fecha de calendario de Cuba, independiente de la zona horaria del dispositivo. */
+/** Cuba calendar date, independent of the device's configured time zone. */
 export const todayISO = (date = new Date()) => {
   const p = dateParts(date);
   return `${p.year}-${p.month}-${p.day}`;
@@ -34,21 +60,22 @@ export function addCalendarDays(dateISO: string, amount: number): string {
   return date.toISOString().slice(0, 10);
 }
 
-/** Convierte una fecha/hora de pared de Cuba a un instante UTC ISO. */
+/** Converts a Cuba wall-clock date/time into a UTC instant for Supabase. */
 export function cubaLocalDateTimeToISO(dateISO: string, time = "00:00"): string {
   const [year, month, day] = dateISO.split("-").map(Number);
   const [hour, minute] = time.split(":").map(Number);
   const desired = Date.UTC(year, month - 1, day, hour, minute, 0, 0);
+  const zone = timeZoneForLocalDate(dateISO, time);
   let guess = desired;
 
   for (let attempt = 0; attempt < 3; attempt += 1) {
-    const p = new Intl.DateTimeFormat("en-GB", {
-      timeZone: CUBA_TIME_ZONE,
+    const parts = new Intl.DateTimeFormat("en-GB", {
+      timeZone: zone,
       year: "numeric", month: "2-digit", day: "2-digit",
       hour: "2-digit", minute: "2-digit", second: "2-digit",
       hourCycle: "h23",
     }).formatToParts(new Date(guess));
-    const values = Object.fromEntries(p.map((part) => [part.type, Number(part.value)]));
+    const values = Object.fromEntries(parts.filter((part) => part.type !== "literal").map((part) => [part.type, Number(part.value)])) as Record<string, number>;
     const represented = Date.UTC(values.year, values.month - 1, values.day, values.hour, values.minute, values.second);
     guess += desired - represented;
   }
@@ -81,30 +108,45 @@ function parseCubaDate(value: string | Date): Date {
 }
 
 export const formatDateTime = (value: string | Date, options: Intl.DateTimeFormatOptions = {}) => {
+  const date = parseCubaDate(value);
   const usesComponents = ["weekday", "era", "year", "month", "day", "hour", "minute", "second"].some((key) => key in options);
   return new Intl.DateTimeFormat("es-CU", {
     ...(usesComponents ? {} : { dateStyle: "short", timeStyle: "short" }),
-    timeZone: CUBA_TIME_ZONE,
+    timeZone: getCubaTimeZone(date),
     ...options,
-  }).format(parseCubaDate(value));
+  }).format(date);
 };
 
 export const formatDateOnly = (value: string | Date, options: Intl.DateTimeFormatOptions = {}) => {
+  const date = parseCubaDate(value);
   const usesComponents = ["weekday", "era", "year", "month", "day"].some((key) => key in options);
   return new Intl.DateTimeFormat("es-CU", {
     ...(usesComponents ? {} : { dateStyle: "short" }),
-    timeZone: CUBA_TIME_ZONE,
+    timeZone: getCubaTimeZone(date),
     ...options,
-  }).format(parseCubaDate(value));
+  }).format(date);
 };
 
-export const formatTime = (value: string | Date, options: Intl.DateTimeFormatOptions = {}) =>
-  new Intl.DateTimeFormat("es-CU", {
+export const formatTime = (value: string | Date, options: Intl.DateTimeFormatOptions = {}) => {
+  const date = parseCubaDate(value);
+  return new Intl.DateTimeFormat("es-CU", {
     hour: "2-digit",
     minute: "2-digit",
-    timeZone: CUBA_TIME_ZONE,
+    timeZone: getCubaTimeZone(date),
     ...options,
-  }).format(parseCubaDate(value));
+  }).format(date);
+};
+
+/** Value for datetime-local inputs, always expressed as Cuba wall time. */
+export const formatCubaDateTimeInput = (value: Date) => {
+  const parts = new Intl.DateTimeFormat("en-CA", {
+    timeZone: getCubaTimeZone(value),
+    year: "numeric", month: "2-digit", day: "2-digit",
+    hour: "2-digit", minute: "2-digit", hourCycle: "h23",
+  }).formatToParts(value);
+  const p = Object.fromEntries(parts.filter((part) => part.type !== "literal").map((part) => [part.type, part.value]));
+  return `${p.year}-${p.month}-${p.day}T${p.hour}:${p.minute}`;
+};
 
 export const formatDate = formatDateTime;
 
