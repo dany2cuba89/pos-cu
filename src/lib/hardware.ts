@@ -45,9 +45,10 @@ export const hardware: ElectronBridge | null = isElectron()
  * Solo se invoca cuando NO estamos en Electron.
  */
 function escapePrintHtml(value: unknown): string {
-  return String(value ?? '').replace(/[&<>"']/g, (char) => ({
+  const entities: Record<string, string> = {
     '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
-  }[char] ?? char));
+  };
+  return String(value ?? '').replace(/[&<>"']/g, (char) => entities[char] ?? char);
 }
 
 function printMoney(value: number): string {
@@ -98,7 +99,7 @@ export function webPrintFallback(data: TicketData): void {
       @media print{body{padding:0}.paper{max-width:none}.no-print{display:none}}
       ${invoice ? '@page{size:A4;margin:15mm}' : '@page{size:80mm auto;margin:4mm}'}
     </style></head><body><main class="paper">
-      <header><h1>${escapePrintHtml(data.businessName)}</h1>
+      <header>${config.show_logo !== false && config.logo_url ? `<img src="${escapePrintHtml(config.logo_url)}" alt="" style="max-width:90px;max-height:70px;object-fit:contain;margin:0 auto 8px;display:block">` : ''}<h1>${escapePrintHtml(data.businessName)}</h1>
         <div>${escapePrintHtml(data.branchName ?? '')}</div>
         <div class="muted">${header}</div>
       </header>
