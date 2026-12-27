@@ -46,8 +46,8 @@ export default function POS() {
   const [channel, setChannel] = useState<SalesChannel>("pos");
 
   useEffect(() => { if (isRetailBranch && channel !== "pos") setChannel("pos"); }, [isRetailBranch, channel]);
-  useEffect(() => { setActiveCat("all"); setSelectedTableId(null); }, [branchId]);
   const [selectedTableId, setSelectedTableId] = useState<string | null>(null);
+  useEffect(() => { setActiveCat("all"); setSelectedTableId(null); }, [branchId]);
   const [customerId, setCustomerId] = useState<string | null>(null);
   const [customerSearch, setCustomerSearch] = useState("");
   const [customerDropdown, setCustomerDropdown] = useState(false);
