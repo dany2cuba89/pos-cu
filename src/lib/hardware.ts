@@ -145,6 +145,8 @@ export function webPrintFallback(data: TicketData): void {
     </style></head><body><main class="paper ${invoice ? 'invoice' : 'receipt'}">
       <header>${config.show_logo !== false && config.logo_url ? `<img src="${escapePrintHtml(config.logo_url)}" alt="" style="max-width:90px;max-height:70px;object-fit:contain;margin:0 auto 8px;display:block">` : ''}<h1>${escapePrintHtml(data.businessName)}</h1>
         <div>${escapePrintHtml(data.branchName ?? '')}</div>
+        ${data.address ? `<div>${escapePrintHtml(data.address)}</div>` : ''}
+        ${data.phone ? `<div>Tel. ${escapePrintHtml(data.phone)}</div>` : ''}
         <div class="muted">${header}</div>
       </header>
       <div class="doc-title">${invoice ? 'FACTURA COMERCIAL' : 'COMPROBANTE DE PAGO'}</div>
