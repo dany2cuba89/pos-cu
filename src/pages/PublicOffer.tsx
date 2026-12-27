@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useParams } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { Loader2, Search, Store, ImageOff, RefreshCw, MapPin, Package } from "lucide-react";
-import { formatCurrency } from "@/lib/format";
+import { formatCurrency, formatTime } from "@/lib/format";
 
 type OfferProduct = { id: string; name: string; description?: string | null; price: number; image_url?: string | null; stock: number; unit_code?: string | null };
 type OfferCategory = { id: string; name: string; color?: string | null; products: OfferProduct[] };
@@ -112,7 +112,7 @@ export default function PublicOffer() {
             ))}
           </div>}
         <footer className="mt-7 flex flex-col items-center gap-1 border-t pt-4 text-center text-[10px] text-muted-foreground sm:text-xs">
-          {updatedAt && <span>Disponibilidad actualizada {updatedAt.toLocaleTimeString()}</span>}
+          {updatedAt && <span>Disponibilidad actualizada {formatTime(updatedAt)}</span>}
         </footer>
       </section>
     </main>
