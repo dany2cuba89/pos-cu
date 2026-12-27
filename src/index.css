@@ -3051,3 +3051,26 @@
   .g-topbar-date { padding: 0 6px; }
   .g-topbar-network { flex-basis: 34px; width: 34px; min-width: 34px; }
 }
+
+
+/* BARYKA contrast restoration: reduce the washed-out glass effect while preserving the blue brand. */
+:root {
+  --bg-0: #E2EAF7;
+  --bg-1: #EAF1FB;
+  --bg-2: #F4F7FC;
+  --g-surface: rgba(255, 255, 255, 0.80);
+  --g-surface-strong: rgba(255, 255, 255, 0.94);
+  --g-surface-thin: rgba(239, 245, 255, 0.76);
+  --g-border: rgba(105, 137, 190, 0.28);
+  --g-border-soft: rgba(43, 124, 255, 0.18);
+  --g-hairline: rgba(15, 33, 69, 0.10);
+}
+.g-shell-root {
+  background: linear-gradient(180deg, #E7EEF9 0%, #DDE7F5 100%);
+}
+.glass {
+  border-color: var(--g-border);
+}
+.glass-strong {
+  border-color: rgba(105, 137, 190, 0.34);
+}
