@@ -20,7 +20,7 @@ export const queryClient = new QueryClient({
   defaultOptions: {
     queries: {
       gcTime: 1000 * 60 * 60 * 24, // 24 hours (renombrado de cacheTime a gcTime en v5)
-      staleTime: 1000 * 60 * 5, // 5 minutes
+      staleTime: 1000 * 30, // 30 seconds; Realtime invalidation handles immediate cross-client updates
       refetchOnWindowFocus: true,
       refetchOnReconnect: true,
       retry: 3,
