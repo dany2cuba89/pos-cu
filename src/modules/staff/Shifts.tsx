@@ -9,17 +9,22 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from 
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Calendar, Plus, LogIn, LogOut, Clock } from "lucide-react";
 import { toast } from "sonner";
+import { todayISO, addCalendarDays, cubaLocalDateTimeToISO, formatDateTime, formatDateOnly, formatTime } from "@/lib/format";
 
 function toLocalInput(d: Date) {
-  const pad = (n: number) => String(n).padStart(2, "0");
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  const parts = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "America/Havana", year: "numeric", month: "2-digit", day: "2-digit",
+    hour: "2-digit", minute: "2-digit", hourCycle: "h23",
+  }).formatToParts(d);
+  const p = Object.fromEntries(parts.map((part) => [part.type, part.value]));
+  return `${p.year}-${p.month}-${p.day}T${p.hour}:${p.minute}`;
 }
 
 function startOfWeek(d = new Date()) {
-  const x = new Date(d);
-  const day = (x.getDay() + 6) % 7; // Monday = 0
-  x.setHours(0, 0, 0, 0);
-  x.setDate(x.getDate() - day);
+  const [year, month, dayOfMonth] = todayISO(d).split("-").map(Number);
+  const x = new Date(Date.UTC(year, month - 1, dayOfMonth, 12));
+  const day = (x.getUTCDay() + 6) % 7;
+  x.setUTCDate(x.getUTCDate() - day);
   return x;
 }
 
@@ -43,7 +48,7 @@ export default function Shifts() {
 
   const weekEnd = useMemo(() => {
     const d = new Date(weekStart);
-    d.setDate(d.getDate() + 7);
+    d.setUTCDate(d.getUTCDate() + 7);
     return d;
   }, [weekStart]);
 
@@ -64,8 +69,8 @@ export default function Shifts() {
       let q = supabase.from("employee_shifts")
         .select("*, employees(full_name, role)")
         .eq("tenant_id", tenantId!)
-        .gte("scheduled_start", weekStart.toISOString())
-        .lt("scheduled_start", weekEnd.toISOString())
+        .gte("scheduled_start", cubaLocalDateTimeToISO(weekStart.toISOString().slice(0, 10)))
+        .lt("scheduled_start", cubaLocalDateTimeToISO(weekEnd.toISOString().slice(0, 10)))
         .order("scheduled_start");
       if (branchFilter) q = q.eq("branch_id", branchFilter);
       return (await q).data ?? [];
@@ -92,14 +97,14 @@ export default function Shifts() {
 
   const days = Array.from({ length: 7 }, (_, i) => {
     const d = new Date(weekStart);
-    d.setDate(d.getDate() + i);
+    d.setUTCDate(d.getUTCDate() + i);
     return d;
   });
 
   const shiftsByDay = (date: Date) =>
     (shifts ?? []).filter((s: any) => {
       const sd = new Date(s.scheduled_start);
-      return sd.toDateString() === date.toDateString();
+      return todayISO(sd) === date.toISOString().slice(0, 10);
     });
 
   const checkIn = async (shift: any) => {
@@ -129,14 +134,12 @@ export default function Shifts() {
   };
 
   const fmtRange = (start: string, end: string) => {
-    const s = new Date(start), e = new Date(end);
-    const pad = (n: number) => String(n).padStart(2, "0");
-    return `${pad(s.getHours())}:${pad(s.getMinutes())}–${pad(e.getHours())}:${pad(e.getMinutes())}`;
+    return `${formatTime(start)}–${formatTime(end)}`;
   };
 
   const navWeek = (delta: number) => {
     const d = new Date(weekStart);
-    d.setDate(d.getDate() + delta * 7);
+    d.setUTCDate(d.getUTCDate() + delta * 7);
     setWeekStart(d);
   };
 
@@ -209,22 +212,22 @@ export default function Shifts() {
               <button type="button" className="g-btn g-btn-ghost g-btn-sm" onClick={() => navWeek(1)}>Siguiente →</button>
             </div>
             <div className="h-meta text-sm text-ink-500">
-              {weekStart.toLocaleDateString("es-CO", { day: "numeric", month: "short" })} —{" "}
-              {new Date(weekEnd.getTime() - 1).toLocaleDateString("es-CO", { day: "numeric", month: "short", year: "numeric" })}
+              {formatDateOnly(weekStart, { day: "numeric", month: "short" })} —{" "}
+              {formatDateOnly(new Date(weekEnd.getTime() - 86400000), { day: "numeric", month: "short", year: "numeric" })}
             </div>
           </div>
 
           <div className="grid grid-cols-7 gap-2">
             {days.map((d) => {
               const list = shiftsByDay(d);
-              const isToday = d.toDateString() === new Date().toDateString();
+              const isToday = d.toISOString().slice(0, 10) === todayISO();
               return (
                 <div
                   key={d.toISOString()}
                   className={`glass${isToday ? "-strong" : ""} rounded-xl p-2 min-h-[180px]`}
                 >
                   <div className="text-xs font-semibold uppercase tracking-wider text-ink-400 mb-2">
-                    {d.toLocaleDateString("es-CO", { weekday: "short" })}
+                    {formatDateOnly(d, { weekday: "short" })}
                     <span className={`ml-1 ${isToday ? "text-brand-600" : "text-ink-900"}`}>{d.getDate()}</span>
                   </div>
                   <div className="space-y-1.5">
@@ -276,10 +279,10 @@ export default function Shifts() {
                   className={`grid grid-cols-[2fr_1.5fr_1.5fr_1fr_1fr_100px_120px] gap-3 px-4 py-3 items-center hover:bg-white/5 transition-colors${idx < shiftList.length - 1 ? " border-b border-white/10" : ""}`}
                 >
                   <span className="font-medium text-sm text-ink-900">{s.employees?.full_name ?? "—"}</span>
-                  <span className="text-sm tabular-nums text-ink-700">{new Date(s.scheduled_start).toLocaleString("es-CO")}</span>
-                  <span className="text-sm tabular-nums text-ink-700">{new Date(s.scheduled_end).toLocaleString("es-CO")}</span>
-                  <span className="text-sm tabular-nums text-ink-500">{s.check_in ? new Date(s.check_in).toLocaleTimeString("es-CO") : "—"}</span>
-                  <span className="text-sm tabular-nums text-ink-500">{s.check_out ? new Date(s.check_out).toLocaleTimeString("es-CO") : "—"}</span>
+                  <span className="text-sm tabular-nums text-ink-700">{formatDateTime(s.scheduled_start)}</span>
+                  <span className="text-sm tabular-nums text-ink-700">{formatDateTime(s.scheduled_end)}</span>
+                  <span className="text-sm tabular-nums text-ink-500">{s.check_in ? formatTime(s.check_in) : "—"}</span>
+                  <span className="text-sm tabular-nums text-ink-500">{s.check_out ? formatTime(s.check_out) : "—"}</span>
                   <span className={st.pill}>{st.label}</span>
                   <div className="flex gap-1 justify-end">
                     {!s.check_in && (
@@ -332,7 +335,7 @@ export default function Shifts() {
                 key={a.id}
                 className={`grid grid-cols-[2fr_2fr_120px] gap-3 px-4 py-3 items-center hover:bg-white/5 transition-colors${idx < attendanceList.length - 1 ? " border-b border-white/10" : ""}`}
               >
-                <span className="text-sm tabular-nums text-ink-500">{new Date(a.created_at).toLocaleString("es-CO")}</span>
+                <span className="text-sm tabular-nums text-ink-500">{formatDateTime(a.created_at)}</span>
                 <span className="font-medium text-sm text-ink-900">{a.employees?.full_name ?? "—"}</span>
                 <span>
                   {a.type === "check_in"
@@ -371,7 +374,9 @@ function ShiftForm({
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!form.employee_id || !form.branch_id) return toast.error("Empleado y sucursal son obligatorios");
-    if (new Date(form.scheduled_end) <= new Date(form.scheduled_start)) {
+    const startAt = cubaLocalDateTimeToISO(form.scheduled_start.slice(0, 10), form.scheduled_start.slice(11, 16));
+    const endAt = cubaLocalDateTimeToISO(form.scheduled_end.slice(0, 10), form.scheduled_end.slice(11, 16));
+    if (endAt <= startAt) {
       return toast.error("El fin debe ser posterior al inicio");
     }
     setSaving(true);
@@ -379,8 +384,8 @@ function ShiftForm({
       tenant_id: tenantId,
       employee_id: form.employee_id,
       branch_id: form.branch_id,
-      scheduled_start: new Date(form.scheduled_start).toISOString(),
-      scheduled_end: new Date(form.scheduled_end).toISOString(),
+      scheduled_start: startAt,
+      scheduled_end: endAt,
       status: "scheduled",
     });
     setSaving(false);
