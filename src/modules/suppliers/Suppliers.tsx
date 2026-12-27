@@ -14,7 +14,7 @@ import {
   Table, TableBody, TableCell, TableHead, TableHeader, TableRow,
 } from "@/components/ui/table";
 import { Truck, Plus, Pencil, Trash2, Search, ShoppingBag, CheckCircle2 } from "lucide-react";
-import { formatCurrency } from "@/lib/format";
+import { formatCurrency, formatDateOnly } from "@/lib/format";
 import { toast } from "sonner";
 
 type Supplier = { id: string; name: string; tax_id: string | null; contact_name: string | null; phone: string | null; email: string | null; payment_terms: string | null; notes: string | null; status: string };
@@ -315,7 +315,7 @@ export default function Suppliers() {
                 key={o.id}
                 className={`grid grid-cols-[1fr_2fr_100px_2fr_120px_100px] gap-3 px-4 py-3 items-center hover:bg-white/5 transition-colors${idx < orders.length - 1 ? " border-b border-white/10" : ""}`}
               >
-                <span className="text-sm tabular-nums text-ink-500">{new Date(o.created_at).toLocaleDateString("es-CO")}</span>
+                <span className="text-sm tabular-nums text-ink-500">{formatDateOnly(o.created_at)}</span>
                 <span className="font-medium text-sm text-ink-900">{o.suppliers?.name ?? "Sin proveedor"}</span>
                 <span>
                   {o.status === "received" && <span className="g-pill g-pill-ok">Recibida</span>}
