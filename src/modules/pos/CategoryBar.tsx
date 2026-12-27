@@ -1,4 +1,3 @@
-import { ScrollArea, ScrollBar } from "@/components/ui/scroll-area";
 import { cn } from "@/lib/utils";
 
 interface Category { id: string; name: string; color: string | null }
@@ -12,13 +11,13 @@ interface CategoryBarProps {
 
 export function CategoryBar({ categories, active, onChange, productCount }: CategoryBarProps) {
   return (
-    <ScrollArea className="w-full shrink-0">
-      <div className="flex gap-2 py-1">
+    <div className="w-full max-h-[104px] overflow-y-auto overscroll-contain py-2 pr-1">
+      <div className="flex flex-wrap items-center gap-2">
         <button
           type="button"
           onClick={() => onChange("all")}
           className={cn(
-            "g-pill g-pill-h28 transition-all",
+            "g-pill g-pill-h28 min-h-8 px-3 text-[12px] transition-all",
             active === "all" ? "g-pill-brand" : "g-pill-ghost"
           )}
         >
@@ -34,7 +33,7 @@ export function CategoryBar({ categories, active, onChange, productCount }: Cate
             type="button"
             onClick={() => onChange(c.id)}
             className={cn(
-              "g-pill g-pill-h28 transition-all",
+              "g-pill g-pill-h28 min-h-8 px-3 text-[12px] transition-all",
               active === c.id ? "g-pill-brand" : "g-pill-ghost"
             )}
           >
@@ -42,7 +41,6 @@ export function CategoryBar({ categories, active, onChange, productCount }: Cate
           </button>
         ))}
       </div>
-      <ScrollBar orientation="horizontal" />
-    </ScrollArea>
+    </div>
   );
 }
