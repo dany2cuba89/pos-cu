@@ -56,12 +56,42 @@ export default function Onboarding() {
           .select("tenant_id, branch_id, role, tenants(name)")
           .eq("user_id", user.id);
 
-        if (myRoles && myRoles.length > 0) {
-          if (myRoles.length === 1) {
-            await enterTenant(myRoles[0].tenant_id, myRoles[0].branch_id);
-            return;
+        // user_roles contains one row per role, not one row per business.
+        // Collapse role rows belonging to the same tenant so a user with
+        // super_admin + owner in one business is not asked to choose between roles.
+        const tenantGroups = new Map<string, {
+          tenant_id: string;
+          branch_id: string | null;
+          role: string;
+          tenants: { name: string } | null;
+        }>();
+
+        for (const row of myRoles ?? []) {
+          if (!row.tenant_id) continue;
+          const existing = tenantGroups.get(row.tenant_id);
+          if (!existing) {
+            tenantGroups.set(row.tenant_id, {
+              tenant_id: row.tenant_id,
+              branch_id: row.branch_id,
+              role: row.role,
+              tenants: row.tenants as { name: string } | null,
+            });
+          } else {
+            if (!existing.role.split(", ").includes(row.role)) {
+              existing.role = `${existing.role}, ${row.role}`;
+            }
+            // A null branch_id grants access across all branches.
+            if (row.branch_id === null) existing.branch_id = null;
           }
-          setTenantOptions(myRoles as any);
+        }
+
+        const uniqueTenants = Array.from(tenantGroups.values());
+        if (uniqueTenants.length === 1) {
+          await enterTenant(uniqueTenants[0].tenant_id, uniqueTenants[0].branch_id);
+          return;
+        }
+        if (uniqueTenants.length > 1) {
+          setTenantOptions(uniqueTenants);
           setChecking(false);
           return;
         }
