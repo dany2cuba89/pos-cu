@@ -68,9 +68,13 @@ export function PaymentDialog({ open, onOpenChange, total, tenantId, submitting,
   const cashReceivedNum = Math.max(0, Number(cashReceived) || 0);
   const splitTotal = cashPartNum + transferPartNum;
   const splitValid = Math.abs(splitTotal - grandTotal) <= 0.01;
-  const insufficient = mixed
-    ? !splitValid || cashReceivedNum < cashPartNum
-    : method === "cash" && tenderedNum < grandTotal;
+  // Cada método individual liquida el total completo; solo efectivo exige
+  // validar el efectivo entregado. Los métodos electrónicos no dependen del
+  // valor residual del teclado numérico.
+  const canConfirm = mixed
+    ? splitValid && cashReceivedNum >= cashPartNum && splitTotal > 0
+    : grandTotal >= 0 && (method !== "cash" || tenderedNum >= grandTotal);
+  const insufficient = !canConfirm;
   const change = mixed
     ? Math.max(0, cashReceivedNum - cashPartNum)
     : method === "cash" ? Math.max(0, tenderedNum - grandTotal) : 0;
@@ -151,7 +155,12 @@ export function PaymentDialog({ open, onOpenChange, total, tenantId, submitting,
                   const active = !mixed && method === m.id;
                   return (
                     <button key={m.id} type="button" disabled={mixed}
-                      onClick={() => { setMethod(m.id); if (m.id !== "cash") setTendered(String(Math.round(grandTotal))); }}
+                      onClick={() => {
+                        setMethod(m.id);
+                        setMixed(false);
+                        setTendered(String(Math.ceil(grandTotal)));
+                        setCashReceived(String(Math.ceil(grandTotal)));
+                      }}
                       className={cn("flex flex-col items-center justify-center gap-2 min-h-16 sm:h-20 rounded-xl border-2 transition-all active:scale-95",
                         active ? "border-[var(--brand-600)] glass-strong text-[var(--ink-900)] shadow-md"
                           : "border-[var(--g-hairline)] glass text-[var(--ink-500)] hover:border-[var(--brand-600)]/40",
@@ -235,13 +244,13 @@ export function PaymentDialog({ open, onOpenChange, total, tenantId, submitting,
                 <div className="glass rounded-xl px-4 py-3 flex items-center justify-between">
                   <span className="h-label uppercase tracking-wider">Cambio</span>
                   <span className={cn("h-num text-xl", insufficient ? "text-[var(--g-bad)]" : "text-[var(--g-ok)]")}>
-                    {insufficient ? (mixed ? "Revisa los importes" : "Faltan " + formatCurrency(grandTotal - tenderedNum)) : formatCurrency(change)}
+                    {insufficient ? (mixed ? "Revisa los importes" : "Faltan " + formatCurrency(Math.max(0, grandTotal - tenderedNum))) : formatCurrency(change)}
                   </span>
                 </div>
               )}
             </div>
             <button type="button" className="g-btn g-btn-primary g-btn-touch w-full text-lg font-black shadow-lg mt-2"
-              disabled={submitting || insufficient || (mixed && (cashPartNum + transferPartNum <= 0))}
+              disabled={submitting || !canConfirm}
               onClick={confirmPayment}>
               {submitting ? <Loader2 className="h-5 w-5 animate-spin" /> : <>PAGAR {formatCurrency(grandTotal)}</>}
             </button>
