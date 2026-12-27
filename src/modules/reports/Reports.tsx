@@ -4,15 +4,15 @@ import { supabase } from "@/integrations/supabase/client";
 import { useTenantContext } from "@/hooks/useTenantContext";
 import { Input } from "@/components/ui/input";
 import { PageHeader } from "@/components/shared/PageHeader";
-import { formatCurrency } from "@/lib/format";
+import { formatCurrency, todayISO, addCalendarDays, cubaLocalDateTimeToISO, formatDateOnly } from "@/lib/format";
 import { TrendingUp, Receipt, ShoppingBag, Package, Download, Calendar } from "lucide-react";
 import { toast } from "sonner";
 
 export default function Reports() {
   const { tenantId, branches, memberships } = useTenantContext();
   const [reportBranchId, setReportBranchId] = useState("all");
-  const [dateFrom, setDateFrom] = useState(new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10));
-  const [dateTo, setDateTo] = useState(new Date().toISOString().slice(0, 10));
+  const [dateFrom, setDateFrom] = useState(addCalendarDays(todayISO(), -7));
+  const [dateTo, setDateTo] = useState(todayISO());
 
   const accessibleBranches = branches.filter((branch) =>
     memberships.some((membership: any) =>
@@ -28,20 +28,18 @@ export default function Reports() {
     queryKey: ["reports-advanced", tenantId, queryBranchIds.join(","), dateFrom, dateTo],
     enabled: !!tenantId && queryBranchIds.length > 0,
     queryFn: async () => {
-      const from = new Date(dateFrom);
-      from.setHours(0, 0, 0, 0);
-      const to = new Date(dateTo);
-      to.setHours(23, 59, 59, 999);
+      const from = cubaLocalDateTimeToISO(dateFrom);
+      const toExclusive = cubaLocalDateTimeToISO(addCalendarDays(dateTo, 1));
 
       const [salesRes, itemsRes, paymentsRes, cashRes, stocksRes] = await Promise.all([
         supabase.from("sales").select("id, branch_id, total, tax_total, created_at, channel, branches(name)").in("branch_id", queryBranchIds)
-          .eq("status", "completed").gte("created_at", from.toISOString()).lte("created_at", to.toISOString()),
+          .eq("status", "completed").gte("created_at", from).lte("created_at", toExclusive),
         supabase.from("sale_items").select("product_name, quantity, line_total, sales!inner(branch_id, created_at, status)")
-          .in("sales.branch_id", queryBranchIds).eq("sales.status", "completed").gte("sales.created_at", from.toISOString()).lte("sales.created_at", to.toISOString()),
+          .in("sales.branch_id", queryBranchIds).eq("sales.status", "completed").gte("sales.created_at", from).lte("sales.created_at", toExclusive),
         supabase.from("payments").select("method, amount, sales!inner(branch_id, created_at, status)")
-          .in("sales.branch_id", queryBranchIds).eq("sales.status", "completed").gte("sales.created_at", from.toISOString()).lte("sales.created_at", to.toISOString()),
+          .in("sales.branch_id", queryBranchIds).eq("sales.status", "completed").gte("sales.created_at", from).lte("sales.created_at", toExclusive),
         supabase.from("cash_sessions").select("branch_id, status, opened_at, total_cash, total_card, total_transfer, total_qr, total_in, total_out, difference")
-          .in("branch_id", queryBranchIds).gte("opened_at", from.toISOString()).lte("opened_at", to.toISOString()),
+          .in("branch_id", queryBranchIds).gte("opened_at", from).lte("opened_at", toExclusive),
         supabase.from("inventory_stocks").select("branch_id, quantity, products(min_stock, status)")
           .in("branch_id", queryBranchIds),
       ]);
@@ -57,7 +55,7 @@ export default function Reports() {
 
       const byDay: Record<string, { date: string; total: number; tickets: number }> = {};
       sales.forEach((s) => {
-        const d = new Date(s.created_at).toISOString().slice(0, 10);
+        const d = todayISO(new Date(s.created_at));
         if (!byDay[d]) byDay[d] = { date: d, total: 0, tickets: 0 };
         byDay[d].total += Number(s.total);
         byDay[d].tickets += 1;
@@ -315,7 +313,7 @@ export default function Reports() {
             {(data?.days ?? []).map((d) => (
               <div key={d.date} className="grid grid-cols-[1fr_80px_110px] items-center px-5 py-3 text-sm hover:bg-white/5 transition-colors">
                 <div className="font-medium text-ink-900">
-                  {new Date(d.date).toLocaleDateString("es-CO", { weekday: "short", day: "numeric", month: "short" })}
+                  {formatDateOnly(cubaLocalDateTimeToISO(d.date), { weekday: "short", day: "numeric", month: "short" })}
                 </div>
                 <div className="text-right tabular-nums text-ink-500">{d.tickets}</div>
                 <div className="text-right tabular-nums font-bold text-ink-900">{formatCurrency(d.total)}</div>
