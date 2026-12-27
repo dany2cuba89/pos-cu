@@ -81,7 +81,7 @@ export default function Delivery() {
     refetchInterval: 20000,
   });
 
-  const { data: couriers } = useQuery({
+  const { data: messengers } = useQuery({
     queryKey: ["couriers", tenantId],
     enabled: !!tenantId,
     queryFn: async () => {
@@ -219,7 +219,7 @@ export default function Delivery() {
     }
   };
 
-  const updateStatus = async (id: string, status: DeliveryStatus, courier_id?: string | null) => {
+  const updateStatus = async (id: string, status: DeliveryStatus, messenger_id?: string | null) => {
     const { error } = await supabase.rpc("update_delivery_status", {
       _order_id: id,
       _status: status,
