@@ -8,6 +8,7 @@
 import { ipcMain, BrowserWindow } from 'electron';
 import type { TicketData, PrintResult, PrinterConfig } from '../types.js';
 import { IPC_HANDLERS, DEFAULT_SETTINGS } from '../types.js';
+import { getCubaTimeZone } from '../../src/lib/cubaTimeZone.js';
 
 // Importamos de forma lazy para que el app arranque aunque la impresora no esté conectada
 let ThermalPrinter: any;
@@ -58,7 +59,7 @@ async function createPrinterInstance(config: PrinterConfig): Promise<any> {
 }
 
 function formatCurrency(amount: number): string {
-  return `${new Intl.NumberFormat("es-CU", { minimumFractionDigits: 0, maximumFractionDigits: 2 }).format(Number(amount) || 0)} CUP`;
+  return `${new Intl.NumberFormat("es-CU", { minimumFractionDigits: 0, maximumFractionDigits: 2 }).format(Number(amount) || 0)} CUP`;
 }
 
 function padLine(left: string, right: string, width: number): string {
@@ -78,7 +79,7 @@ export async function printTicket(
     const separator = '─'.repeat(width);
     const date = data.date ? new Date(data.date) : new Date();
     const dateStr = date.toLocaleDateString('es-CU', {
-      timeZone: 'America/Havana',
+      timeZone: getCubaTimeZone(date),
       year: 'numeric',
       month: '2-digit',
       day: '2-digit',
