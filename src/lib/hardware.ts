@@ -100,16 +100,16 @@ export function webPrintFallback(data: TicketData): void {
       .paper{--receipt-font-size:${receiptFontSize}}
       .receipt{width:72mm;padding:0 2mm;font-size:var(--receipt-font-size);color:#171717}
       .receipt header{padding:0 0 8px;margin:0 0 8px;border-bottom:1px dashed #777}
-      .receipt header h1{font-size:14px;letter-spacing:.3px}
-      .receipt .doc-title{font-size:11px;letter-spacing:.8px;margin:8px 0}
-      .receipt .meta{font-size:9px;padding:5px 0}
-      .receipt table{font-size:10px;margin:8px 0}
+      .receipt header h1{font-size:1.4em;letter-spacing:.3px}
+      .receipt .doc-title{font-size:1.1em;letter-spacing:.8px;margin:8px 0}
+      .receipt .meta{font-size:.9em;padding:5px 0}
+      .receipt table{font-size:1em;margin:8px 0}
       .receipt th,.receipt td{padding:4px 2px;border-bottom:1px dashed #ccc}
-      .receipt .customer{border:0;border-top:1px dashed #aaa;border-bottom:1px dashed #aaa;padding:6px 0;margin:8px 0;font-size:9px}
+      .receipt .customer{border:0;border-top:1px dashed #aaa;border-bottom:1px dashed #aaa;padding:6px 0;margin:8px 0;font-size:.9em}
       .receipt .totals{max-width:none;margin:8px 0}
-      .receipt .grand{font-size:14px;border-top:1px solid #111}
-      .receipt .payments{font-size:9px}
-      .receipt .footer{font-size:9px;border-top:1px dashed #777;margin-top:10px;padding-top:8px}
+      .receipt .grand{font-size:1.4em;border-top:1px solid #111}
+      .receipt .payments{font-size:.9em}
+      .receipt .footer{font-size:.9em;border-top:1px dashed #777;margin-top:10px;padding-top:8px}
       .invoice{max-width:180mm;color:#17212b;font-size:11px}
       .invoice header{text-align:left;border:0;border-top:6px solid #183b4e;padding:20px 0 18px;margin-bottom:22px;border-bottom:1px solid #d8e0e5;min-height:104px}
       .invoice header img{float:left!important;margin:0 22px 12px 0!important;max-width:112px!important;max-height:82px!important}
