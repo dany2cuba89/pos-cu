@@ -90,6 +90,14 @@ export default function Reports() {
         id: string; name: string; sessions: number; open: number;
         cash: number; card: number; transfer: number; qr: number; cashIn: number; cashOut: number; difference: number;
       }> = {};
+      // Keep every selected branch visible, including branches with no cash activity.
+      queryBranchIds.forEach((id) => {
+        cashByBranch[id] = {
+          id,
+          name: accessibleBranches.find((branch) => branch.id === id)?.name ?? "Sucursal",
+          sessions: 0, open: 0, cash: 0, card: 0, transfer: 0, qr: 0, cashIn: 0, cashOut: 0, difference: 0,
+        };
+      });
       cashSessions.forEach((session: any) => {
         const id = session.branch_id;
         if (!cashByBranch[id]) cashByBranch[id] = {
