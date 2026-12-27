@@ -87,7 +87,10 @@ export async function printTicket(
       minute: '2-digit',
     });
 
-    // ── Encabezado ──────────────────────────────────────────────────────────
+    const receiptConfig = data.receiptConfig ?? {};
+    const isInvoice = data.documentType === 'invoice';
+
+    // ── Encabezado configurable ─────────────────────────────────────────────
     printer.alignCenter();
     printer.bold(true);
     printer.setTextSize(1, 1);
@@ -98,13 +101,25 @@ export async function printTicket(
     if (data.branchName) printer.println(data.branchName);
     if (data.address) printer.println(data.address);
     if (data.phone) printer.println(`Tel: ${data.phone}`);
+    if (receiptConfig.header_text?.trim()) {
+      for (const line of receiptConfig.header_text.split(/\r?\n/)) printer.println(line);
+    }
 
     printer.drawLine();
+    printer.alignCenter();
+    printer.bold(true);
+    printer.println(isInvoice ? 'FACTURA COMERCIAL' : 'COMPROBANTE DE PAGO');
+    printer.bold(false);
     printer.alignLeft();
     printer.println(
-      padLine(`Ticket #${data.ticketNumber}`, `${dateStr} ${timeStr}`, width)
+      padLine(`No. ${data.ticketNumber}`, `${dateStr} ${timeStr}`, width)
     );
-    if (data.customerName) printer.println(`Cliente: ${data.customerName}`);
+    if (receiptConfig.show_customer_info !== false && data.customerName) {
+      printer.println(`Cliente: ${data.customerName}`);
+      if (data.customerDocument) printer.println(`NIT/Documento: ${data.customerDocument}`);
+      if (data.customerAddress) printer.println(`Dirección: ${data.customerAddress}`);
+      if (data.customerEmail) printer.println(`Correo: ${data.customerEmail}`);
+    }
     printer.drawLine();
 
     // ── Items ────────────────────────────────────────────────────────────────
@@ -132,7 +147,7 @@ export async function printTicket(
     if (data.discountTotal > 0) {
       printer.println(padLine('Descuento', `-${formatCurrency(data.discountTotal)}`, width));
     }
-    if (data.taxTotal > 0) {
+    if (receiptConfig.show_tax_details !== false && data.taxTotal > 0) {
       printer.println(padLine('IVA', formatCurrency(data.taxTotal), width));
     }
     if (data.tipAmount > 0) {
@@ -184,7 +199,8 @@ export async function printTicket(
     // ── Pie ──────────────────────────────────────────────────────────────────
     printer.newLine();
     printer.alignCenter();
-    printer.println('¡Gracias por su preferencia!');
+    printer.println(receiptConfig.footer_text?.trim() || '¡Gracias por su preferencia!');
+    if (isInvoice) printer.println('Documento comercial; no es factura fiscal electrónica.');
     printer.newLine();
 
     // Feed y corte

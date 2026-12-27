@@ -188,7 +188,7 @@ export default function POS() {
     enabled: !!tenantId,
     queryFn: async () => {
       const { data } = await supabase.from("customers")
-        .select("id, name, phone, document_number, loyalty_points")
+        .select("id, name, phone, email, document_number, address, customer_type, loyalty_points")
         .eq("tenant_id", tenantId!)
         .order("name");
       return data ?? [];
@@ -430,7 +430,14 @@ export default function POS() {
           const receiptConfig = (tenant?.receipt_config as Record<string, any>) ?? {};
           await printTicket({
             ticketNumber: sale?.ticket_number ?? saleId.slice(0, 8),
-            businessName: tenant?.name ?? "POSS360T",
+            documentType: selectedCustomer?.customer_type === "company" ? "invoice" : "receipt",
+            customerType: selectedCustomer?.customer_type === "company" ? "company" : "individual",
+            customerName: selectedCustomer?.name,
+            customerDocument: selectedCustomer?.document_number ?? undefined,
+            customerAddress: selectedCustomer?.address ?? undefined,
+            customerEmail: selectedCustomer?.email ?? undefined,
+            receiptConfig,
+            businessName: tenant?.name ?? "BARYKA",
             branchName,
             items: lines.map((line) => ({
               name: line.product.name,
@@ -444,7 +451,6 @@ export default function POS() {
             tipAmount: Number(sale?.tip_amount ?? tipAmount),
             total: Number(sale?.total ?? payableTotal),
             payments: payments.map((payment) => ({ method: payment.method, amount: payment.amount })),
-            notes: receiptConfig.footer_text || undefined,
             date: new Date().toISOString(),
           });
           if (payments.some(payment => payment.method === "cash")) await openDrawer();
@@ -730,6 +736,47 @@ export default function POS() {
                 </>
               )}
             </div>
+          </div>
+
+          {/* Selector de cliente móvil: permite emitir facturas a empresas desde el POS móvil */}
+          <div className="relative px-3 pb-2 sm:hidden shrink-0">
+            {selectedCustomer ? (
+              <div className="flex items-center justify-between gap-2 rounded-lg border border-primary/30 bg-primary/10 px-3 py-2 text-sm text-primary">
+                <span className="min-w-0 truncate font-medium">
+                  <UserRound className="mr-1 inline h-3.5 w-3.5" />
+                  {selectedCustomer.name}
+                  {selectedCustomer.customer_type === "company" && <span className="ml-2 rounded bg-primary/15 px-1.5 py-0.5 text-[10px] font-bold">EMPRESA</span>}
+                </span>
+                <button type="button" aria-label="Limpiar cliente" onClick={() => { setCustomerId(null); setCustomerSearch(""); }}>
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+            ) : (
+              <>
+                <UserRound className="absolute left-6 top-2.5 h-4 w-4 text-muted-foreground" />
+                <input
+                  type="text"
+                  placeholder="Asociar cliente (opcional)…"
+                  value={customerSearch}
+                  onChange={(e) => { setCustomerSearch(e.target.value); setCustomerDropdown(true); }}
+                  onFocus={() => setCustomerDropdown(true)}
+                  onBlur={() => setTimeout(() => setCustomerDropdown(false), 200)}
+                  className="h-9 w-full rounded-lg border border-border bg-card pl-9 pr-3 text-sm focus:outline-none focus:ring-1 focus:ring-primary/40"
+                />
+                {customerDropdown && filteredCustomers.length > 0 && (
+                  <div className="absolute left-3 right-3 top-full z-50 mt-1 max-h-52 overflow-y-auto rounded-xl border bg-popover shadow-xl">
+                    {filteredCustomers.slice(0, 10).map((c) => (
+                      <button key={c.id} type="button"
+                        onMouseDown={() => { setCustomerId(c.id); setCustomerSearch(""); setCustomerDropdown(false); }}
+                        className="flex w-full items-center justify-between gap-2 px-3 py-2 text-left hover:bg-muted">
+                        <span className="min-w-0 truncate text-sm font-medium">{c.name}</span>
+                        {c.customer_type === "company" && <span className="shrink-0 rounded bg-primary/10 px-1.5 py-0.5 text-[10px] font-bold text-primary">EMPRESA</span>}
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </>
+            )}
           </div>
 
           {/* Category chips */}

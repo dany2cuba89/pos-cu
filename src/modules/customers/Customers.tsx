@@ -17,13 +17,14 @@ type Customer = {
   email: string | null;
   document_number: string | null;
   address?: string | null;
+  customer_type?: "individual" | "company";
   loyalty_points?: number | null;
   created_at: string;
 };
 
-type FormData = { name: string; phone: string; email: string; document_number: string; address: string };
+type FormData = { name: string; phone: string; email: string; document_number: string; address: string; customer_type: "individual" | "company" };
 
-const empty: FormData = { name: "", phone: "", email: "", document_number: "", address: "" };
+const empty: FormData = { name: "", phone: "", email: "", document_number: "", address: "", customer_type: "individual" };
 
 export default function Customers() {
   const { tenantId } = useTenantContext();
@@ -52,6 +53,7 @@ export default function Customers() {
         email: f.email.trim() || null,
         document_number: f.document_number.trim() || null,
         address: f.address.trim() || null,
+        customer_type: f.customer_type,
       };
       if (editing) {
         const { error } = await supabase.from("customers").update(payload).eq("id", editing.id);
@@ -86,7 +88,7 @@ export default function Customers() {
   const openCreate = () => { setEditing(null); setForm(empty); setOpen(true); };
   const openEdit = (c: Customer) => {
     setEditing(c);
-    setForm({ name: c.name, phone: c.phone ?? "", email: c.email ?? "", document_number: c.document_number ?? "", address: (c as any).address ?? "" });
+    setForm({ name: c.name, phone: c.phone ?? "", email: c.email ?? "", document_number: c.document_number ?? "", address: c.address ?? "", customer_type: (c as any).customer_type === "company" ? "company" : "individual" });
     setOpen(true);
   };
 
@@ -159,7 +161,10 @@ export default function Customers() {
               key={c.id}
               className={`grid grid-cols-[2fr_1fr_2fr_2fr_100px_72px] gap-3 px-4 py-3 items-center hover:bg-white/5 transition-colors${idx < filtered.length - 1 ? " border-b border-white/10" : ""}`}
             >
-              <span className="font-medium text-sm text-ink-900">{c.name}</span>
+              <span className="font-medium text-sm text-ink-900">
+                {c.name}
+                {c.customer_type === "company" && <span className="ml-2 rounded bg-primary/10 px-1.5 py-0.5 text-[10px] font-bold text-primary">EMPRESA</span>}
+              </span>
 
               <span className="text-sm tabular-nums text-ink-500">
                 {c.document_number ?? "—"}
@@ -221,12 +226,24 @@ export default function Customers() {
           </DialogHeader>
           <div className="space-y-4 pt-2">
             <div className="space-y-1.5">
-              <Label>Nombre *</Label>
+              <Label>Tipo de cliente *</Label>
+              <select
+                className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
+                value={form.customer_type}
+                onChange={(e) => setForm((f) => ({ ...f, customer_type: e.target.value as FormData["customer_type"] }))}
+              >
+                <option value="individual">Persona / consumidor</option>
+                <option value="company">Empresa</option>
+              </select>
+              <p className="h-meta">Las ventas a empresas se imprimirán como factura comercial; las demás, como comprobante pequeño.</p>
+            </div>
+            <div className="space-y-1.5">
+              <Label>{form.customer_type === "company" ? "Razón social *" : "Nombre *"}</Label>
               <Input value={form.name} onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))} placeholder="Nombre completo o razón social" />
             </div>
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-1.5">
-                <Label>NIT / CC</Label>
+                <Label>{form.customer_type === "company" ? "NIT" : "Documento / CI"}</Label>
                 <Input value={form.document_number} onChange={(e) => setForm((f) => ({ ...f, document_number: e.target.value }))} placeholder="123456789" />
               </div>
               <div className="space-y-1.5">
