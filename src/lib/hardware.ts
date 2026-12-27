@@ -80,6 +80,7 @@ export function webPrintFallback(data: TicketData): void {
     </section>` : '';
   const header = escapePrintHtml(config.header_text ?? '').replace(/\r?\n/g, '<br>');
   const footer = escapePrintHtml(config.footer_text?.trim() || '¡Gracias por su compra!');
+  const receiptFontSize = ({ small: '10px', medium: '11px', large: '12px' } as Record<string, string>)[config.font_size ?? 'small'] ?? '10px';
   const html = `<!doctype html><html lang="es"><head><meta charset="utf-8">
     <title>${invoice ? 'Factura comercial' : 'Comprobante de pago'} #${escapePrintHtml(data.ticketNumber)}</title>
     <style>
@@ -96,11 +97,56 @@ export function webPrintFallback(data: TicketData): void {
       .grand{font-size:16px;font-weight:700;border-top:2px solid #111;margin-top:6px;padding-top:8px}
       .payments{border-top:1px dashed #888;padding-top:8px}.footer{text-align:center;white-space:pre-line;border-top:1px dashed #999;margin-top:18px;padding-top:12px;color:#444}
       .legal{font-size:9px;color:#666;text-align:center;margin-top:10px}
+      .paper{--receipt-font-size:${receiptFontSize}}
+      .receipt{width:72mm;padding:0 2mm;font-size:var(--receipt-font-size);color:#171717}
+      .receipt header{padding:0 0 8px;margin:0 0 8px;border-bottom:1px dashed #777}
+      .receipt header h1{font-size:1.4em;letter-spacing:.3px}
+      .receipt .doc-title{font-size:1.1em;letter-spacing:.8px;margin:8px 0}
+      .receipt .meta{font-size:.9em;padding:5px 0}
+      .receipt table{font-size:1em;margin:8px 0}
+      .receipt th,.receipt td{padding:4px 2px;border-bottom:1px dashed #ccc}
+      .receipt .customer{border:0;border-top:1px dashed #aaa;border-bottom:1px dashed #aaa;padding:6px 0;margin:8px 0;font-size:.9em}
+      .receipt .totals{max-width:none;margin:8px 0}
+      .receipt .grand{font-size:1.4em;border-top:1px solid #111}
+      .receipt .payments{font-size:.9em}
+      .receipt .footer{font-size:.9em;border-top:1px dashed #777;margin-top:10px;padding-top:8px}
+      .invoice{max-width:180mm;color:#17212b;font-size:11px}
+      .invoice header{text-align:left;border:0;border-top:6px solid #183b4e;padding:20px 0 18px;margin-bottom:22px;border-bottom:1px solid #d8e0e5;min-height:104px}
+      .invoice header img{float:left!important;margin:0 22px 12px 0!important;max-width:112px!important;max-height:82px!important}
+      .invoice header h1{font-size:25px;letter-spacing:-.5px;color:#183b4e;text-transform:none;margin:0 0 7px}
+      .invoice header>div{font-size:11px;color:#536572;line-height:1.55}
+      .invoice .doc-title{text-align:left;font-size:22px;letter-spacing:1.2px;color:#183b4e;margin:22px 0 12px}
+      .invoice .meta{border:0;background:#f1f5f7;padding:12px 14px;border-radius:6px;font-size:11px;color:#435563}
+      .invoice .meta strong{color:#183b4e;font-size:13px}
+      .invoice .customer{background:#f7f9fa;border:1px solid #dce4e8;border-left:4px solid #2d7880;border-radius:5px;padding:14px 16px;margin:18px 0;line-height:1.7;font-size:11px}
+      .invoice .customer strong{display:block;color:#183b4e;font-size:14px;margin-bottom:3px}
+      .invoice table{margin:20px 0 18px;font-size:11px}
+      .invoice th{background:#183b4e;color:#fff;padding:11px 9px;font-size:9px;letter-spacing:.8px;border:0}
+      .invoice td{padding:11px 9px;border-bottom:1px solid #e2e8eb}
+      .invoice tbody tr:nth-child(even){background:#f7f9fa}
+      .invoice small{font-size:10px;color:#667782}
+      .invoice .totals{max-width:310px;margin:20px 0 20px auto}
+      .invoice .pair{padding:7px 2px;color:#52616b}
+      .invoice .grand{font-size:18px;color:#183b4e;border-top:2px solid #183b4e;margin-top:8px;padding-top:12px}
+      .invoice .payments{border:1px solid #dce4e8;border-radius:5px;padding:12px 14px;margin-top:20px}
+      .invoice .payments>strong{display:block;color:#183b4e;margin-bottom:7px}
+      .invoice .footer{text-align:left;border-top:1px solid #dce4e8;color:#52616b;font-size:10px;margin-top:28px;padding-top:12px}
+      .invoice .legal{font-size:9px;text-align:left;color:#7a8790;margin-top:12px}
+      @media print{
+        html,body{margin:0!important;padding:0!important}
+        .paper{margin:0 auto!important}
+        .receipt{width:72mm!important;max-width:72mm!important;padding:0 2mm!important}
+        .invoice{width:100%!important;max-width:none!important}
+        .invoice table,.invoice .customer,.invoice .payments,.invoice .totals{break-inside:avoid}
+        img{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+      }
       @media print{body{padding:0}.paper{max-width:none}.no-print{display:none}}
-      ${invoice ? '@page{size:A4;margin:15mm}' : '@page{size:80mm auto;margin:4mm}'}
-    </style></head><body><main class="paper">
+      ${invoice ? '@page{size:A4;margin:14mm 15mm}' : '@page{size:80mm auto;margin:0}'}
+    </style></head><body><main class="paper ${invoice ? 'invoice' : 'receipt'}">
       <header>${config.show_logo !== false && config.logo_url ? `<img src="${escapePrintHtml(config.logo_url)}" alt="" style="max-width:90px;max-height:70px;object-fit:contain;margin:0 auto 8px;display:block">` : ''}<h1>${escapePrintHtml(data.businessName)}</h1>
         <div>${escapePrintHtml(data.branchName ?? '')}</div>
+        ${data.address ? `<div>${escapePrintHtml(data.address)}</div>` : ''}
+        ${data.phone ? `<div>Tel. ${escapePrintHtml(data.phone)}</div>` : ''}
         <div class="muted">${header}</div>
       </header>
       <div class="doc-title">${invoice ? 'FACTURA COMERCIAL' : 'COMPROBANTE DE PAGO'}</div>
@@ -120,7 +166,7 @@ export function webPrintFallback(data: TicketData): void {
     </main></body></html>`;
   const frame = document.createElement('iframe');
   frame.setAttribute('aria-hidden', 'true');
-  frame.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0;';
+  frame.style.cssText = 'position:fixed;left:0;top:0;width:100vw;height:100vh;border:0;pointer-events:none;z-index:-1;';
   frame.onload = () => {
     frame.contentWindow?.addEventListener('afterprint', () => frame.remove(), { once: true });
     frame.contentWindow?.focus();

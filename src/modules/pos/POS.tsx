@@ -63,7 +63,8 @@ export default function POS() {
   const ZOOM_COLS:  Record<number, number> = { 1: 5, 2: 4, 3: 3 };
   const ZOOM_THUMB: Record<number, number> = { 1: 72, 2: 96, 3: 128 };
 
-  const branchName = branches.find((b) => b.id === branchId)?.name ?? "—";
+  const activeBranch = branches.find((b) => b.id === branchId);
+  const branchName = activeBranch?.name ?? "—";
 
   const { data: todayMetrics } = useQuery({
     queryKey: ["pos-today-metrics", branchId],
@@ -432,13 +433,15 @@ export default function POS() {
             ticketNumber: sale?.ticket_number ?? saleId.slice(0, 8),
             documentType: selectedCustomer?.customer_type === "company" ? "invoice" : "receipt",
             customerType: selectedCustomer?.customer_type === "company" ? "company" : "individual",
-            customerName: selectedCustomer?.name,
+            customerName: selectedCustomer?.name ?? "Consumidor final",
             customerDocument: selectedCustomer?.document_number ?? undefined,
             customerAddress: selectedCustomer?.address ?? undefined,
             customerEmail: selectedCustomer?.email ?? undefined,
             receiptConfig,
             businessName: tenant?.name ?? "BARYKA",
             branchName,
+            address: activeBranch?.address ?? undefined,
+            phone: activeBranch?.phone ?? undefined,
             items: lines.map((line) => ({
               name: line.product.name,
               quantity: line.quantity,

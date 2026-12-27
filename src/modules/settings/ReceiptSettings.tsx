@@ -10,7 +10,8 @@ import { toast } from "sonner";
 import { Image, Layout, Save, Eye } from "lucide-react";
 
 export default function ReceiptSettings() {
-  const { tenantId } = useTenantContext();
+  const { tenantId, branchId, branches } = useTenantContext();
+  const activeBranch = branches.find((branch) => branch.id === branchId);
   const qc = useQueryClient();
   const [config, setConfig] = useState({
     header_text: "",
@@ -92,6 +93,17 @@ export default function ReceiptSettings() {
               />
             </div>
 
+            <div className="space-y-2">
+              <Label>Tamaño de letra del ticket</Label>
+              <select value={config.font_size} onChange={(e) => setConfig({ ...config, font_size: e.target.value })}
+                className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm">
+                <option value="small">Pequeño · más información por ticket</option>
+                <option value="medium">Mediano</option>
+                <option value="large">Grande · mayor legibilidad</option>
+              </select>
+              <p className="h-meta">Se aplica al comprobante térmico de 80 mm. La factura de empresa conserva su jerarquía tipográfica A4.</p>
+            </div>
+
             <div className="grid grid-cols-1 md:grid-cols-2 gap-5 pt-2">
               <div className="flex items-center justify-between gap-2">
                 <div>
@@ -141,7 +153,7 @@ export default function ReceiptSettings() {
         <div className="h-label uppercase tracking-widest flex items-center gap-2">
           <Eye className="h-3 w-3" /> Vista Previa (80mm)
         </div>
-        <div className="bg-white text-black p-6 font-mono text-[10px] shadow-lg border-2 border-dashed rounded-xl">
+        <div className="bg-white text-black p-6 font-mono shadow-lg border-2 border-dashed rounded-xl" style={{ fontSize: config.font_size === "large" ? "12px" : config.font_size === "medium" ? "11px" : "10px" }}>
           <div className="text-center space-y-1 mb-4">
             {config.show_logo && config.logo_url && (
               <img src={config.logo_url} alt="Logo del negocio" className="max-h-14 max-w-24 object-contain mx-auto mb-2" />
