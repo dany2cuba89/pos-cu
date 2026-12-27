@@ -4,7 +4,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useTenantContext } from "@/hooks/useTenantContext";
 import { useAuth } from "@/hooks/useAuth";
-import { formatCurrency } from "@/lib/format";
+import { formatCurrency, formatTime } from "@/lib/format";
 import {
   Plus, Bike, ScanLine, Receipt, Users, UtensilsCrossed, BellRing,
   ChevronRight, X, Send, AlertTriangle, CheckCircle2,
@@ -410,7 +410,7 @@ export default function WaiterDashboard() {
                     Mesa {call.tables?.name ?? "—"}
                   </div>
                   <div className="text-[11px] text-muted-foreground">
-                    {call.is_bill_request ? (call.status === "pending" ? "Solicita la cuenta" : "Cuenta solicitada · tomada") : call.status === "pending" ? "Solicita un camarero" : "Un camarero tomó la llamada"} · {new Date(call.created_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
+                    {call.is_bill_request ? (call.status === "pending" ? "Solicita la cuenta" : "Cuenta solicitada · tomada") : call.status === "pending" ? "Solicita un camarero" : "Un camarero tomó la llamada"} · {formatTime(call.created_at)}
                   </div>
                 </div>
                 {call.status === "pending" ? (
