@@ -188,7 +188,7 @@ export default function POS() {
     enabled: !!tenantId,
     queryFn: async () => {
       const { data } = await supabase.from("customers")
-        .select("id, name, phone, document_number, loyalty_points")
+        .select("id, name, phone, email, document_number, address, customer_type, loyalty_points")
         .eq("tenant_id", tenantId!)
         .order("name");
       return data ?? [];
@@ -430,7 +430,14 @@ export default function POS() {
           const receiptConfig = (tenant?.receipt_config as Record<string, any>) ?? {};
           await printTicket({
             ticketNumber: sale?.ticket_number ?? saleId.slice(0, 8),
-            businessName: tenant?.name ?? "POSS360T",
+            documentType: selectedCustomer?.customer_type === "company" ? "invoice" : "receipt",
+            customerType: selectedCustomer?.customer_type === "company" ? "company" : "individual",
+            customerName: selectedCustomer?.name,
+            customerDocument: selectedCustomer?.document_number ?? undefined,
+            customerAddress: selectedCustomer?.address ?? undefined,
+            customerEmail: selectedCustomer?.email ?? undefined,
+            receiptConfig,
+            businessName: tenant?.name ?? "BARYKA",
             branchName,
             items: lines.map((line) => ({
               name: line.product.name,
@@ -444,7 +451,6 @@ export default function POS() {
             tipAmount: Number(sale?.tip_amount ?? tipAmount),
             total: Number(sale?.total ?? payableTotal),
             payments: payments.map((payment) => ({ method: payment.method, amount: payment.amount })),
-            notes: receiptConfig.footer_text || undefined,
             date: new Date().toISOString(),
           });
           if (payments.some(payment => payment.method === "cash")) await openDrawer();
