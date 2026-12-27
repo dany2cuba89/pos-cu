@@ -2978,21 +2978,42 @@
 }
 
 
-/* Mobile topbar: keep branch switching visible without letting search
-   consume the space needed by operational shortcuts. */
+/* Mobile topbar: preserve desktop control order and fit narrow phones. */
 @media (max-width: 767px) {
-  .g-topbar-row { flex-wrap: nowrap; min-width: 0; }
-  .g-topbar-toggle { order: 0; }
-  .g-topbar-date {
+  .g-topbar-row {
+    display: flex;
+    flex-wrap: nowrap;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+    width: 100%;
+    overflow: hidden;
+  }
+  /* DOM order: menu, search, branch, QR alerts, WhatsApp, network. */
+  .g-topbar-toggle { order: 0; flex: 0 0 40px; }
+  .g-topbar-search {
     order: 1;
+    flex: 0 0 40px;
+    width: 40px;
+    min-width: 40px;
+    height: 40px;
+    padding: 0;
+    justify-content: center;
+    border-radius: 12px;
+  }
+  .g-topbar-search-text,
+  .g-topbar-kbd,
+  .g-topbar-date-text { display: none !important; }
+  .g-topbar-date {
+    order: 2;
     display: flex !important;
-    flex: 0 1 180px;
+    flex: 1 1 96px;
     width: auto;
     min-width: 0;
-    max-width: 36vw;
-    height: 42px;
-    padding: 0 8px;
-    gap: 6px;
+    max-width: none;
+    height: 40px;
+    padding: 0 7px;
+    gap: 5px;
     border-radius: 12px;
     overflow: hidden;
   }
@@ -3002,23 +3023,31 @@
     max-width: 100%;
     overflow: hidden;
   }
-  .g-topbar-date-text { display: none; }
-  .g-topbar-search {
-    order: 2;
-    flex: 0 0 42px;
-    width: 42px;
-    min-width: 42px;
-    height: 42px;
-    padding: 0;
+  .g-topbar-qr-alerts { order: 3; flex: 0 0 40px; min-width: 40px; }
+  .g-topbar-row > .g-topbar-bell { order: 4; flex: 0 0 40px; }
+  /* Compact network status to an icon; its full state remains available to assistive tech. */
+  .g-topbar-network {
+    order: 5;
+    display: inline-flex;
+    flex: 0 0 36px;
+    width: 36px;
+    height: 36px;
+    min-width: 36px;
     justify-content: center;
-    border-radius: 12px;
+    overflow: hidden;
+    padding: 0 !important;
+    font-size: 0 !important;
+    gap: 0 !important;
   }
-  .g-topbar-search-text,
-  .g-topbar-kbd { display: none !important; }
+  .g-topbar-network svg { width: 15px; height: 15px; margin: 0 !important; }
 }
 @media (max-width: 420px) {
-  .g-topbar-date { max-width: 34vw; padding: 0 7px; gap: 5px; }
-  .g-topbar-date > button { font-size: 12px; }
-  .g-topbar-row { gap: 6px; }
-  .g-topbar-search { flex-basis: 40px; width: 40px; min-width: 40px; }
+  .g-topbar { padding-left: 8px; padding-right: 8px; }
+  .g-topbar-row { gap: 5px; }
+  .g-topbar-toggle,
+  .g-topbar-search,
+  .g-topbar-qr-alerts,
+  .g-topbar-row > .g-topbar-bell { flex-basis: 38px; width: 38px; min-width: 38px; }
+  .g-topbar-date { padding: 0 6px; }
+  .g-topbar-network { flex-basis: 34px; width: 34px; min-width: 34px; }
 }
