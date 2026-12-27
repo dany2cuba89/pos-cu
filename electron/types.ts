@@ -25,6 +25,7 @@ export interface ReceiptConfig {
   show_tax_details?: boolean;
   show_customer_info?: boolean;
   font_size?: string;
+  logo_url?: string;
 }
 
 export interface TicketData {
