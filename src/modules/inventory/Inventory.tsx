@@ -31,6 +31,21 @@ const MOVE_TYPE_LABELS: Record<typeof MOVE_TYPES[number], string> = {
   return:     "Devolución",
 };
 
+const ADJUSTMENT_CATEGORIES = [
+  { value: "data_entry_error", label: "Error de digitación / entrada", impact: "none", help: "Corrige una cantidad mal registrada. No se considera ingreso ni gasto." },
+  { value: "opening_balance", label: "Corrección de inventario inicial", impact: "none", help: "Regulariza el saldo inicial sin afectar los resultados operativos." },
+  { value: "count_surplus", label: "Sobrante detectado en conteo", impact: "stock", help: "Aumenta la existencia. No se registra como venta ni ingreso." },
+  { value: "waste", label: "Merma", impact: "loss", help: "Disminución por manipulación, conservación u operación." },
+  { value: "expired", label: "Producto vencido", impact: "loss", help: "Pérdida por vencimiento." },
+  { value: "damage", label: "Rotura o deterioro", impact: "loss", help: "Pérdida por daño del producto." },
+  { value: "theft", label: "Robo o extravío", impact: "loss", help: "Pérdida por desaparición no explicada del producto." },
+  { value: "internal_consumption", label: "Consumo interno", impact: "loss", help: "Salida para uso del negocio, no para venta." },
+] as const;
+
+const ADJUSTMENT_CATEGORY_LABELS: Record<string, string> = Object.fromEntries(
+  ADJUSTMENT_CATEGORIES.map((item) => [item.value, item.label])
+);
+
 /* ── Stock bar component (inline dynamic styles OK: data-driven widths) ── */
 function formatDateTime(value: string) {
   return new Intl.DateTimeFormat("es-CU", { dateStyle: "short", timeStyle: "short" }).format(new Date(value));
@@ -636,7 +651,7 @@ export default function Inventory() {
                   {m.inventory_centers?.name || "—"}
                 </span>
                 <span className="g-pill g-pill-brand inv-text-10 inv-capitalize">
-                  {m.movement_type}
+                  {m.adjustment_category ? "Ajuste · " + (ADJUSTMENT_CATEGORY_LABELS[m.adjustment_category] || m.adjustment_category) : m.movement_type}
                 </span>
                 <span className="g-num-14">{Number(m.quantity).toFixed(2)}</span>
                 <span className="h-meta truncate">{m.reason ?? "—"}{m.suppliers?.name ? " · " + m.suppliers.name : ""}</span>
@@ -952,8 +967,11 @@ function StockCountDialog({ tenantId, branchId, userId, products, centers, stock
   const [centerId, setCenterId] = useState(defaultCenterId || "");
   const [counted, setCounted] = useState("");
   const [reason, setReason] = useState("");
+  const [adjustmentCategory, setAdjustmentCategory] = useState("data_entry_error");
   const [saving, setSaving] = useState(false);
   const selectedProduct = products.find((p: any) => p.id === productId);
+  const selectedAdjustment = ADJUSTMENT_CATEGORIES.find((item) => item.value === adjustmentCategory);
+  const isLossAdjustment = selectedAdjustment?.impact === "loss";
   const currentStock = stocks.find((s: any) => s.product_id === productId && s.inventory_center_id === centerId);
   const currentQuantity = Number(currentStock?.quantity ?? 0);
   const countedQuantity = counted === "" ? null : Number(counted);
@@ -965,6 +983,10 @@ function StockCountDialog({ tenantId, branchId, userId, products, centers, stock
       toast.error("Selecciona el producto, el centro e introduce una existencia válida");
       return;
     }
+    if (isLossAdjustment && !reason.trim()) {
+      toast.error("Indica el motivo o detalle de la pérdida");
+      return;
+    }
     setSaving(true);
     try {
       const { data, error } = await supabase.rpc("set_inventory_stock_count" as any, {
@@ -973,8 +995,9 @@ function StockCountDialog({ tenantId, branchId, userId, products, centers, stock
         _inventory_center_id: centerId,
         _product_id: productId,
         _counted_quantity: countedQuantity,
-        _reason: reason.trim() || "Corrección por conteo físico",
+        _reason: reason.trim() || selectedAdjustment?.label || "Corrección por conteo físico",
         _user_id: userId,
+        _adjustment_category: adjustmentCategory,
       } as any);
       if (error) throw error;
       const result = Array.isArray(data) ? data[0] : data;
@@ -1000,7 +1023,7 @@ function StockCountDialog({ tenantId, branchId, userId, products, centers, stock
       </DialogHeader>
       <form onSubmit={submit} className="space-y-4">
         <p className="text-sm text-muted-foreground">
-          Introduce la cantidad que realmente tienes. El sistema calcula la diferencia y la registra en el Kardex como un ajuste, sin borrar movimientos anteriores.
+          Introduce la cantidad física. La corrección queda trazada en el Kardex, pero su efecto en los resultados depende de la clasificación.
         </p>
         <div className="space-y-1.5">
           <Label>Producto</Label>
@@ -1020,6 +1043,19 @@ function StockCountDialog({ tenantId, branchId, userId, products, centers, stock
             </SelectContent>
           </Select>
         </div>
+        <div className="space-y-1.5">
+          <Label>Motivo de la corrección</Label>
+          <Select value={adjustmentCategory} onValueChange={setAdjustmentCategory}>
+            <SelectTrigger><SelectValue placeholder="Selecciona el motivo" /></SelectTrigger>
+            <SelectContent>
+              {ADJUSTMENT_CATEGORIES.map((item) => (
+                <SelectItem key={item.value} value={item.value}>{item.label}</SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          <p className="text-xs text-muted-foreground">{selectedAdjustment?.help}</p>
+          {isLossAdjustment && <p className="text-xs font-medium text-amber-700">Esta clasificación se marca como pérdida/consumo y calcula su valor según el costo registrado del producto. No genera una salida de efectivo.</p>}
+        </div>
         {productId && centerId && (
           <div className="rounded-lg border bg-muted/40 p-3 space-y-1">
             <div className="flex justify-between text-sm"><span className="text-muted-foreground">Existencia en sistema</span><strong>{currentQuantity.toLocaleString("es-CU")}</strong></div>
@@ -1031,10 +1067,10 @@ function StockCountDialog({ tenantId, branchId, userId, products, centers, stock
           <Input type="number" min="0" step="0.001" required value={counted} onChange={(event) => setCounted(event.target.value)} placeholder="Cantidad real contada" className="h-12 text-lg font-semibold" />
         </div>
         <div className="space-y-1.5">
-          <Label>Motivo <span className="text-muted-foreground font-normal">(opcional)</span></Label>
-          <Textarea value={reason} onChange={(event) => setReason(event.target.value)} placeholder="Ej. Corrección de entrada inicial o conteo físico" rows={2} />
+          <Label>Detalle <span className="text-muted-foreground font-normal">{isLossAdjustment ? "(obligatorio)" : "(opcional)"}</span></Label>
+          <Textarea value={reason} onChange={(event) => setReason(event.target.value)} placeholder={isLossAdjustment ? "Describe qué ocurrió y por qué se perdió el producto" : "Detalle adicional de la corrección"} rows={2} />
         </div>
-        <button type="submit" className="g-btn g-btn-primary w-full" disabled={saving || !productId || !centerId || countedQuantity === null || !Number.isFinite(countedQuantity) || countedQuantity < 0}>
+        <button type="submit" className="g-btn g-btn-primary w-full" disabled={saving || !productId || !centerId || countedQuantity === null || !Number.isFinite(countedQuantity) || countedQuantity < 0 || (isLossAdjustment && !reason.trim())}>
           {saving ? "Guardando ajuste…" : "Guardar existencia correcta"}
         </button>
       </form>
