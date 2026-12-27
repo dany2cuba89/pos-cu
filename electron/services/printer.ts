@@ -102,7 +102,7 @@ export async function printTicket(
     if (data.address) printer.println(data.address);
     if (data.phone) printer.println(`Tel: ${data.phone}`);
     if (receiptConfig.header_text?.trim()) {
-      for (const line of receiptConfig.header_text.split(/\\r?\\n/)) printer.println(line);
+      for (const line of receiptConfig.header_text.split(/\r?\n/)) printer.println(line);
     }
 
     printer.drawLine();
