@@ -15,8 +15,8 @@ function pdfText(value: unknown): string {
   return Array.from(source).map((char) => {
     const code = cp1252[char] ?? char.codePointAt(0)!;
     const byte = code <= 255 ? code : 63;
-    if (byte === 40 || byte === 41 || byte === 92) return `\\\\${String.fromCharCode(byte)}`;
-    if (byte < 32 || byte > 126) return `\\\\${byte.toString(8).padStart(3, '0')}`;
+    if (byte === 40 || byte === 41 || byte === 92) return `\\${String.fromCharCode(byte)}`;
+    if (byte < 32 || byte > 126) return `\\${byte.toString(8).padStart(3, '0')}`;
     return String.fromCharCode(byte);
   }).join('');
 }
@@ -26,7 +26,7 @@ function money(value: number): string {
 }
 
 function wrap(value: string, max: number): string[] {
-  const words = value.split(/\\s+/).filter(Boolean);
+  const words = value.split(/\s+/).filter(Boolean);
   const lines: string[] = [];
   let line = '';
   for (const word of words) {
