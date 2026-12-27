@@ -137,7 +137,7 @@ export default function Inventory() {
     enabled: !!branchId,
     queryFn: async () => {
       let query = supabase.from("inventory_movements")
-        .select("*, products(name), inventory_centers(name)")
+        .select("*, products(name), inventory_centers(name), suppliers(name)")
         .eq("branch_id", branchId!);
       if (activeCenterId) {
         query = (query as any).eq("inventory_center_id", activeCenterId);
@@ -639,7 +639,7 @@ export default function Inventory() {
                   {m.movement_type}
                 </span>
                 <span className="g-num-14">{Number(m.quantity).toFixed(2)}</span>
-                <span className="h-meta truncate">{m.reason ?? "—"}</span>
+                <span className="h-meta truncate">{m.reason ?? "—"}{m.suppliers?.name ? " · " + m.suppliers.name : ""}</span>
                 <span className="h-meta inv-text-11">{m.reference_type ?? "—"}</span>
               </div>
             ))
@@ -757,6 +757,21 @@ function MovementDialog({ tenantId, branchId, userId, products, centers, default
   const [qty, setQty] = useState("");
   const [reason, setReason] = useState("");
   const [saving, setSaving] = useState(false);
+  const [supplierId, setSupplierId] = useState("");
+
+  const { data: suppliers = [], isLoading: loadingSuppliers } = useQuery({
+    queryKey: ["inventory-suppliers", tenantId],
+    enabled: !!tenantId,
+    queryFn: async () => {
+      const { data, error } = await supabase.from("suppliers")
+        .select("id, name, tax_id")
+        .eq("tenant_id", tenantId)
+        .eq("status", "active")
+        .order("name");
+      if (error) throw error;
+      return data ?? [];
+    },
+  });
 
   if (!centerId && defaultCenterId) setCenterId(defaultCenterId);
 
@@ -771,17 +786,32 @@ function MovementDialog({ tenantId, branchId, userId, products, centers, default
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!productId) return toast.error("Selecciona un producto");
+    if (type === "purchase" && !supplierId) return toast.error("Selecciona el proveedor de la compra");
     if (!centerId) return toast.error("Selecciona el centro de inventario");
     if (!qty || Number(qty) <= 0) return toast.error("Cantidad inválida");
     setSaving(true);
     try {
-      await applyInventoryMovement({
-        tenantId, branchId, userId, productId,
-        inventoryCenterId: centerId,
-        type, quantity: Number(qty),
-        reason: reason.trim() || `Entrada manual — ${MOVE_TYPE_LABELS[type]}`,
-        referenceType: "manual",
-      });
+      if (type === "purchase") {
+        const { error } = await supabase.rpc("apply_inventory_purchase" as any, {
+          _tenant_id: tenantId,
+          _branch_id: branchId,
+          _product_id: productId,
+          _quantity: Number(qty),
+          _reason: reason.trim() || "Compra a proveedor",
+          _user_id: userId,
+          _inventory_center_id: centerId,
+          _supplier_id: supplierId,
+        } as any);
+        if (error) throw error;
+      } else {
+        await applyInventoryMovement({
+          tenantId, branchId, userId, productId,
+          inventoryCenterId: centerId,
+          type, quantity: Number(qty),
+          reason: reason.trim() || "Entrada manual",
+          referenceType: "manual",
+        });
+      }
       toast.success("Movimiento registrado correctamente");
       onClose();
     } catch (err: any) { toast.error(err.message); }
@@ -854,6 +884,23 @@ function MovementDialog({ tenantId, branchId, userId, products, centers, default
           )}
         </div>
 
+        {type === "purchase" && (
+          <div className="space-y-1.5">
+            <Label>Proveedor</Label>
+            <Select value={supplierId} onValueChange={setSupplierId}>
+              <SelectTrigger><SelectValue placeholder={loadingSuppliers ? "Cargando proveedores…" : "Selecciona el proveedor"} /></SelectTrigger>
+              <SelectContent>
+                {suppliers.map((supplier: any) => (
+                  <SelectItem key={supplier.id} value={supplier.id}>{supplier.name}{supplier.tax_id ? " · NIT " + supplier.tax_id : ""}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            {!loadingSuppliers && suppliers.length === 0 && (
+              <p className="text-xs text-muted-foreground">No hay proveedores activos registrados para esta empresa. Registra uno en el módulo Proveedores.</p>
+            )}
+          </div>
+        )}
+
         {/* Centro */}
         <div className="space-y-1.5">
           <Label>Centro de inventario</Label>
@@ -889,7 +936,7 @@ function MovementDialog({ tenantId, branchId, userId, products, centers, default
         <button
           type="submit"
           className="g-btn g-btn-primary w-full"
-          disabled={saving || !productId || !qty || !centerId}
+          disabled={saving || !productId || !qty || !centerId || (type === "purchase" && (!supplierId || suppliers.length === 0))}
         >
           {saving ? "Registrando…" : "Registrar movimiento"}
         </button>
