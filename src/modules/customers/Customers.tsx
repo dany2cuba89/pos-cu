@@ -21,9 +21,9 @@ type Customer = {
   created_at: string;
 };
 
-type FormData = { name: string; phone: string; email: string; document_number: string; address: string };
+type FormData = { name: string; phone: string; email: string; document_number: string; address: string; customer_type: "individual" | "company" };
 
-const empty: FormData = { name: "", phone: "", email: "", document_number: "", address: "" };
+const empty: FormData = { name: "", phone: "", email: "", document_number: "", address: "", customer_type: "individual" };
 
 export default function Customers() {
   const { tenantId } = useTenantContext();
@@ -52,6 +52,7 @@ export default function Customers() {
         email: f.email.trim() || null,
         document_number: f.document_number.trim() || null,
         address: f.address.trim() || null,
+        customer_type: f.customer_type,
       };
       if (editing) {
         const { error } = await supabase.from("customers").update(payload).eq("id", editing.id);
@@ -86,7 +87,7 @@ export default function Customers() {
   const openCreate = () => { setEditing(null); setForm(empty); setOpen(true); };
   const openEdit = (c: Customer) => {
     setEditing(c);
-    setForm({ name: c.name, phone: c.phone ?? "", email: c.email ?? "", document_number: c.document_number ?? "", address: (c as any).address ?? "" });
+    setForm({ name: c.name, phone: c.phone ?? "", email: c.email ?? "", document_number: c.document_number ?? "", address: c.address ?? "", customer_type: (c as any).customer_type === "company" ? "company" : "individual" });
     setOpen(true);
   };
 
@@ -221,12 +222,24 @@ export default function Customers() {
           </DialogHeader>
           <div className="space-y-4 pt-2">
             <div className="space-y-1.5">
-              <Label>Nombre *</Label>
+              <Label>Tipo de cliente *</Label>
+              <select
+                className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
+                value={form.customer_type}
+                onChange={(e) => setForm((f) => ({ ...f, customer_type: e.target.value as FormData["customer_type"] }))}
+              >
+                <option value="individual">Persona / consumidor</option>
+                <option value="company">Empresa</option>
+              </select>
+              <p className="h-meta">Las ventas a empresas se imprimirán como factura comercial; las demás, como comprobante pequeño.</p>
+            </div>
+            <div className="space-y-1.5">
+              <Label>{form.customer_type === "company" ? "Razón social *" : "Nombre *"}</Label>
               <Input value={form.name} onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))} placeholder="Nombre completo o razón social" />
             </div>
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-1.5">
-                <Label>NIT / CC</Label>
+                <Label>{form.customer_type === "company" ? "NIT" : "Documento / CI"}</Label>
                 <Input value={form.document_number} onChange={(e) => setForm((f) => ({ ...f, document_number: e.target.value }))} placeholder="123456789" />
               </div>
               <div className="space-y-1.5">
