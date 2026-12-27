@@ -12,7 +12,7 @@ import { ArrowLeft, Search, Plus, Minus, Trash2, CreditCard, RotateCcw } from "l
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { useOfflineMutation } from "@/hooks/useOfflineMutation";
-import { PaymentDialog, type PayMethod } from "@/modules/pos/PaymentDialog";
+import { PaymentDialog, type PaymentLine } from "@/modules/pos/PaymentDialog";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
@@ -244,8 +244,8 @@ export default function TableOrder() {
   });
 
   const charge = async (
-    method: PayMethod,
-    _tendered: number,
+    payments: PaymentLine[],
+    cashReceived: number,
     tipAmount: number,
     couponCode?: string,
     discountAmount = 0,
@@ -255,9 +255,13 @@ export default function TableOrder() {
     try {
       const baseTotal = Number(order?.total ?? 0);
       const payableTotal = Math.max(0, baseTotal - discountAmount + tipAmount);
+      const paymentTotal = payments.reduce((sum, payment) => sum + payment.amount, 0);
+      if (Math.abs(paymentTotal - payableTotal) > 0.01) throw new Error("Los importes de pago no coinciden con el total.");
+      const cashDue = payments.filter(payment => payment.method === "cash").reduce((sum, payment) => sum + payment.amount, 0);
+      if (cashReceived < cashDue) throw new Error("El efectivo recibido no cubre la parte pagada en efectivo.");
       await checkoutTableMutation.mutateAsync({
         _order_id: orderId,
-        _payments: [{ method, amount: payableTotal, reference: null }] as any,
+        _payments: payments as any,
         _tip_amount: tipAmount,
         _discount_total: discountAmount,
         _coupon_code: couponCode ?? null,
