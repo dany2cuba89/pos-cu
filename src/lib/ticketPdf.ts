@@ -105,7 +105,7 @@ export function createTicketPdf(data: TicketData): Blob {
     text('COMPROBANTE DE PAGO', margin, y, 9, true); y -= 13;
     text(`No. ${data.ticketNumber}`, margin, y, 7, true); y -= 10;
     text(new Date(data.date ?? Date.now()).toLocaleString('es-CU'), margin, y, 7); y -= 13;
-    if (data.customerName) { paragraph(data.customerName, margin, 7, 32, 9); y -= 3; }
+    if (data.receiptConfig?.show_customer_info !== false && data.customerName) { paragraph(data.customerName, margin, 7, 32, 9); y -= 3; }
     line(margin, y, page.width - margin, y); y -= 12;
     for (const item of data.items) {
       for (const part of wrap(item.name, 31)) { text(part, margin, y, 7, true); y -= 9; }
