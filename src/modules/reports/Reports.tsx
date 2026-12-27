@@ -33,13 +33,13 @@ export default function Reports() {
 
       const [salesRes, itemsRes, paymentsRes, cashRes, stocksRes] = await Promise.all([
         supabase.from("sales").select("id, branch_id, total, tax_total, created_at, channel, branches(name)").in("branch_id", queryBranchIds)
-          .eq("status", "completed").gte("created_at", from).lte("created_at", toExclusive),
+          .eq("status", "completed").gte("created_at", from).lt("created_at", toExclusive),
         supabase.from("sale_items").select("product_name, quantity, line_total, sales!inner(branch_id, created_at, status)")
-          .in("sales.branch_id", queryBranchIds).eq("sales.status", "completed").gte("sales.created_at", from).lte("sales.created_at", toExclusive),
+          .in("sales.branch_id", queryBranchIds).eq("sales.status", "completed").gte("sales.created_at", from).lt("sales.created_at", toExclusive),
         supabase.from("payments").select("method, amount, sales!inner(branch_id, created_at, status)")
-          .in("sales.branch_id", queryBranchIds).eq("sales.status", "completed").gte("sales.created_at", from).lte("sales.created_at", toExclusive),
+          .in("sales.branch_id", queryBranchIds).eq("sales.status", "completed").gte("sales.created_at", from).lt("sales.created_at", toExclusive),
         supabase.from("cash_sessions").select("branch_id, status, opened_at, total_cash, total_card, total_transfer, total_qr, total_in, total_out, difference")
-          .in("branch_id", queryBranchIds).gte("opened_at", from).lte("opened_at", toExclusive),
+          .in("branch_id", queryBranchIds).gte("opened_at", from).lt("opened_at", toExclusive),
         supabase.from("inventory_stocks").select("branch_id, quantity, products(min_stock, status)")
           .in("branch_id", queryBranchIds),
       ]);
