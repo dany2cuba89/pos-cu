@@ -152,7 +152,7 @@ export default function ReceiptSettings() {
         <div className="h-label uppercase tracking-widest flex items-center gap-2">
           <Eye className="h-3 w-3" /> Vista Previa (80mm)
         </div>
-        <div className="bg-white text-black p-6 font-mono text-[10px] shadow-lg border-2 border-dashed rounded-xl">
+        <div className="bg-white text-black p-6 font-mono shadow-lg border-2 border-dashed rounded-xl" style={{ fontSize: config.font_size === "large" ? "12px" : config.font_size === "medium" ? "11px" : "10px" }}>
           <div className="text-center space-y-1 mb-4">
             {config.show_logo && config.logo_url && (
               <img src={config.logo_url} alt="Logo del negocio" className="max-h-14 max-w-24 object-contain mx-auto mb-2" />
