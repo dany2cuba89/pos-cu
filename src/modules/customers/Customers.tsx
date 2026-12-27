@@ -17,6 +17,7 @@ type Customer = {
   email: string | null;
   document_number: string | null;
   address?: string | null;
+  customer_type?: "individual" | "company";
   loyalty_points?: number | null;
   created_at: string;
 };
