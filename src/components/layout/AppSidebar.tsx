@@ -57,7 +57,7 @@ const sections: Section[] = [
     items: [
       { title: "Inventario",  url: "/inventory",  icon: Boxes,     roles: ["owner","admin","manager","inventory","cashier"] },
       { title: "Producción",  url: "/production", icon: Factory,   roles: ["owner","admin","manager","kitchen"] },
-      { title: "Comandas de cocina", url: "/kds", icon: ChefHat, roles: ["owner","admin","manager","kitchen"] },
+      { title: "Cocina", url: "/kds", icon: ChefHat, roles: ["owner","admin","manager","kitchen"] },
       { title: "Proveedores", url: "/suppliers",  icon: Truck,     roles: ["owner","admin","manager"] },
     ],
   },
