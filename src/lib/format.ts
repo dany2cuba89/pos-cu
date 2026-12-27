@@ -95,7 +95,7 @@ export const formatDateOnly = (value: string | Date, options: Intl.DateTimeForma
     ...(usesComponents ? {} : { dateStyle: "short" }),
     timeZone: CUBA_TIME_ZONE,
     ...options,
-  }).format(new Date(value));
+  }).format(parseCubaDate(value));
 };
 
 export const formatTime = (value: string | Date, options: Intl.DateTimeFormatOptions = {}) =>
