@@ -132,7 +132,12 @@ export function webPrintFallback(data: TicketData): void {
       .invoice .payments>strong{display:block;color:#183b4e;margin-bottom:7px}
       .invoice .footer{text-align:left;border-top:1px solid #dce4e8;color:#52616b;font-size:10px;margin-top:28px;padding-top:12px}
       .invoice .legal{font-size:9px;text-align:left;color:#7a8790;margin-top:12px}
+      .print-actions{position:sticky;top:0;z-index:10;display:flex;justify-content:flex-end;gap:10px;padding:12px 16px;background:#183b4e;color:#fff;font:600 14px Arial,sans-serif;box-shadow:0 2px 8px #0002}
+      .print-actions button{border:0;border-radius:7px;padding:10px 16px;font:inherit;cursor:pointer}
+      .print-actions .save{background:#fff;color:#183b4e}
+      .print-actions .close{background:#315466;color:#fff}
       @media print{
+        .print-actions{display:none!important}
         html,body{margin:0!important;padding:0!important}
         .paper{margin:0 auto!important}
         .receipt{width:72mm!important;max-width:72mm!important;padding:0 2mm!important}
