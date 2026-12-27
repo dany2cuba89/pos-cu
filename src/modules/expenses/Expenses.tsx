@@ -13,7 +13,7 @@ import {
 } from "@/components/ui/select";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { TrendingDown, Plus, Pencil, Trash2, Tag } from "lucide-react";
-import { formatCurrency } from "@/lib/format";
+import { formatCurrency, todayISO } from "@/lib/format";
 import { toast } from "sonner";
 
 type Category = { id: string; name: string };
@@ -40,7 +40,7 @@ const emptyExpense: ExpenseForm = {
   amount: "",
   payment_method: "cash",
   description: "",
-  expense_date: new Date().toISOString().slice(0, 10),
+  expense_date: todayISO(),
 };
 
 const PAY_METHODS = [
@@ -88,7 +88,7 @@ export default function Expenses() {
   });
 
   const totalMonth = expenses
-    .filter((e) => e.expense_date.startsWith(new Date().toISOString().slice(0, 7)))
+    .filter((e) => e.expense_date.startsWith(todayISO().slice(0, 7)))
     .reduce((s, e) => s + Number(e.amount), 0);
 
   const saveExpense = useMutation({
