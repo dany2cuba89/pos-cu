@@ -210,7 +210,7 @@ export function QROrderAlerts() {
   const qrOrders = orders as any[];
   const calls = waiterCalls as any[];
   return (
-    <div className="relative">
+    <div className="relative g-topbar-qr-alerts">
       <button type="button" className="glass g-topbar-bell relative" aria-label="Notificaciones de pedidos QR" title="Pedidos QR" onClick={() => setOpen(v => !v)}>
         <Bell size={18} />
         {(qrOrders.length + calls.length) > 0 && <span className="g-topbar-bell-dot">{qrOrders.length + calls.length > 9 ? "9+" : qrOrders.length + calls.length}</span>}
