@@ -9,7 +9,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from 
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Calendar, Plus, LogIn, LogOut, Clock } from "lucide-react";
 import { toast } from "sonner";
-import { todayISO, cubaLocalDateTimeToISO, formatDateTime, formatDateOnly, formatTime } from "@/lib/format";
+import { todayISO, cubaLocalDateTimeToISO, formatDateTime, formatDateOnly, formatTime, formatCubaDateTimeInput } from "@/lib/format";
 
 function toLocalInput(d: Date) {
   return formatCubaDateTimeInput(d);
