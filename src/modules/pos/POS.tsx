@@ -15,7 +15,7 @@ import { TicketPanel } from "./TicketPanel";
 import { PaymentDialog, type PaymentLine } from "./PaymentDialog";
 import { useOfflineMutation } from "@/hooks/useOfflineMutation";
 import { db } from "@/lib/db";
-import { formatCurrency } from "@/lib/format";
+import { formatCurrency, cubaDayRange } from "@/lib/format";
 import { Search, Wallet, LockKeyhole, UtensilsCrossed, UserRound, X, Heart, ScanLine, Minus, Plus, ArrowLeft } from "lucide-react";
 import { toast } from "sonner";
 import { CHANNELS, resolvePrice, type SalesChannel } from "@/lib/channels";
@@ -71,13 +71,13 @@ export default function POS() {
     enabled: !!branchId,
     refetchInterval: 60_000,
     queryFn: async () => {
-      const today = new Date(); today.setHours(0, 0, 0, 0);
+      const { start: todayStart } = cubaDayRange();
       const { data } = await supabase
         .from("sales")
         .select("id, total")
         .eq("branch_id", branchId!)
         .eq("status", "completed")
-        .gte("created_at", today.toISOString());
+        .gte("created_at", todayStart);
       const count      = data?.length ?? 0;
       const totalSales = data?.reduce((s, r) => s + Number(r.total), 0) ?? 0;
       return { count, totalSales, avgTicket: count ? Math.round(totalSales / count) : 0 };
