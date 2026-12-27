@@ -12,6 +12,7 @@
 
 import type { ElectronBridge } from '@/types/electron.d';
 import type { TicketData, AppSettings } from '../../electron/types';
+import { createTicketPdf } from './ticketPdf';
 
 // Re-exportar para conveniencia
 export type { TicketData, AppSettings };
@@ -183,48 +184,23 @@ export function webPrintFallback(data: TicketData): void {
       ...images.map((image) => image.decode?.().catch(() => undefined) ?? Promise.resolve()),
     ]);
     doc.getElementById('save-pdf')?.addEventListener('click', () => {
-      // Android Chrome/PWA may ignore print() when it is called on an iframe.
-      // Open a real top-level document directly from the tap, then invoke the
-      // native print UI there so the user can choose "Save as PDF".
-      const printWindow = window.open('', '_blank');
-      if (!printWindow) {
-        // Popup blockers: keep a usable fallback in the visible document.
-        win.focus();
-        win.print();
-        return;
+      try {
+        // Generate a real PDF file; do not route through Android's print dialog.
+        const pdf = createTicketPdf(data);
+        const url = URL.createObjectURL(pdf);
+        const link = doc.createElement('a');
+        const safeNumber = String(data.ticketNumber).replace(/[^a-zA-Z0-9-_]/g, '-');
+        link.href = url;
+        link.download = `${invoice ? 'Factura' : 'Comprobante'}-${safeNumber}.pdf`;
+        link.style.display = 'none';
+        doc.body.appendChild(link);
+        link.click();
+        link.remove();
+        window.setTimeout(() => URL.revokeObjectURL(url), 60000);
+      } catch (error) {
+        console.error('[BARYKA] No se pudo generar el PDF:', error);
+        win.alert('No se pudo generar el archivo PDF. Inténtalo nuevamente.');
       }
-
-      printWindow.document.open();
-      printWindow.document.write(html);
-      printWindow.document.close();
-
-      let printStarted = false;
-      const startNativePrint = async () => {
-        if (printStarted || printWindow.closed) return;
-        printStarted = true;
-        try {
-          await printWindow.document.fonts?.ready;
-          await Promise.all(Array.from(printWindow.document.images).map((image) =>
-            image.decode?.().catch(() => undefined) ?? Promise.resolve()
-          ));
-        } catch {
-          // A failed external logo must not prevent saving the document.
-        }
-        printWindow.focus();
-        printWindow.print();
-      };
-
-      // The popup is created synchronously during the tap (so Android does
-      // not block it); wait for the standalone page to finish rendering.
-      printWindow.addEventListener('load', () => {
-        window.setTimeout(() => { void startNativePrint(); }, 150);
-      }, { once: true });
-      // about:blank + document.write can complete before load listeners fire.
-      window.setTimeout(() => {
-        if (!printWindow.closed) {
-          void startNativePrint();
-        }
-      }, 900);
     });
     doc.getElementById('close-document')?.addEventListener('click', () => frame.remove());
     win.addEventListener('afterprint', () => {
