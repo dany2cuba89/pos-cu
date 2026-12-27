@@ -97,7 +97,7 @@ export default function PublicOffer() {
             {visibleProducts.map(p => (
               <article key={p.id} className="group min-w-0 overflow-hidden rounded-xl border bg-card shadow-sm transition-shadow hover:shadow-md sm:rounded-2xl">
                 <div className="relative aspect-[4/3] overflow-hidden bg-muted">
-                  {p.image_url ? <img src={p.image_url} alt={p.name} loading="lazy" className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.03]" /> : <div className="grid h-full place-items-center text-muted-foreground/60"><ImageOff className="h-7 w-7 sm:h-8 sm:w-8" /></div>}
+                  {p.image_url ? <img src={p.image_url} alt={p.name} loading="lazy" className="h-full w-full object-contain p-1.5 sm:p-2" /> : <div className="grid h-full place-items-center text-muted-foreground/60"><ImageOff className="h-7 w-7 sm:h-8 sm:w-8" /></div>}
                 </div>
                 <div className="p-2.5 sm:p-3.5">
                   <p className="mb-1 truncate text-[10px] font-semibold uppercase tracking-wide text-muted-foreground sm:text-[11px]">{p.category}</p>
