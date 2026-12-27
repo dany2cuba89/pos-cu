@@ -345,7 +345,7 @@ export function ProductForm({ tenantId, categories, editing, onClose }: Props) {
     if (!form.barcode?.trim()) return;
     const product = await lookupBarcode(form.barcode);
     if (!product) return;
-    setForm((f: any) => ({ ...f, name: f.name || product.title, sku: f.sku || product.brand || "" }));
+    setForm((f: any) => ({ ...f, name: f.name || product.title }));
     toast.success(`Encontrado: ${product.title}`, { description: product.brand || product.category });
   };
 
@@ -496,7 +496,8 @@ export function ProductForm({ tenantId, categories, editing, onClose }: Props) {
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
               <div className="space-y-1.5">
                 <Label>SKU</Label>
-                <Input value={form.sku ?? ""} onChange={(e) => setForm({ ...form, sku: e.target.value })} />
+                <Input value={form.sku ?? ""} onChange={(e) => setForm({ ...form, sku: e.target.value })} placeholder="Automático al guardar" />
+                <p className="text-xs text-muted-foreground">Si lo dejas vacío, BARYKA asigna un código único automáticamente. Puedes personalizarlo.</p>
               </div>
               <div className="space-y-1.5">
                 <Label>Unidad de medida</Label>
