@@ -72,13 +72,21 @@ export function cubaMonthRange(date = new Date()) {
   };
 }
 
+function parseCubaDate(value: string | Date): Date {
+  if (value instanceof Date) return value;
+  if (/^\\d{4}-\\d{2}-\\d{2}$/.test(value)) {
+    return new Date(cubaLocalDateTimeToISO(value));
+  }
+  return new Date(value);
+}
+
 export const formatDateTime = (value: string | Date, options: Intl.DateTimeFormatOptions = {}) => {
   const usesComponents = ["weekday", "era", "year", "month", "day", "hour", "minute", "second"].some((key) => key in options);
   return new Intl.DateTimeFormat("es-CU", {
     ...(usesComponents ? {} : { dateStyle: "short", timeStyle: "short" }),
     timeZone: CUBA_TIME_ZONE,
     ...options,
-  }).format(new Date(value));
+  }).format(parseCubaDate(value));
 };
 
 export const formatDateOnly = (value: string | Date, options: Intl.DateTimeFormatOptions = {}) => {
