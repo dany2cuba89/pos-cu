@@ -9,7 +9,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from 
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Calendar, Plus, LogIn, LogOut, Clock } from "lucide-react";
 import { toast } from "sonner";
-import { todayISO, addCalendarDays, cubaLocalDateTimeToISO, formatDateTime, formatDateOnly, formatTime } from "@/lib/format";
+import { todayISO, cubaLocalDateTimeToISO, formatDateTime, formatDateOnly, formatTime } from "@/lib/format";
 
 function toLocalInput(d: Date) {
   const parts = new Intl.DateTimeFormat("en-CA", {
@@ -228,7 +228,7 @@ export default function Shifts() {
                 >
                   <div className="text-xs font-semibold uppercase tracking-wider text-ink-400 mb-2">
                     {formatDateOnly(d, { weekday: "short" })}
-                    <span className={`ml-1 ${isToday ? "text-brand-600" : "text-ink-900"}`}>{d.getDate()}</span>
+                    <span className={`ml-1 ${isToday ? "text-brand-600" : "text-ink-900"}`}>{d.getUTCDate()}</span>
                   </div>
                   <div className="space-y-1.5">
                     {list.length === 0 && <div className="text-xs text-ink-400 italic">—</div>}
