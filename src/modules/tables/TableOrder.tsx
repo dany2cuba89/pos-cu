@@ -276,6 +276,18 @@ export default function TableOrder() {
     } finally { setSubmitting(false); }
   };
 
+  const sendToCashier = async () => {
+    if (!orderId) return;
+    const { error } = await supabase.rpc("send_table_order_to_cashier" as any, { _order_id: orderId } as any);
+    if (error) return toast.error(error.message);
+    toast.success("Comanda enviada a caja");
+    await Promise.all([
+      qc.invalidateQueries({ queryKey: ["table-order", orderId] }),
+      qc.invalidateQueries({ queryKey: ["table-orders-open"] }),
+      qc.invalidateQueries({ queryKey: ["pending-table-orders"] }),
+    ]);
+  };
+
   const reopenBillRequest = async () => {
     if (!orderId) return;
     const { error } = await supabase.rpc("cancel_table_bill_request" as any, { _order_id: orderId } as any);
@@ -332,6 +344,9 @@ export default function TableOrder() {
   const isOpen = order.status === "open";
   const sent = order.status === "sent_to_cashier";
   const billRequested = !!order.bill_requested_at;
+  const activeItems = (items ?? []).filter((item: any) => item.status !== "cancelled");
+  const unservedCount = activeItems.filter((item: any) => item.status !== "dispatched").length;
+  const canSendToCashier = activeItems.length > 0 && unservedCount === 0;
 
   if (isMobile) {
     return (
@@ -356,6 +371,9 @@ export default function TableOrder() {
           onUndispatch={undispatchItem}
           onCancel={cancelOrder}
           onReopenBill={reopenBillRequest}
+          onSendToCashier={sendToCashier}
+          canSendToCashier={canSendToCashier}
+          unservedCount={unservedCount}
           onPay={() => setPayOpen(true)}
         />
         <PaymentDialog
@@ -613,13 +631,20 @@ export default function TableOrder() {
                 )}
               </div>
             )}
-            {(billRequested || sent) && (
-              <button
-                type="button"
-                className="g-btn g-btn-primary g-btn-touch w-full"
-                onClick={() => setPayOpen(true)}
-                disabled={Number(order.total) <= 0}
-              >
+            {billRequested && isOpen && (
+              <div className="space-y-1">
+                <button type="button" className="g-btn g-btn-primary g-btn-touch w-full"
+                  onClick={sendToCashier} disabled={!canSendToCashier}>
+                  <CreditCard className="h-5 w-5 mr-2" /> Enviar a caja
+                </button>
+                {!canSendToCashier && <p className="text-xs text-muted-foreground text-center">
+                  Sirve todos los productos antes de enviar a caja. Faltan {unservedCount}.
+                </p>}
+              </div>
+            )}
+            {sent && (
+              <button type="button" className="g-btn g-btn-primary g-btn-touch w-full"
+                onClick={() => setPayOpen(true)} disabled={Number(order.total) <= 0}>
                 <CreditCard className="h-5 w-5 mr-2" /> Cobrar {formatCurrency(Number(order.total))}
               </button>
             )}
