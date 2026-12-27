@@ -12,7 +12,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { CategoryBar } from "./CategoryBar";
 import { ProductGrid } from "./ProductGrid";
 import { TicketPanel } from "./TicketPanel";
-import { PaymentDialog, type PayMethod } from "./PaymentDialog";
+import { PaymentDialog, type PaymentLine } from "./PaymentDialog";
 import { useOfflineMutation } from "@/hooks/useOfflineMutation";
 import { db } from "@/lib/db";
 import { formatCurrency } from "@/lib/format";
@@ -360,7 +360,7 @@ export default function POS() {
     }
   });
 
-  const finalize = async (method: PayMethod, _tendered: number, tipAmount: number, couponCode?: string, discountAmount = 0) => {
+  const finalize = async (payments: PaymentLine[], cashReceived: number, tipAmount: number, couponCode?: string, discountAmount = 0) => {
     if (!tenantId || !branchId) return;
     if (lines.length === 0) return toast.error("Agrega productos al ticket");
     if (isPos && !openSession) return toast.error("Debes abrir caja antes de vender en presencial");
@@ -376,7 +376,10 @@ export default function POS() {
         modifiers: l.product._modifiers ?? [],
       }));
       const payableTotal = Math.max(0, totalNum - discountAmount + tipAmount);
-      const payments = [{ method, amount: payableTotal, reference: null as string | null }];
+      const paymentTotal = payments.reduce((sum, payment) => sum + payment.amount, 0);
+      if (Math.abs(paymentTotal - payableTotal) > 0.01) throw new Error("Los importes de pago no coinciden con el total.");
+      const cashDue = payments.filter(payment => payment.method === "cash").reduce((sum, payment) => sum + payment.amount, 0);
+      if (cashReceived < cashDue) throw new Error("El efectivo recibido no cubre la parte pagada en efectivo.");
       
       const saleId = await checkoutMutation.mutateAsync({
         _tenant_id: tenantId,
@@ -426,7 +429,7 @@ export default function POS() {
             notes: receiptConfig.footer_text || undefined,
             date: new Date().toISOString(),
           });
-          if (method === "cash") await openDrawer();
+          if (payments.some(payment => payment.method === "cash")) await openDrawer();
         } catch (hwErr: any) {
           // La venta ya quedó registrada en BD; un fallo del hardware no debe
           // bloquear el cierre del ticket ni provocar que el cajero cobre dos veces.
