@@ -13,6 +13,7 @@
 import type { ElectronBridge } from '@/types/electron.d';
 import type { TicketData, AppSettings } from '../../electron/types';
 import { createTicketPdf } from './ticketPdf';
+import { formatDateTime } from './format';
 
 // Re-exportar para conveniencia
 export type { TicketData, AppSettings };
@@ -156,7 +157,7 @@ export function webPrintFallback(data: TicketData): void {
         <div class="muted">${header}</div>
       </header>
       <div class="doc-title">${invoice ? 'FACTURA COMERCIAL' : 'COMPROBANTE DE PAGO'}</div>
-      <div class="meta"><strong>No. ${escapePrintHtml(data.ticketNumber)}</strong><span>${escapePrintHtml(new Intl.DateTimeFormat('es-CU', { dateStyle: 'short', timeStyle: 'short', timeZone: 'America/Havana' }).format(new Date(data.date ?? Date.now())))}</span></div>
+      <div class="meta"><strong>No. ${escapePrintHtml(data.ticketNumber)}</strong><span>${escapePrintHtml(formatDateTime(data.date ?? Date.now()))}</span></div>
       ${customer}
       <table><thead><tr><th>Descripción</th><th class="num">Importe</th></tr></thead><tbody>${items}</tbody></table>
       <section class="totals">
