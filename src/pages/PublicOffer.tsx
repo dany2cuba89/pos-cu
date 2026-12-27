@@ -96,7 +96,7 @@ export default function PublicOffer() {
           : <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-4 xl:grid-cols-5">
             {visibleProducts.map(p => (
               <article key={p.id} className="group min-w-0 overflow-hidden rounded-xl border bg-card shadow-sm transition-shadow hover:shadow-md sm:rounded-2xl">
-                <div className="relative aspect-[4/3] overflow-hidden bg-muted">
+                <div className="relative aspect-[4/3] overflow-hidden" style={{ backgroundColor: "#ffffff" }}>
                   {p.image_url ? <img src={p.image_url} alt={p.name} loading="lazy" className="h-full w-full object-contain p-1.5 sm:p-2" /> : <div className="grid h-full place-items-center text-muted-foreground/60"><ImageOff className="h-7 w-7 sm:h-8 sm:w-8" /></div>}
                 </div>
                 <div className="bg-white p-2.5 text-gray-900 sm:p-3.5">
