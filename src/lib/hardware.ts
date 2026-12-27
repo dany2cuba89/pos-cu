@@ -12,6 +12,8 @@
 
 import type { ElectronBridge } from '@/types/electron.d';
 import type { TicketData, AppSettings } from '../../electron/types';
+import { createTicketPdf } from './ticketPdf';
+import { formatDateTime } from './format';
 
 // Re-exportar para conveniencia
 export type { TicketData, AppSettings };
@@ -52,7 +54,7 @@ function escapePrintHtml(value: unknown): string {
 }
 
 function printMoney(value: number): string {
-  return `${Number(value || 0).toLocaleString('es-CU', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} CUP`;
+  return `${Number(value || 0).toLocaleString('es-CU', { minimumFractionDigits: 0, maximumFractionDigits: 2 })} CUP`;
 }
 
 /**
@@ -155,7 +157,7 @@ export function webPrintFallback(data: TicketData): void {
         <div class="muted">${header}</div>
       </header>
       <div class="doc-title">${invoice ? 'FACTURA COMERCIAL' : 'COMPROBANTE DE PAGO'}</div>
-      <div class="meta"><strong>No. ${escapePrintHtml(data.ticketNumber)}</strong><span>${escapePrintHtml(new Date(data.date ?? Date.now()).toLocaleString('es-CU'))}</span></div>
+      <div class="meta"><strong>No. ${escapePrintHtml(data.ticketNumber)}</strong><span>${escapePrintHtml(formatDateTime(data.date ?? Date.now()))}</span></div>
       ${customer}
       <table><thead><tr><th>Descripción</th><th class="num">Importe</th></tr></thead><tbody>${items}</tbody></table>
       <section class="totals">
@@ -183,48 +185,27 @@ export function webPrintFallback(data: TicketData): void {
       ...images.map((image) => image.decode?.().catch(() => undefined) ?? Promise.resolve()),
     ]);
     doc.getElementById('save-pdf')?.addEventListener('click', () => {
-      // Android Chrome/PWA may ignore print() when it is called on an iframe.
-      // Open a real top-level document directly from the tap, then invoke the
-      // native print UI there so the user can choose "Save as PDF".
-      const printWindow = window.open('', '_blank');
-      if (!printWindow) {
-        // Popup blockers: keep a usable fallback in the visible document.
-        win.focus();
-        win.print();
-        return;
+      try {
+        // Reuse the already-loaded preview logo so the download remains inside
+        // the direct user gesture and Android does not block it after an await.
+        const logo = config.show_logo !== false && config.logo_url
+          ? doc.querySelector<HTMLImageElement>('header img')
+          : null;
+        const pdf = createTicketPdf(data, logo);
+        const url = URL.createObjectURL(pdf);
+        const link = document.createElement('a');
+        const safeNumber = String(data.ticketNumber).replace(/[^a-zA-Z0-9-_]/g, '-');
+        link.href = url;
+        link.download = `${invoice ? 'Factura' : 'Comprobante'}-${safeNumber}.pdf`;
+        link.style.display = 'none';
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+        window.setTimeout(() => URL.revokeObjectURL(url), 60000);
+      } catch (error) {
+        console.error('[BARYKA] No se pudo generar el PDF:', error);
+        win.alert('No se pudo generar el archivo PDF. Inténtalo nuevamente.');
       }
-
-      printWindow.document.open();
-      printWindow.document.write(html);
-      printWindow.document.close();
-
-      let printStarted = false;
-      const startNativePrint = async () => {
-        if (printStarted || printWindow.closed) return;
-        printStarted = true;
-        try {
-          await printWindow.document.fonts?.ready;
-          await Promise.all(Array.from(printWindow.document.images).map((image) =>
-            image.decode?.().catch(() => undefined) ?? Promise.resolve()
-          ));
-        } catch {
-          // A failed external logo must not prevent saving the document.
-        }
-        printWindow.focus();
-        printWindow.print();
-      };
-
-      // The popup is created synchronously during the tap (so Android does
-      // not block it); wait for the standalone page to finish rendering.
-      printWindow.addEventListener('load', () => {
-        window.setTimeout(() => { void startNativePrint(); }, 150);
-      }, { once: true });
-      // about:blank + document.write can complete before load listeners fire.
-      window.setTimeout(() => {
-        if (!printWindow.closed) {
-          void startNativePrint();
-        }
-      }, 900);
     });
     doc.getElementById('close-document')?.addEventListener('click', () => frame.remove());
     win.addEventListener('afterprint', () => {

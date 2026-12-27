@@ -2,7 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useTenantContext } from "@/hooks/useTenantContext";
 import { Link } from "react-router-dom";
-import { formatCurrency } from "@/lib/format";
+import { formatCurrency, cubaDayRange, cubaMonthRange, formatDateTime, formatDateOnly } from "@/lib/format";
 import { TrendingUp, Wallet, Package, Factory, ShoppingCart, BarChart3, ArrowUpRight } from "lucide-react";
 import { cn } from "@/lib/utils";
 import "./dashboard.css";
@@ -35,12 +35,6 @@ function BarRow({ label, sub, pct, value }: { label: string; sub: string; pct: n
       <span className="h-meta">{sub}</span>
     </div>
   );
-}
-
-function localDayStart(date: Date) {
-  const value = new Date(date);
-  value.setHours(0, 0, 0, 0);
-  return value;
 }
 
 export default function Dashboard() {
@@ -76,41 +70,38 @@ export default function Dashboard() {
     enabled: !!tenantId && !!branchId,
     refetchInterval: 30_000,
     queryFn: async () => {
-      const now = new Date();
-      const todayStart = localDayStart(now);
-      const tomorrow = new Date(todayStart);
-      tomorrow.setDate(tomorrow.getDate() + 1);
-      const monthStart = new Date(now.getFullYear(), now.getMonth(), 1);
+      const { start: todayStart, end: tomorrow } = cubaDayRange();
+      const { start: monthStart } = cubaMonthRange();
       const [salesRes, itemsRes, stockRes, sessionRes, productionRes, paymentsRes] = await Promise.all([
         supabase.from("sales").select("id,ticket_number,total,created_at,channel")
           .eq("branch_id", branchId!).eq("status", "completed")
-          .gte("created_at", monthStart.toISOString()).lt("created_at", tomorrow.toISOString())
+          .gte("created_at", monthStart).lt("created_at", tomorrow)
           .order("created_at", { ascending: false }),
         supabase.from("sale_items").select("product_name,quantity,line_total,sales!inner(branch_id,created_at,status)")
           .eq("sales.branch_id", branchId!).eq("sales.status", "completed")
-          .gte("sales.created_at", monthStart.toISOString()).lt("sales.created_at", tomorrow.toISOString()),
+          .gte("sales.created_at", monthStart).lt("sales.created_at", tomorrow),
         supabase.from("inventory_stocks").select("product_id,quantity,products!inner(name,min_stock,status)")
           .eq("branch_id", branchId!).eq("products.status", "active"),
         supabase.from("cash_sessions").select("id,expected_amount,opening_amount,total_cash,total_in,total_out")
           .eq("branch_id", branchId!).eq("status", "open").maybeSingle(),
         supabase.from("production_orders").select("produced_quantity,created_at")
-          .eq("branch_id", branchId!).gte("created_at", todayStart.toISOString()).lt("created_at", tomorrow.toISOString()),
+          .eq("branch_id", branchId!).gte("created_at", todayStart).lt("created_at", tomorrow),
         supabase.from("payments").select("method,amount,sales!inner(branch_id,created_at,status)")
           .eq("sales.branch_id", branchId!).eq("sales.status", "completed")
-          .gte("sales.created_at", monthStart.toISOString()).lt("sales.created_at", tomorrow.toISOString()),
+          .gte("sales.created_at", monthStart).lt("sales.created_at", tomorrow),
       ]);
       for (const result of [salesRes, itemsRes, stockRes, sessionRes, productionRes, paymentsRes]) {
         if (result.error) throw result.error;
       }
 
       const sales = (salesRes.data ?? []) as SaleRow[];
-      const todaySales = sales.filter((sale) => new Date(sale.created_at) >= todayStart);
+      const todaySales = sales.filter((sale) => new Date(sale.created_at) >= new Date(todayStart));
       const totalToday = todaySales.reduce((sum, sale) => sum + Number(sale.total ?? 0), 0);
       const totalMonth = sales.reduce((sum, sale) => sum + Number(sale.total ?? 0), 0);
 
       const dailyTotals = new Map<string, number>();
       for (const sale of sales) {
-        const key = new Date(sale.created_at).toLocaleDateString("es", { day: "2-digit", month: "short" });
+        const key = formatDateOnly(sale.created_at, { day: "2-digit", month: "short" });
         dailyTotals.set(key, (dailyTotals.get(key) ?? 0) + Number(sale.total ?? 0));
       }
       const dailySales = [...dailyTotals.entries()].slice(-10).map(([day, amount]) => ({ day, amount }));
@@ -244,7 +235,7 @@ export default function Dashboard() {
               <div className="flex justify-between items-center"><h2 className="g-title-15">Ventas recientes</h2><span className="h-meta">Últimas 5</span></div>
               {data.recentSales.length ? data.recentSales.slice(0, 5).map((sale) => (
                 <div key={sale.id} className="flex justify-between items-center gap-2">
-                  <div className="min-w-0"><div className="text-[13px] font-semibold text-ink-900">#{sale.ticket_number ?? sale.id.slice(0, 6)}</div><div className="h-meta">{new Date(sale.created_at).toLocaleString("es", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" })}</div></div>
+                  <div className="min-w-0"><div className="text-[13px] font-semibold text-ink-900">#{sale.ticket_number ?? sale.id.slice(0, 6)}</div><div className="h-meta">{formatDateTime(sale.created_at, { dateStyle: "medium", timeStyle: "short" })}</div></div>
                   <span className="g-num-13 shrink-0">{money(Number(sale.total))}</span>
                 </div>
               )) : <p className="h-meta text-center py-4">Todavía no hay ventas completadas.</p>}

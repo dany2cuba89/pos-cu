@@ -12,6 +12,7 @@ import { ScrollArea } from "@/components/ui/scroll-area";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { cn } from "@/lib/utils";
+import { formatCurrency, formatTime } from "@/lib/format";
 import {
   Bot, Send, UserRound, MessageCircle, RefreshCw, HandshakeIcon,
   Search, Zap, Sparkles, Loader2, Settings2, Trash2, Plus, Package,
@@ -179,7 +180,7 @@ export default function WhatsAppInbox() {
   };
 
   const insertProductText = (product: any) => {
-    const formatted = `📦 *${product.name}* — $${Number(product.price).toLocaleString("es-CO")} COP`;
+    const formatted = `📦 *${product.name}* — ${formatCurrency(Number(product.price))}`;
     setReply((prev) => (prev ? `${prev}\n${formatted}` : formatted));
     setProductSearchOpen(false);
     setProductQuery("");
@@ -331,7 +332,7 @@ export default function WhatsAppInbox() {
                       )}
                       <p className="whitespace-pre-wrap">{msg.body}</p>
                       <p className={cn("text-[10px] mt-1", isInbound ? "text-muted-foreground" : "opacity-60")}>
-                        {new Date(msg.created_at).toLocaleTimeString("es-CO", { hour: "2-digit", minute: "2-digit" })}
+                        {formatTime(msg.created_at)}
                       </p>
                     </div>
                   </div>
@@ -385,7 +386,7 @@ export default function WhatsAppInbox() {
                       >
                         <span className="truncate">{p.name}</span>
                         <span className="text-xs text-muted-foreground shrink-0">
-                          ${Number(p.price).toLocaleString("es-CO")}
+                          ${formatCurrency(Number(p.price))}
                         </span>
                       </button>
                     ))}

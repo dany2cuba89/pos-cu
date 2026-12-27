@@ -7,6 +7,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Switch } from "@/components/ui/switch";
 import { toast } from "sonner";
+import { formatCurrency } from "@/lib/format";
 import { Image, Layout, Save, Eye } from "lucide-react";
 
 export default function ReceiptSettings() {
@@ -70,7 +71,7 @@ export default function ReceiptSettings() {
                 value={config.logo_url ?? ""}
                 onChange={(e) => setConfig({ ...config, logo_url: e.target.value })}
               />
-              <p className="h-meta">Imagen opcional que se incluirá en el comprobante web si está activada la opción Mostrar Logo.</p>
+              <p className="h-meta">Imagen opcional que se incluirá en el comprobante web y en el PDF descargado si está activada la opción Mostrar Logo.</p>
             </div>
 
             <div className="space-y-2">
@@ -177,24 +178,24 @@ export default function ReceiptSettings() {
           <div className="space-y-1 mb-4">
             <div className="flex justify-between">
               <span>2 x PRODUCTO A</span>
-              <span>2.000 CUP</span>
+              <span>{formatCurrency(2000)}</span>
             </div>
             <div className="flex justify-between">
               <span>1 x PRODUCTO B</span>
-              <span>1.000 CUP</span>
+              <span>{formatCurrency(1000)}</span>
             </div>
           </div>
 
           <div className="border-t border-dashed pt-2 space-y-1">
             <div className="flex justify-between font-bold text-xs">
               <span>TOTAL</span>
-              <span>3.000 CUP</span>
+              <span>{formatCurrency(3000)}</span>
             </div>
             {config.show_tax_details && (
               <div className="text-[8px] opacity-60">
                 <div className="flex justify-between">
                   <span>Impuestos configurados:</span>
-                  <span>0 CUP</span>
+                  <span>{formatCurrency(0)}</span>
                 </div>
               </div>
             )}

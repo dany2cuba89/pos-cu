@@ -223,7 +223,7 @@ export default function CourierDashboard() {
             {grouped.done.filter((o: any) => {
               const d = new Date(o.delivered_at ?? o.updated_at);
               const t = new Date();
-              return o.status === "delivered" && d.toDateString() === t.toDateString();
+              return o.status === "delivered" && todayISO(d) === todayISO(t);
             }).length}
           </div>
         </div>
