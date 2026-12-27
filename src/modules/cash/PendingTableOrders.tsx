@@ -28,7 +28,7 @@ export function PendingTableOrders({ tenantId, branchId }: Props) {
         .select("*, tables(name), table_order_items(id, status, product_name, quantity)")
         .eq("tenant_id", tenantId)
         .eq("branch_id", branchId)
-        .or("status.eq.sent_to_cashier,and(status.eq.open,bill_requested_at.not.is.null)")
+        .eq("status", "sent_to_cashier")
         .order("bill_requested_at", { ascending: true, nullsFirst: false });
       if (error) throw error;
       return data ?? [];
@@ -112,6 +112,8 @@ export function PendingTableOrders({ tenantId, branchId }: Props) {
               ? Math.max(0, Math.round((Date.now() - new Date(requestedAt).getTime()) / 60000))
               : 0;
             const waiter = waiters?.[o.waiter_id] ?? "—";
+            const unservedCount = items.filter((i: any) => i.status !== "dispatched").length;
+            const canCharge = items.length > 0 && unservedCount === 0;
             return (
               <div key={o.id} className="glass-thin rounded-2xl p-3 flex flex-col gap-2">
                 <div className="flex items-start justify-between">
@@ -136,8 +138,10 @@ export function PendingTableOrders({ tenantId, branchId }: Props) {
 
                 <div className="grid g-pending-grid gap-2 mt-auto">
                   <button type="button" className="g-btn g-btn-primary g-pending-cobrar"
+                    disabled={!canCharge}
+                    title={!canCharge ? "La comanda tiene productos sin servir" : "Cobrar comanda"}
                     onClick={() => setPayOrder(o)}>
-                    <CreditCard size={14} /> Cobrar
+                    <CreditCard size={14} /> {canCharge ? "Cobrar" : "Pendiente de servir"}
                   </button>
                   <button type="button" className="g-btn g-btn-ghost g-pending-view"
                     title="Ver comanda"
