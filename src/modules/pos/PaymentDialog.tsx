@@ -128,42 +128,9 @@ export function PaymentDialog({ open, onOpenChange, total, tenantId, branchId, s
         if (result.status === "completed" && result.sale_id) {
           completedHandled = true;
           setEnzonaBusy(true);
-          await callbacksRef.current.onConfirm(
-            [{ method: "enzona", amount: enzonaIntent.amount, reference: `ENZONA:${enzonaIntent.transaction_uuid}` }],
-            0, callbacksRef.current.tip,
-            callbacksRef.current.couponDiscount > 0 ? callbacksRef.current.coupon.trim().toUpperCase() : undefined,
-            callbacksRef.current.couponDiscount, result.sale_id
-          );
-        }
-      } catch (error: any) {
-        if (active) setEnzonaIntent(current => current ? { ...current, message: error?.message ?? "No se pudo consultar el estado; se reintentará." } : current);
-      } finally { checking = false; }
-    };
-    void check();
-    const timer = window.setInterval(check, 2500);
-    return () => { active = false; window.clearInterval(timer); };
-  }, [open, enzonaIntent?.id, enzonaIntent?.status, enzonaIntent?.transaction_uuid, enzonaIntent?.amount]);
-
-  callbacksRef.current = { onEnZonaStatus, onEnZonaCancel, onConfirm, grandTotal, tip, coupon, couponDiscount };
-
-  useEffect(() => {
-    if (!open || !enzonaIntent || ["cancelled", "failed", "expired"].includes(enzonaIntent.status)) return;
-    let active = true;
-    let checking = false;
-    let completedHandled = false;
-    const check = async () => {
-      if (!active || checking || completedHandled) return;
-      checking = true;
-      try {
-        const result = await callbacksRef.current.onEnZonaStatus(enzonaIntent.id);
-        if (!active) return;
-        setEnzonaIntent(current => current ? { ...current, status: result.status, message: result.message } : current);
-        if (result.status === "completed" && result.sale_id) {
-          completedHandled = true;
-          setEnzonaBusy(true);
           try {
             await callbacksRef.current.onConfirm(
-              [{ method: "enzona", amount: callbacksRef.current.grandTotal, reference: `ENZONA:${enzonaIntent.transaction_uuid}` }],
+              [{ method: "enzona", amount: enzonaIntent.amount, reference: `ENZONA:${enzonaIntent.transaction_uuid}` }],
               0,
               callbacksRef.current.tip,
               callbacksRef.current.couponDiscount > 0 ? callbacksRef.current.coupon.trim().toUpperCase() : undefined,
@@ -183,7 +150,7 @@ export function PaymentDialog({ open, onOpenChange, total, tenantId, branchId, s
     void check();
     const timer = window.setInterval(check, 2500);
     return () => { active = false; window.clearInterval(timer); };
-  }, [open, enzonaIntent?.id, enzonaIntent?.status]);
+  }, [open, enzonaIntent?.id, enzonaIntent?.status, enzonaIntent?.transaction_uuid, enzonaIntent?.amount]);
 
   const handleTipPercent = (p: number) => setTip(Math.round(discountedTotal * p));
 
