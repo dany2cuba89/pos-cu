@@ -55,6 +55,34 @@ export default function Cash() {
     ? expectedCash + Number(session.total_card) + Number(session.total_transfer) + Number(session.total_qr) + Number((session as any).total_enzona ?? 0)
     : 0;
 
+  const expectedByMethod = {
+    cash: expectedCash,
+    card: Number(session?.total_card ?? 0),
+    transfer: Number(session?.total_transfer ?? 0),
+    qr: Number(session?.total_qr ?? 0),
+    enzona: Number((session as any)?.total_enzona ?? 0),
+  };
+  const countedByMethod = {
+    cash: Number(counts.cash || 0),
+    card: Number(counts.card || 0),
+    transfer: Number(counts.transfer || 0),
+    qr: Number(counts.qr || 0),
+    enzona: Number(counts.enzona || 0),
+  };
+  const methodLabels: Record<keyof typeof expectedByMethod, string> = {
+    cash: "Efectivo", card: "Tarjeta", transfer: "Transferencia", qr: "QR", enzona: "EnZona",
+  };
+  const discrepancies = (Object.keys(expectedByMethod) as Array<keyof typeof expectedByMethod>)
+    .map((method) => ({
+      method,
+      label: methodLabels[method],
+      expected: expectedByMethod[method],
+      counted: countedByMethod[method],
+      difference: Math.round((countedByMethod[method] - expectedByMethod[method]) * 100) / 100,
+    }))
+    .filter((item) => item.difference !== 0);
+  const canCloseWithoutDifference = !!session && discrepancies.length === 0;
+
   const openSession = async () => {
     if (!tenantId || !branchId || !user) return;
     let registerId: string | undefined;
@@ -83,6 +111,10 @@ export default function Cash() {
 
   const closeSession = async () => {
     if (!session) return;
+    if (discrepancies.length > 0) {
+      toast.error("No se puede cerrar la caja: debes cuadrar cada medio de pago");
+      return;
+    }
     const { error } = await supabase.rpc("close_cash_session_v2" as any, {
       _session_id: session.id,
       _counted_amount: Number(counts.cash || 0),
@@ -351,10 +383,25 @@ export default function Cash() {
                 </div>}
               </div>
             </div>
-            <div className="p-4 rounded-xl border bg-muted/30 text-center text-sm text-muted-foreground">
-              El sistema calculará diferencias después de finalizar el cierre.
+            <div className={cn("p-4 rounded-xl border text-sm", discrepancies.length ? "border-destructive/40 bg-destructive/5" : "border-emerald-500/30 bg-emerald-500/5")}>
+              <div className="font-semibold mb-2">
+                {discrepancies.length ? "La caja todavía no cuadra" : "Caja cuadrada"}
+              </div>
+              {discrepancies.length ? (
+                <div className="space-y-1">
+                  {discrepancies.map((item) => (
+                    <div key={item.method} className="flex justify-between gap-3">
+                      <span>{item.label}: contado {formatCurrency(item.counted)} / esperado {formatCurrency(item.expected)}</span>
+                      <strong className="shrink-0">{item.difference > 0 ? "+" : ""}{formatCurrency(item.difference)}</strong>
+                    </div>
+                  ))}
+                  <p className="text-xs text-muted-foreground pt-2">Corrige los importes de cada medio de pago para habilitar el cierre. Los sobrantes no compensan faltantes de otro medio.</p>
+                </div>
+              ) : (
+                <p className="text-muted-foreground">Todos los medios de pago coinciden con los importes registrados.</p>
+              )}
             </div>
-            <button type="button" className="g-btn g-btn-primary g-btn-touch w-full" onClick={closeSession}>
+            <button type="button" className="g-btn g-btn-primary g-btn-touch w-full disabled:opacity-50 disabled:cursor-not-allowed" onClick={closeSession} disabled={!canCloseWithoutDifference}>
               Finalizar Cierre de Turno
             </button>
           </div>
