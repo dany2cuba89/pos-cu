@@ -35,3 +35,6 @@ verify_jwt = true
 
 [functions.enzona-admin]
 verify_jwt = false
+
+[functions.enzona-payment]
+verify_jwt = false
