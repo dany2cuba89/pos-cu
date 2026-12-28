@@ -459,43 +459,64 @@ export default function POS() {
       toast.success(
         queuedOffline
           ? `Venta guardada en cola · ${formatCurrency(payableTotal)}`
-          : `Venta registrada · ${formatCurrency(payableTotal)}`
+          : precreatedSaleId ? `Venta EnZona registrada · ${formatCurrency(paymentTotal)}` : `Venta registrada · ${formatCurrency(payableTotal)}`
       );
       if (saleId && typeof saleId === "string") {
         try {
           const { data: sale } = await supabase
             .from("sales")
-            .select("ticket_number, subtotal, tax_total, total, discount_total, tip_amount")
+            .select("ticket_number, subtotal, tax_total, total, discount_total, tip_amount, customer_id, created_at")
             .eq("id", saleId)
             .maybeSingle();
 
+          let receiptItems = lines.map((line) => ({
+            name: line.product.name,
+            quantity: line.quantity,
+            unitPrice: Number(line.product.price),
+            total: Number(line.product.price) * line.quantity - (line.discount || 0),
+          }));
+          let receiptCustomer: any = selectedCustomer;
+          if (precreatedSaleId) {
+            const { data: storedItems } = await supabase.from("sale_items")
+              .select("product_name, quantity, unit_price, line_total")
+              .eq("sale_id", saleId).order("created_at");
+            if (storedItems?.length) {
+              receiptItems = storedItems.map((item) => ({
+                name: item.product_name,
+                quantity: Number(item.quantity),
+                unitPrice: Number(item.unit_price),
+                total: Number(item.line_total),
+              }));
+            }
+            if (sale?.customer_id) {
+              const { data: storedCustomer } = await supabase.from("customers")
+                .select("name, document_number, address, email, customer_type")
+                .eq("id", sale.customer_id).maybeSingle();
+              if (storedCustomer) receiptCustomer = storedCustomer;
+            }
+          }
           const receiptConfig = (tenant?.receipt_config as Record<string, any>) ?? {};
           await printTicket({
             ticketNumber: sale?.ticket_number ?? saleId.slice(0, 8),
-            documentType: selectedCustomer?.customer_type === "company" ? "invoice" : "receipt",
-            customerType: selectedCustomer?.customer_type === "company" ? "company" : "individual",
-            customerName: selectedCustomer?.name ?? "Consumidor final",
-            customerDocument: selectedCustomer?.document_number ?? undefined,
-            customerAddress: selectedCustomer?.address ?? undefined,
-            customerEmail: selectedCustomer?.email ?? undefined,
+            documentType: receiptCustomer?.customer_type === "company" ? "invoice" : "receipt",
+            customerType: receiptCustomer?.customer_type === "company" ? "company" : "individual",
+            customerName: receiptCustomer?.name ?? "Consumidor final",
+            customerDocument: receiptCustomer?.document_number ?? undefined,
+            customerAddress: receiptCustomer?.address ?? undefined,
+            customerEmail: receiptCustomer?.email ?? undefined,
             receiptConfig,
             businessName: tenant?.name ?? "BARYKA",
             branchName,
             address: activeBranch?.address ?? undefined,
             phone: activeBranch?.phone ?? undefined,
-            items: lines.map((line) => ({
-              name: line.product.name,
-              quantity: line.quantity,
-              unitPrice: Number(line.product.price),
-              total: Number(line.product.price) * line.quantity - (line.discount || 0),
-            })),
+            items: receiptItems,
             subtotal: Number(sale?.subtotal ?? totalNum),
             discountTotal: Number(sale?.discount_total ?? discountAmount),
             taxTotal: Number(sale?.tax_total ?? 0),
             tipAmount: Number(sale?.tip_amount ?? tipAmount),
             total: Number(sale?.total ?? payableTotal),
             payments: payments.map((payment) => ({ method: payment.method, amount: payment.amount })),
-            date: new Date().toISOString(),
+            date: sale?.created_at ?? new Date().toISOString(),
           });
           if (payments.some(payment => payment.method === "cash")) await openDrawer();
         } catch (hwErr: any) {
