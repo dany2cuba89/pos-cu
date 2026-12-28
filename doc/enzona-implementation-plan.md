@@ -10,21 +10,25 @@
 - Método EnZona integrado en el diálogo POS, separado del QR manual de EnZona.
 - QR/enlace de confirmación generado a partir de la respuesta de Payment API.
 - Consulta periódica del estado remoto, cancelación de intentos pendientes y recuperación local del intento al reabrir el POS.
-- Edge Functions `enzona-admin` y `enzona-payment` desplegadas y activas.
+- Edge Functions `enzona-admin`, `enzona-payment` y `enzona-reconcile` desplegadas y activas.
 - Migraciones de configuración y checkout aplicadas en Supabase.
 - Persistencia idempotente y finalización transaccional mediante `checkout_sale`.
 - Método de pago `enzona` diferenciado en pagos e informes, incluido en el total QR de caja.
 - Validación del importe, moneda, UUID y comercio al consultar la operación; validación del estado final devuelto al completar el pago.
 - Prueba de configuración que verifica OAuth2 y acceso al recurso de Payment API antes de permitir activar la integración.
 - Desactivación de EnZona impide nuevos cobros, pero permite consultar/cancelar los intentos ya creados.
+- Reservas temporales atómicas de inventario por centro y producto antes de crear el cobro; cubren productos simples, producción, combos y componentes de productos compuestos.
+- Las salidas de inventario, transferencias y ajustes quedan protegidos por el guard de stock mientras existan reservas EnZona activas.
+- Las reservas se liberan al cancelar/fallar definitivamente el pago y dentro de la transacción que convierte el pago completado en venta.
+- Conciliador independiente `enzona-reconcile`, autenticado con secreto en Vault y programado con `pg_cron` cada minuto. Recupera referencias de creación ambiguas, consulta estados, completa pagos autorizados y reintenta el registro idempotente de la venta.
+- Se corrigieron grants explícitos de `service_role` sobre las intenciones de pago para que las Edge Functions puedan leerlas y actualizarlas.
 - El QR manual se identifica como «EnZona QR manual» para evitar presentarlo como una pasarela bancaria diferente.
 
 **Pendiente:**
 - Introducir Merchant UUID, Consumer Key, Consumer Secret y scope proporcionados por EnZona.
 - Probar con el comercio real/sandbox disponible la creación, confirmación, complete y cancelación.
 - No se ha hecho ningún cobro real ni de sandbox; sin credenciales no se puede certificar el contrato de la cuenta.
-- No existe aún reserva temporal atómica de inventario durante la espera del cliente; se verifica stock antes de iniciar y se revalida al registrar la venta. Si el stock cambia, la operación pagada puede requerir conciliación.
-- No existe webhook/proceso programado independiente; los intentos se recuperan al reabrir el POS.
+- No hay webhook confirmado/documentado por EnZona en esta implementación; la recuperación independiente se realiza mediante consulta programada cada minuto. La frecuencia y los límites deben ajustarse si EnZona impone rate limits.
 - No se ha implementado conciliación administrativa completa ni reembolsos desde BARYKA.
 - GitHub Actions no reportó ejecuciones para los commits finales consultados; el despliegue de Render sí quedó LIVE.
 
@@ -122,12 +126,12 @@ Las transiciones se validan en servidor y no se permiten retrocesos de estado.
 
 ## 6. Reservas, stock y concurrencia
 
-- Una intención pendiente no produce venta ni consume inventario.
-- El primer checkout realiza una comprobación previa de existencias y descuenta las reservas QR activas. Esta comprobación no bloquea stock durante los minutos que el cliente permanece en EnZona.
-- La salida definitiva vuelve a validar existencias mediante checkout_sale. Si el stock cambia mientras el pago está pendiente y la venta no puede registrarse, la intención pasa a reconciliation_required; no se debe volver a cobrar al cliente.
-- Una fase posterior puede incorporar reservas temporales atómicas para reducir esta ventana de concurrencia.
-- En esta primera entrega no existe reserva temporal de stock para las intenciones EnZona; se evita consumir inventario antes del pago y se revalida al registrar la venta.
-- No duplicar ni interferir con reservas existentes de pedidos QR/mesas.
+- La intención pendiente crea reservas atómicas por producto y centro de inventario; no genera todavía movimientos ni consume existencias físicas.
+- La asignación respeta las reservas QR/mesas activas y serializa la asignación bloqueando los centros de inventario de la sucursal.
+- Un trigger impide que cualquier salida, transferencia o ajuste reduzca el stock por debajo de la suma de reservas QR y EnZona.
+- Al confirmar el pago, la función finalizadora libera la reserva EnZona y ejecuta `checkout_sale` en la misma transacción. Si la venta falla, la liberación también se revierte.
+- Cancelación, fallo terminal o expiración confirmada liberan la reserva; `reconciliation_required` conserva la reserva para evitar que otro movimiento consuma el producto mientras se resuelve el pago.
+- Se mantiene la compatibilidad con productos compuestos: la reserva se calcula sobre sus componentes y porcentajes de merma.
 
 ## 7. Seguridad y credenciales
 
@@ -144,6 +148,8 @@ Las transiciones se validan en servidor y no se permiten retrocesos de estado.
 
 - Consultar una intención pendiente por ID local.
 - Reanudar la consulta desde el POS tras recarga usando el ID local guardado; no se almacena token ni credencial en el navegador.
+- El cron de Supabase invoca `enzona-reconcile` cada minuto mediante `pg_net`; el secreto se conserva en Vault y se valida con RPC exclusiva de `service_role`.
+- El conciliador procesa hasta 50 intenciones por ejecución, recupera el pago por `merchant_op_id` cuando falta `transaction_uuid`, verifica importe/moneda/UUID/comercio y finaliza idempotentemente la venta.
 - Reconsultar EnZona antes de permitir otro cobro para el mismo ticket.
 - Recuperar el caso en que EnZona completó el cobro y falló el registro local.
 - Listar operaciones pendientes o reconciliation_required para revisión del dueño/superadmin.
@@ -152,7 +158,7 @@ Las transiciones se validan en servidor y no se permiten retrocesos de estado.
 
 ## 9. Pruebas y criterios de aceptación
 
-La ejecución de CI y las pruebas de integración con EnZona quedan pendientes de verificar en el PR. No se ha hecho una llamada de cobro real ni sandbox porque todavía no hay credenciales autorizadas.
+La migración de reservas y el cron quedaron aplicados. El cron ya ejecutó una llamada HTTP satisfactoria (HTTP 200) y devolvió `checked: 0`, coherente con que no hay intenciones de pago creadas. No se ha hecho una llamada de cobro real ni sandbox porque todavía no hay credenciales autorizadas; tampoco se ha podido probar una reserva con una intención real.
 
 ### Pruebas técnicas
 
@@ -206,4 +212,4 @@ Fuentes técnicas de referencia:
 - https://pub.dev/documentation/enzona/latest/
 - https://github.com/daxslab/enzona-payment-python
 
-**No declarar la integración lista para producción hasta validar el flujo extremo a extremo con EnZona y verificar el despliegue de migración y Edge Function.**
+**No declarar la integración lista para producción hasta validar el flujo extremo a extremo con credenciales de EnZona, incluida una venta real/sandbox y la conciliación de una operación interrumpida.**
