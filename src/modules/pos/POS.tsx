@@ -415,8 +415,8 @@ export default function POS() {
 
   const finalize = async (payments: PaymentLine[], cashReceived: number, tipAmount: number, couponCode?: string, discountAmount = 0, precreatedSaleId?: string) => {
     if (!tenantId || !branchId) return;
-    if (lines.length === 0) return toast.error("Agrega productos al ticket");
-    if (isPos && !openSession) return toast.error("Debes abrir caja antes de vender en presencial");
+    if (lines.length === 0 && !precreatedSaleId) return toast.error("Agrega productos al ticket");
+    if (isPos && !openSession && !precreatedSaleId) return toast.error("Debes abrir caja antes de vender en presencial");
 
     setSubmitting(true);
     try {
@@ -430,9 +430,11 @@ export default function POS() {
       }));
       const payableTotal = Math.max(0, totalNum - discountAmount + tipAmount);
       const paymentTotal = payments.reduce((sum, payment) => sum + payment.amount, 0);
-      if (Math.abs(paymentTotal - payableTotal) > 0.01) throw new Error("Los importes de pago no coinciden con el total.");
-      const cashDue = payments.filter(payment => payment.method === "cash").reduce((sum, payment) => sum + payment.amount, 0);
-      if (cashReceived < cashDue) throw new Error("El efectivo recibido no cubre la parte pagada en efectivo.");
+      if (!precreatedSaleId) {
+        if (Math.abs(paymentTotal - payableTotal) > 0.01) throw new Error("Los importes de pago no coinciden con el total.");
+        const cashDue = payments.filter(payment => payment.method === "cash").reduce((sum, payment) => sum + payment.amount, 0);
+        if (cashReceived < cashDue) throw new Error("El efectivo recibido no cubre la parte pagada en efectivo.");
+      }
       
       const saleId = precreatedSaleId ?? await checkoutMutation.mutateAsync({
         _tenant_id: tenantId,
