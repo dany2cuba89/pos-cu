@@ -91,9 +91,7 @@ Deno.serve(async (req) => {
 
   // Forward the opaque BARYKA employee session to PostgREST. current_app_user_id()
   // validates its hash and expiry; the service key alone is never treated as the actor.
-  const actorDb = createClient(url, serviceKey, {
-    global: { headers: { "x-client-info": clientInfo } },
-  });
+  const actorDb = createClient(url, serviceKey);
 
   try {
     const body = await req.json();
