@@ -369,7 +369,7 @@ Deno.serve(async (req) => {
       const { data: existing } = await admin.from("enzona_payment_intents")
         .select("id, transaction_uuid, amount, status, confirmation_url, expires_at, sale_id")
         .eq("tenant_id", tenantId).eq("idempotency_key", idempotencyKey).maybeSingle();
-      if (existing) return json({ intent: existing, reused: true });
+      if (existing) return json({ intent: { ...existing, transaction_uuid: existing.transaction_uuid ?? "", amount: Number(existing.amount) }, reused: true });
 
       const intentId = crypto.randomUUID();
       const merchantOpId = String(Math.floor(Date.now() * 1000 + Math.random() * 1000));
@@ -410,7 +410,7 @@ Deno.serve(async (req) => {
           const { data: duplicate } = await admin.from("enzona_payment_intents")
             .select("id, transaction_uuid, amount, status, confirmation_url, expires_at, sale_id")
             .eq("tenant_id", tenantId).eq("idempotency_key", idempotencyKey).maybeSingle();
-          if (duplicate) return json({ intent: duplicate, reused: true });
+          if (duplicate) return json({ intent: { ...duplicate, transaction_uuid: duplicate.transaction_uuid ?? "", amount: Number(duplicate.amount) }, reused: true });
         }
         return json({ error: "No se pudo reservar el intento de pago" }, 500);
       }
