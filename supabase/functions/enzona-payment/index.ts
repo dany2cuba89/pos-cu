@@ -417,6 +417,25 @@ Deno.serve(async (req) => {
         return json({ error: "No se pudo reservar el intento de pago" }, 500);
       }
 
+      // Reserve the exact stock allocation atomically before creating the
+      // provider charge. Other sales/transfers/count adjustments now see this
+      // hold through the inventory_stocks guard trigger.
+      const { error: reservationError } = await admin.rpc("reserve_enzona_inventory", {
+        _intent_id: intentId,
+      });
+      if (reservationError) {
+        await admin.from("enzona_payment_intents").update({
+          status: "failed",
+          provider_response: { local_error: "inventory_reservation_failed" },
+          updated_at: new Date().toISOString(),
+        }).eq("id", intentId);
+        return json({
+          error: reservationError.message?.includes("Existencia insuficiente")
+            ? reservationError.message
+            : "No se pudo reservar la existencia para este cobro. No se envió ninguna solicitud a EnZona.",
+        }, 409);
+      }
+
       const paymentPayload = {
         merchant_uuid: config.merchant_uuid,
         merchant_op_id: Number(merchantOpId),
