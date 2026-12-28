@@ -42,6 +42,11 @@ export default function POS() {
   const [activeCat, setActiveCat] = useState<string | "all">("all");
   const [search, setSearch] = useState("");
   const [paymentOpen, setPaymentOpen] = useState(false);
+  useEffect(() => {
+    if (!tenantId || !branchId) return;
+    const pendingKey = `baryka:enzona:pending:${tenantId}:${branchId}`;
+    if (localStorage.getItem(pendingKey)) setPaymentOpen(true);
+  }, [tenantId, branchId]);
   const [submitting, setSubmitting] = useState(false);
   const [channel, setChannel] = useState<SalesChannel>("pos");
 
@@ -379,10 +384,44 @@ export default function POS() {
     }
   });
 
-  const finalize = async (payments: PaymentLine[], cashReceived: number, tipAmount: number, couponCode?: string, discountAmount = 0) => {
+  const startEnZona = async ({ idempotencyKey, tip, couponCode, discount }: { idempotencyKey: string; tip: number; couponCode?: string; discount: number }) => {
+    if (!tenantId || !branchId) throw new Error("No hay empresa o sucursal activa.");
+    const checkout = {
+      items: lines.map((line) => ({
+        product_id: line.product.id, quantity: line.quantity, unit_price: Number(line.product.price),
+        tax_rate: 0, discount: line.discount || 0, modifiers: line.product._modifiers ?? [],
+      })),
+      discount_total: discount, customer_id: customerId, channel, tip_amount: tip, coupon_code: couponCode ?? null,
+    };
+    const { data, error } = await supabase.functions.invoke("enzona-payment", {
+      body: { action: "create", tenant_id: tenantId, branch_id: branchId, idempotency_key: idempotencyKey, checkout },
+    });
+    if (error || data?.error) throw new Error(data?.error ?? error?.message ?? "No se pudo iniciar el pago EnZona.");
+    if (!data?.intent?.id) throw new Error("EnZona no devolvió una intención de pago válida.");
+    return data.intent;
+  };
+
+  const checkEnZona = async (intentId: string) => {
+    if (!tenantId || !branchId) throw new Error("No hay empresa o sucursal activa.");
+    const { data, error } = await supabase.functions.invoke("enzona-payment", {
+      body: { action: "status", tenant_id: tenantId, branch_id: branchId, intent_id: intentId },
+    });
+    if (error || data?.error) throw new Error(data?.error ?? error?.message ?? "No se pudo consultar EnZona.");
+    return data;
+  };
+
+  const cancelEnZona = async (intentId: string) => {
+    if (!tenantId || !branchId) throw new Error("No hay empresa o sucursal activa.");
+    const { data, error } = await supabase.functions.invoke("enzona-payment", {
+      body: { action: "cancel", tenant_id: tenantId, branch_id: branchId, intent_id: intentId },
+    });
+    if (error || data?.error) throw new Error(data?.error ?? error?.message ?? "No se pudo cancelar el pago.");
+  };
+
+  const finalize = async (payments: PaymentLine[], cashReceived: number, tipAmount: number, couponCode?: string, discountAmount = 0, precreatedSaleId?: string) => {
     if (!tenantId || !branchId) return;
-    if (lines.length === 0) return toast.error("Agrega productos al ticket");
-    if (isPos && !openSession) return toast.error("Debes abrir caja antes de vender en presencial");
+    if (lines.length === 0 && !precreatedSaleId) return toast.error("Agrega productos al ticket");
+    if (isPos && !openSession && !precreatedSaleId) return toast.error("Debes abrir caja antes de vender en presencial");
 
     setSubmitting(true);
     try {
@@ -396,11 +435,13 @@ export default function POS() {
       }));
       const payableTotal = Math.max(0, totalNum - discountAmount + tipAmount);
       const paymentTotal = payments.reduce((sum, payment) => sum + payment.amount, 0);
-      if (Math.abs(paymentTotal - payableTotal) > 0.01) throw new Error("Los importes de pago no coinciden con el total.");
-      const cashDue = payments.filter(payment => payment.method === "cash").reduce((sum, payment) => sum + payment.amount, 0);
-      if (cashReceived < cashDue) throw new Error("El efectivo recibido no cubre la parte pagada en efectivo.");
+      if (!precreatedSaleId) {
+        if (Math.abs(paymentTotal - payableTotal) > 0.01) throw new Error("Los importes de pago no coinciden con el total.");
+        const cashDue = payments.filter(payment => payment.method === "cash").reduce((sum, payment) => sum + payment.amount, 0);
+        if (cashReceived < cashDue) throw new Error("El efectivo recibido no cubre la parte pagada en efectivo.");
+      }
       
-      const saleId = await checkoutMutation.mutateAsync({
+      const saleId = precreatedSaleId ?? await checkoutMutation.mutateAsync({
         _tenant_id: tenantId,
         _branch_id: branchId,
         _items: items,
@@ -418,43 +459,64 @@ export default function POS() {
       toast.success(
         queuedOffline
           ? `Venta guardada en cola · ${formatCurrency(payableTotal)}`
-          : `Venta registrada · ${formatCurrency(payableTotal)}`
+          : precreatedSaleId ? `Venta EnZona registrada · ${formatCurrency(paymentTotal)}` : `Venta registrada · ${formatCurrency(payableTotal)}`
       );
       if (saleId && typeof saleId === "string") {
         try {
           const { data: sale } = await supabase
             .from("sales")
-            .select("ticket_number, subtotal, tax_total, total, discount_total, tip_amount")
+            .select("ticket_number, subtotal, tax_total, total, discount_total, tip_amount, customer_id, created_at")
             .eq("id", saleId)
             .maybeSingle();
 
+          let receiptItems = lines.map((line) => ({
+            name: line.product.name,
+            quantity: line.quantity,
+            unitPrice: Number(line.product.price),
+            total: Number(line.product.price) * line.quantity - (line.discount || 0),
+          }));
+          let receiptCustomer: any = selectedCustomer;
+          if (precreatedSaleId) {
+            const { data: storedItems } = await supabase.from("sale_items")
+              .select("product_name, quantity, unit_price, line_total")
+              .eq("sale_id", saleId).order("created_at");
+            if (storedItems?.length) {
+              receiptItems = storedItems.map((item) => ({
+                name: item.product_name,
+                quantity: Number(item.quantity),
+                unitPrice: Number(item.unit_price),
+                total: Number(item.line_total),
+              }));
+            }
+            if (sale?.customer_id) {
+              const { data: storedCustomer } = await supabase.from("customers")
+                .select("name, document_number, address, email, customer_type")
+                .eq("id", sale.customer_id).maybeSingle();
+              if (storedCustomer) receiptCustomer = storedCustomer;
+            }
+          }
           const receiptConfig = (tenant?.receipt_config as Record<string, any>) ?? {};
           await printTicket({
             ticketNumber: sale?.ticket_number ?? saleId.slice(0, 8),
-            documentType: selectedCustomer?.customer_type === "company" ? "invoice" : "receipt",
-            customerType: selectedCustomer?.customer_type === "company" ? "company" : "individual",
-            customerName: selectedCustomer?.name ?? "Consumidor final",
-            customerDocument: selectedCustomer?.document_number ?? undefined,
-            customerAddress: selectedCustomer?.address ?? undefined,
-            customerEmail: selectedCustomer?.email ?? undefined,
+            documentType: receiptCustomer?.customer_type === "company" ? "invoice" : "receipt",
+            customerType: receiptCustomer?.customer_type === "company" ? "company" : "individual",
+            customerName: receiptCustomer?.name ?? "Consumidor final",
+            customerDocument: receiptCustomer?.document_number ?? undefined,
+            customerAddress: receiptCustomer?.address ?? undefined,
+            customerEmail: receiptCustomer?.email ?? undefined,
             receiptConfig,
             businessName: tenant?.name ?? "BARYKA",
             branchName,
             address: activeBranch?.address ?? undefined,
             phone: activeBranch?.phone ?? undefined,
-            items: lines.map((line) => ({
-              name: line.product.name,
-              quantity: line.quantity,
-              unitPrice: Number(line.product.price),
-              total: Number(line.product.price) * line.quantity - (line.discount || 0),
-            })),
+            items: receiptItems,
             subtotal: Number(sale?.subtotal ?? totalNum),
             discountTotal: Number(sale?.discount_total ?? discountAmount),
             taxTotal: Number(sale?.tax_total ?? 0),
             tipAmount: Number(sale?.tip_amount ?? tipAmount),
             total: Number(sale?.total ?? payableTotal),
             payments: payments.map((payment) => ({ method: payment.method, amount: payment.amount })),
-            date: new Date().toISOString(),
+            date: sale?.created_at ?? new Date().toISOString(),
           });
           if (payments.some(payment => payment.method === "cash")) await openDrawer();
         } catch (hwErr: any) {
@@ -849,7 +911,11 @@ export default function POS() {
         onOpenChange={setPaymentOpen}
         total={totalNum}
         tenantId={tenantId}
+        branchId={branchId}
         submitting={submitting}
+        onEnZonaStart={startEnZona}
+        onEnZonaStatus={checkEnZona}
+        onEnZonaCancel={cancelEnZona}
         onConfirm={finalize}
       />
 

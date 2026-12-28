@@ -2700,7 +2700,7 @@ export type Database = {
         | "transfer"
         | "return"
         | "consumption"
-      payment_method: "cash" | "card" | "transfer" | "qr"
+      payment_method: "cash" | "card" | "transfer" | "qr" | "enzona"
       product_type:
         | "simple"
         | "composite"
@@ -2887,7 +2887,7 @@ export const Constants = {
         "return",
         "consumption",
       ],
-      payment_method: ["cash", "card", "transfer", "qr"],
+      payment_method: ["cash", "card", "transfer", "qr", "enzona"],
       product_type: [
         "simple",
         "composite",

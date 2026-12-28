@@ -71,8 +71,15 @@ export function webPrintFallback(data: TicketData): void {
       <td><strong>${escapePrintHtml(item.name)}</strong><small>${item.quantity} × ${printMoney(item.unitPrice)}</small></td>
       <td class="num">${printMoney(item.total)}</td>
     </tr>`).join('');
+  const paymentLabels: Record<string, string> = {
+    cash: "Efectivo",
+    card: "Tarjeta",
+    transfer: "Transferencia",
+    qr: "QR bancario",
+    enzona: "EnZona",
+  };
   const payments = data.payments.map((payment) => `
-    <div class="pair"><span>${escapePrintHtml(payment.method)}</span><strong>${printMoney(payment.amount)}</strong></div>`).join('');
+    <div class="pair"><span>${escapePrintHtml(paymentLabels[payment.method] ?? payment.method)}</span><strong>${printMoney(payment.amount)}</strong></div>`).join('');
   const customer = showCustomer ? `
     <section class="customer">
       <strong>${escapePrintHtml(data.customerName)}</strong>
