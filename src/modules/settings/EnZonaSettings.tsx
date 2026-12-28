@@ -14,7 +14,7 @@ type Environment = "sandbox" | "production";
 export default function EnZonaSettings() {
   const { tenantId, hasRole } = useTenantContext();
   const qc = useQueryClient();
-  const canEdit = hasRole("owner", "admin");
+  const canEdit = hasRole("owner");
   const [merchantUuid, setMerchantUuid] = useState("");
   const [consumerKey, setConsumerKey] = useState("");
   const [consumerSecret, setConsumerSecret] = useState("");
@@ -156,7 +156,7 @@ export default function EnZonaSettings() {
             {config.enabled ? "Desactivar" : "Activar"}
           </Button>}
         </div>}
-        {!canEdit && <p className="h-meta">Solo el dueño o un administrador puede configurar esta integración.</p>}
+        {!canEdit && <p className="h-meta">Solo el dueño de la empresa puede gestionar las credenciales y la activación de EnZona.</p>}
       </div>
 
       <div className="rounded-xl border border-amber-500/30 bg-amber-500/5 p-4 text-sm space-y-1">
