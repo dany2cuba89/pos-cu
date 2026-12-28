@@ -50,7 +50,7 @@ Deno.serve(async (req) => {
       if (keyId.error) return json({ error: "No se pudo guardar la Consumer Key de forma segura." }, 500);
       const secretId = await admin.rpc("vault_create_secret_proxy", { _secret: secret, _name: `enzona_${tenantId}_consumer_secret` });
       if (secretId.error) return json({ error: "No se pudo guardar el Consumer Secret de forma segura." }, 500);
-      const { error } = await admin.rpc("set_enzona_configuration", { _tenant_id: tenantId, _merchant_uuid: merchant, _environment: environment, _api_scope: scope, _consumer_key_secret_id: keyId.data, _consumer_secret_secret_id: secretId.data, _configured_by: user.id });
+      const { error } = await admin.rpc("set_enzona_configuration", { _tenant_id: tenantId, _merchant_uuid: merchant, _environment: environment, _api_scope: scope, _consumer_key_secret_id: keyId.data, _consumer_secret_secret_id: secretId.data, _configured_by: appUserId });
       if (error) return json({ error: "No se pudo guardar la configuración EnZona." }, 500);
       return json({ ok: true, enabled: false, message: "Credenciales guardadas. Falta validar la conexión antes de activar cobros." });
     }
