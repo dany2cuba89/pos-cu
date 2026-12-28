@@ -463,7 +463,7 @@ export default function Reports() {
           </div>
           <div className="glass rounded-2xl p-4"><div className="font-semibold mb-3">Arqueos y turnos de caja</div><Table rows={report.cashRows} columns={columns.cash}/></div>
           <div className="glass rounded-2xl p-4"><div className="font-semibold mb-3">Movimientos de caja</div><Table rows={report.cashMovementRows} columns={columns.cashMovements}/></div>
-          <div className="glass rounded-2xl p-4"><div className="font-semibold mb-3">Pagos y referencias</div><Table rows={report.paymentRows} columns={columns.payments}/><p className="mt-3 text-xs text-muted-foreground">EnZona identifica exclusivamente los pagos procesados por la API. Transferencia es un medio independiente y conserva la referencia registrada. Los registros históricos con método QR se mantienen identificados como históricos, sin reclasificarlos como EnZona.</p></div>
+          <div className="glass rounded-2xl p-4"><div className="font-semibold mb-3">Pagos y referencias</div><Table rows={report.paymentRows} columns={columns.payments}/></div>
           <div className="glass rounded-2xl p-4"><div className="font-semibold mb-3">Gastos registrados</div><Table rows={report.expenseRows} columns={columns.expenses}/></div>
         </TabsContent>
         <TabsContent value="inventory" className="space-y-4">
