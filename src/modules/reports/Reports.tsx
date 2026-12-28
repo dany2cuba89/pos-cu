@@ -90,13 +90,13 @@ function downloadXlsx(name: string, sheets: { name: string; rows: Row[] }[]) {
       const nameBytes = encoder.encode(file.path), body = encoder.encode(file.body), crc = crc32(body);
       const localHeader = new Uint8Array(30 + nameBytes.length), lv = new DataView(localHeader.buffer);
       lv.setUint32(0,0x04034b50,true); lv.setUint16(4,20,true); lv.setUint16(6,0x0800,true);
-      lv.setUint16(8,0,true); lv.setUint16(10,0,true); lv.setUint16(12,0,true);
+      lv.setUint16(8,0,true); lv.setUint16(10,0,true); lv.setUint16(12,33,true);
       lv.setUint32(14,crc,true); lv.setUint32(18,body.length,true); lv.setUint32(22,body.length,true);
       lv.setUint16(26,nameBytes.length,true); lv.setUint16(28,0,true); localHeader.set(nameBytes,30);
       local.push(localHeader,body);
       const centralHeader = new Uint8Array(46 + nameBytes.length), cv = new DataView(centralHeader.buffer);
       cv.setUint32(0,0x02014b50,true); cv.setUint16(4,20,true); cv.setUint16(6,20,true);
-      cv.setUint16(8,0x0800,true); cv.setUint16(10,0,true); cv.setUint16(12,0,true); cv.setUint16(14,0,true);
+      cv.setUint16(8,0x0800,true); cv.setUint16(10,0,true); cv.setUint16(12,0,true); cv.setUint16(14,33,true);
       cv.setUint32(16,crc,true); cv.setUint32(20,body.length,true); cv.setUint32(24,body.length,true);
       cv.setUint16(28,nameBytes.length,true); cv.setUint16(30,0,true); cv.setUint16(32,0,true);
       cv.setUint16(34,0,true); cv.setUint16(36,0,true); cv.setUint32(38,0,true); cv.setUint32(42,offset,true);
