@@ -147,7 +147,14 @@ export function PaymentDialog({ open, onOpenChange, total, tenantId, branchId, s
           localStorage.removeItem(storageKey);
         }
       } catch (error: any) {
-        if (active) toast.warning("Hay un cobro EnZona pendiente. No vuelvas a cobrarlo; se reintentará consultar.");
+        if (active) {
+          setEnzonaIntent({
+            id: pendingIntentId, transaction_uuid: "", confirmation_url: null,
+            status: "processing", amount: 0,
+            message: "No se pudo consultar el intento guardado; se reintentará automáticamente.",
+          });
+          toast.warning("Hay un cobro EnZona pendiente. No vuelvas a cobrarlo; se reintentará consultar.");
+        }
       }
     };
     void recover();
@@ -166,6 +173,9 @@ export function PaymentDialog({ open, onOpenChange, total, tenantId, branchId, s
         const result = await callbacksRef.current.onEnZonaStatus(enzonaIntent.id);
         if (!active) return;
         setEnzonaIntent(current => current ? { ...current, ...(result.intent ?? {}), status: result.status, message: result.message } : current);
+        if (["cancelled", "failed", "expired"].includes(result.status) && storageKey) {
+          localStorage.removeItem(storageKey);
+        }
         if (result.status === "completed" && result.sale_id) {
           completedHandled = true;
           setEnzonaBusy(true);
