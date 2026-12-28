@@ -253,6 +253,7 @@ Deno.serve(async (req) => {
 
       let subtotal = 0;
       let taxTotal = 0;
+      let lineDiscountTotal = 0;
       const providerItems: any[] = [];
       const normalizedItems = items.map((item: any) => {
         const product = productMap.get(String(item.product_id));
@@ -268,12 +269,13 @@ Deno.serve(async (req) => {
         const lineTax = lineSubtotal * taxRate / 100;
         subtotal += lineSubtotal;
         taxTotal += lineTax;
+        lineDiscountTotal += lineDiscount;
         providerItems.push({
           name: product.name,
           description: product.name,
           quantity,
           price: unitPrice,
-          tax: taxRate,
+          tax: lineTax / quantity,
         });
         return {
           product_id: product.id,
@@ -365,7 +367,7 @@ Deno.serve(async (req) => {
         currency: "CUP",
         amount: {
           total: amount,
-          details: { shipping: 0, tax: taxTotal, discount: discountTotal, tip },
+          details: { shipping: 0, tax: 0, discount: discountTotal + lineDiscountTotal, tip },
         },
         items: providerItems,
         description: `Venta BARYKA · ${branchId.slice(0, 8)}`,
@@ -378,12 +380,19 @@ Deno.serve(async (req) => {
       const confirmationUrl = created?.confirmation_url ?? created?.confirmationUrl ?? created?.link_confirm ??
         links.find((link: any) => String(link.rel ?? "").toLowerCase() === "confirm")?.href;
       if (!createResponse.ok || !transactionUuid || !confirmationUrl) {
+        const failed = createResponse.status >= 400 && createResponse.status < 500;
+        const localStatus = failed ? "failed" : "reconciliation_required";
         await admin.from("enzona_payment_intents").update({
-          status: "reconciliation_required",
+          status: localStatus,
           provider_response: { http_status: createResponse.status, response: safeProviderData(created) },
           updated_at: new Date().toISOString(),
         }).eq("id", intentId);
-        return json({ error: "EnZona no devolvió una solicitud de pago verificable. No vuelvas a iniciar otro cobro; consulta el estado de esta operación.", intent_id: intentId }, 502);
+        return json({
+          intent: { id: intentId, transaction_uuid: "", amount, status: localStatus, confirmation_url: null },
+          message: failed
+            ? "EnZona rechazó la solicitud. No se ha registrado ninguna venta."
+            : "No se pudo confirmar la respuesta de EnZona. BARYKA consultará la operación antes de permitir otro cobro.",
+        });
       }
 
       const { error: updateError } = await admin.from("enzona_payment_intents").update({
@@ -394,7 +403,16 @@ Deno.serve(async (req) => {
         updated_at: new Date().toISOString(),
       }).eq("id", intentId);
       if (updateError) {
-        return json({ error: "EnZona creó la solicitud, pero BARYKA no pudo guardar la referencia. Conserva este intento y contacta al administrador.", intent_id: intentId }, 500);
+        return json({
+          intent: {
+            id: intentId,
+            transaction_uuid: String(transactionUuid),
+            amount,
+            status: "pending",
+            confirmation_url: String(confirmationUrl),
+          },
+          message: "EnZona creó el pago. BARYKA está recuperando la referencia en segundo plano; no inicies otro cobro.",
+        });
       }
       return json({
         intent: {
