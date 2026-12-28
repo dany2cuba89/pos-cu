@@ -19,6 +19,7 @@
 - Desactivación de EnZona impide nuevos cobros, pero permite consultar/cancelar los intentos ya creados.
 - Reservas temporales atómicas de inventario por centro y producto antes de crear el cobro; cubren productos simples, producción, combos y componentes de productos compuestos.
 - Las salidas de inventario, transferencias y ajustes quedan protegidos por el guard de stock mientras existan reservas EnZona activas.
+- El asignador de reservas QR/mesas también descuenta las reservas EnZona; ambos flujos se serializan sobre los centros de inventario para evitar doble asignación.
 - Las reservas se liberan al cancelar/fallar definitivamente el pago y dentro de la transacción que convierte el pago completado en venta.
 - Conciliador independiente `enzona-reconcile`, autenticado con secreto en Vault y programado con `pg_cron` cada minuto. Recupera referencias de creación ambiguas, consulta estados, completa pagos autorizados y reintenta el registro idempotente de la venta.
 - Se corrigieron grants explícitos de `service_role` sobre las intenciones de pago para que las Edge Functions puedan leerlas y actualizarlas.
@@ -127,7 +128,7 @@ Las transiciones se validan en servidor y no se permiten retrocesos de estado.
 ## 6. Reservas, stock y concurrencia
 
 - La intención pendiente crea reservas atómicas por producto y centro de inventario; no genera todavía movimientos ni consume existencias físicas.
-- La asignación respeta las reservas QR/mesas activas y serializa la asignación bloqueando los centros de inventario de la sucursal.
+- La asignación EnZona respeta las reservas QR/mesas activas; el asignador QR/mesas también descuenta las reservas EnZona. Ambos bloquean los centros de inventario de la sucursal para evitar doble asignación.
 - Un trigger impide que cualquier salida, transferencia o ajuste reduzca el stock por debajo de la suma de reservas QR y EnZona.
 - Al confirmar el pago, la función finalizadora libera la reserva EnZona y ejecuta `checkout_sale` en la misma transacción. Si la venta falla, la liberación también se revierte.
 - Cancelación, fallo terminal o expiración confirmada liberan la reserva; `reconciliation_required` conserva la reserva para evitar que otro movimiento consuma el producto mientras se resuelve el pago.
