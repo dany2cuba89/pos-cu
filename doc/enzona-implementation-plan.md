@@ -8,7 +8,7 @@
 
 Implementado en la rama de trabajo: método EnZona en el diálogo POS, QR de confirmación, consulta periódica del estado, cancelación, Edge Function de pagos, persistencia idempotente, finalización transaccional reutilizando checkout_sale, método de pago diferenciable y clasificación en reportes. La migración añade el método enzona y conserva los totales de caja dentro del agregado existente QR / Billetera.
 
-No está activado en producción: la migración de configuración original y la migración POS aún no se han aplicado; las Edge Functions aún no están desplegadas. No hay credenciales sandbox disponibles para probar el contrato de EnZona.
+No está activado en producción: la migración de configuración original y la migración POS aún no se han aplicado; las Edge Functions aún no están desplegadas. No hay credenciales sandbox disponibles para probar el contrato de EnZona. La recuperación automática depende de que el POS vuelva a estar abierto o se reabra; aún no existe un webhook ni un proceso programado independiente que concilie pagos mientras todos los terminales están cerrados.
 
 ## 1. Objetivo
 
@@ -35,7 +35,7 @@ Integrar EnZona como proveedor de pagos de BARYKA. La configuración pertenece a
 - Mostrar importe exacto y sucursal/caja de origen.
 - Solicitar al backend la creación de una intención de pago.
 - Abrir el enlace de confirmación devuelto por EnZona.
-- Mantener el diálogo en estado «Esperando confirmación» y consultar el estado al backend.
+- Mantener el diálogo en estado «Esperando confirmación» y consultar el estado al backend.\n- Persistir localmente solo el ID no sensible de la intención para reanudar la consulta si se recarga o reabre el POS.
 - Permitir reintentar la consulta sin crear otra intención.
 - Permitir cancelar solo si el estado remoto y la API lo permiten.
 - Al confirmar, solicitar el cierre idempotente de la intención y registrar el resultado de venta devuelto.
@@ -57,7 +57,7 @@ Crear una función específica para cobros EnZona que:
 
 ### 3.3 Persistencia
 
-Usar enzona_configurations (una fila por tenant) y enzona_payment_intents (una fila por intento), con tenant, branch, usuario iniciador, merchant operation ID único, transaction UUID único de EnZona, importe CUP, estado local, confirmation URL, expiración, referencia a la venta final, timestamps y datos de auditoría sanitizados.
+Usar enzona_configurations (una fila por tenant) y enzona_payment_intents (una fila por intento), con tenant, branch, caja de origen, usuario iniciador, merchant operation ID único, clave idempotente, transaction UUID único de EnZona, importe CUP, estado local, confirmation URL, expiración, referencia a la venta final, timestamps y datos de auditoría sanitizados.
 
 La migración debe aplicar RLS y grants restrictivos. El cliente autenticado solo podrá leer intenciones de su ámbito autorizado. Las escrituras y transiciones de estado se harán desde backend privilegiado con validación explícita de sesión y roles.
 
@@ -65,7 +65,7 @@ La migración debe aplicar RLS y grants restrictivos. El cliente autenticado sol
 
 - Reutilizar la lógica transaccional existente de checkout_sale para conservar reglas de inventario, descuentos, cupones, propinas, caja y ticket.
 - No crear una segunda implementación paralela de venta.
-- La finalización debe ser idempotente y vincular la venta al intento EnZona.
+- La finalización debe ser idempotente y vincular la venta al intento EnZona.\n- La intención conserva la caja abierta donde se inició el cobro; si esa caja se cierra o cambia antes de finalizar, BARYKA no asigna la venta a otra caja.
 - Registrar EnZona con método distinguible. Si el esquema contable/cierre actual no admite un método específico, adaptar los agregados de caja e informes antes de activar la opción.
 - Evitar ventas duplicadas ante doble clic, recarga, retorno repetido o reintento de red.
 
@@ -122,7 +122,7 @@ Las transiciones se validan en servidor y no se permiten retrocesos de estado.
 
 ## 8. Recuperación y conciliación
 
-- Consultar una intención pendiente por ID local.
+- Consultar una intención pendiente por ID local.\n- Reanudar la consulta desde el POS tras recarga usando el ID local guardado; no se almacena token ni credencial en el navegador.
 - Reconsultar EnZona antes de permitir otro cobro para el mismo ticket.
 - Recuperar el caso en que EnZona completó el cobro y falló el registro local.
 - Listar operaciones pendientes o reconciliation_required para revisión del dueño/superadmin.
