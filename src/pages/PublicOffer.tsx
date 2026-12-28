@@ -163,7 +163,8 @@ export default function PublicOffer() {
               )}
             </div>
 
-            <div className="flex min-h-0 flex-col overflow-y-auto overscroll-contain p-4 pb-[max(1rem,env(safe-area-inset-bottom))] sm:justify-center sm:p-8 lg:p-10">
+            <div className="flex min-h-0 flex-col overflow-hidden p-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:justify-center sm:p-8 lg:p-10">
+              <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
               <span className="mb-3 w-fit rounded-full px-3 py-1 text-[10px] font-bold uppercase tracking-[.16em]" style={{ backgroundColor: `${brand}16`, color: brand }}>
                 {selectedProduct.category}
               </span>
@@ -186,6 +187,8 @@ export default function PublicOffer() {
                     {Number(selectedProduct.stock) > 0 ? "Disponible" : "Agotado"}
                   </span>
                 </div>
+              </div>
+
               </div>
 
               <button
