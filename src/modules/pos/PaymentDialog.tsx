@@ -1,14 +1,16 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { QRCodeSVG } from "qrcode.react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { formatCurrency } from "@/lib/format";
-import { Banknote, CreditCard, Smartphone, QrCode, Loader2, Heart, Tag, ChevronDown } from "lucide-react";
+import { Banknote, CreditCard, Smartphone, QrCode, Loader2, Heart, Tag, ChevronDown, Wallet } from "lucide-react";
 import { NumPad } from "./NumPad";
 import { cn } from "@/lib/utils";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 
-export type PayMethod = "cash" | "card" | "transfer" | "qr";
+export type PayMethod = "cash" | "card" | "transfer" | "qr" | "enzona";
 export interface PaymentLine { method: PayMethod; amount: number; reference: string | null }
 
 interface PaymentDialogProps {
@@ -17,14 +19,14 @@ interface PaymentDialogProps {
   total: number;
   tenantId?: string | null;
   submitting: boolean;
-  onConfirm: (payments: PaymentLine[], cashReceived: number, tip: number, couponCode?: string, discount?: number) => void;
+  branchId?: string | null;\n  onEnZonaStart: (args: { idempotencyKey: string; tip: number; couponCode?: string; discount: number }) => Promise<{ id: string; transaction_uuid: string; confirmation_url: string | null; status: string }>;\n  onEnZonaStatus: (intentId: string) => Promise<{ status: string; sale_id?: string; message?: string }>;\n  onEnZonaCancel: (intentId: string) => Promise<void>;\n  onConfirm: (payments: PaymentLine[], cashReceived: number, tip: number, couponCode?: string, discount?: number, precreatedSaleId?: string) => Promise<void> | void;
 }
 
 const METHODS = [
   { id: "cash" as const, label: "Efectivo", icon: Banknote },
   { id: "card" as const, label: "Tarjeta", icon: CreditCard },
   { id: "transfer" as const, label: "Transferencia", icon: Smartphone },
-  { id: "qr" as const, label: "QR bancario", icon: QrCode },
+  { id: "qr" as const, label: "QR bancario", icon: QrCode },\n  { id: "enzona" as const, label: "EnZona", icon: Wallet },
 ];
 
 const TIP_SUGGESTIONS = [
@@ -35,7 +37,7 @@ const TIP_SUGGESTIONS = [
 ];
 const SHORTCUTS = [5000, 10000, 20000, 50000];
 
-export function PaymentDialog({ open, onOpenChange, total, tenantId, submitting, onConfirm }: PaymentDialogProps) {
+export function PaymentDialog({ open, onOpenChange, total, tenantId, branchId, submitting, onEnZonaStart, onEnZonaStatus, onEnZonaCancel, onConfirm }: PaymentDialogProps) {
   const [method, setMethod] = useState<PayMethod>("cash");
   const [mixed, setMixed] = useState(false);
   const [tendered, setTendered] = useState("");
@@ -46,7 +48,7 @@ export function PaymentDialog({ open, onOpenChange, total, tenantId, submitting,
   const [tip, setTip] = useState(0);
   const [coupon, setCoupon] = useState("");
   const [couponDiscount, setCouponDiscount] = useState(0);
-  const [validatingCoupon, setValidatingCoupon] = useState(false);
+  const [validatingCoupon, setValidatingCoupon] = useState(false);\n  const [enzonaIntent, setEnzonaIntent] = useState<{ id: string; transaction_uuid: string; confirmation_url: string | null; status: string; message?: string } | null>(null);\n  const [enzonaBusy, setEnzonaBusy] = useState(false);\n  const [enzonaIdempotencyKey, setEnzonaIdempotencyKey] = useState(() => String(Date.now() * 1000 + Math.floor(Math.random() * 1000)));\n  const callbacksRef = useRef({ onEnZonaStatus, onEnZonaCancel, onConfirm, grandTotal: 0, tip: 0, coupon: "", couponDiscount: 0 });
 
   useEffect(() => {
     if (!open) return;
@@ -84,7 +86,7 @@ export function PaymentDialog({ open, onOpenChange, total, tenantId, submitting,
     if (!mixed && method !== "cash") setTendered(String(Math.round(grandTotal)));
   }, [grandTotal, method, mixed]);
 
-  const handleTipPercent = (p: number) => setTip(Math.round(discountedTotal * p));
+  callbacksRef.current = { onEnZonaStatus, onEnZonaCancel, onConfirm, grandTotal, tip, coupon, couponDiscount };\n\n  useEffect(() => {\n    if (!open || !enzonaIntent || ["cancelled", "failed", "expired"].includes(enzonaIntent.status)) return;\n    let active = true;\n    let checking = false;\n    let completedHandled = false;\n    const check = async () => {\n      if (!active || checking || completedHandled) return;\n      checking = true;\n      try {\n        const result = await callbacksRef.current.onEnZonaStatus(enzonaIntent.id);\n        if (!active) return;\n        setEnzonaIntent(current => current ? { ...current, status: result.status, message: result.message } : current);\n        if (result.status === "completed" && result.sale_id) {\n          completedHandled = true;\n          setEnzonaBusy(true);\n          await callbacksRef.current.onConfirm(\n            [{ method: "enzona", amount: callbacksRef.current.grandTotal, reference: `ENZONA:${enzonaIntent.transaction_uuid}` }],\n            0, callbacksRef.current.tip,\n            callbacksRef.current.couponDiscount > 0 ? callbacksRef.current.coupon.trim().toUpperCase() : undefined,\n            callbacksRef.current.couponDiscount, result.sale_id\n          );\n        }\n      } catch (error: any) {\n        if (active) setEnzonaIntent(current => current ? { ...current, message: error?.message ?? "No se pudo consultar el estado; se reintentará." } : current);\n      } finally { checking = false; }\n    };\n    void check();\n    const timer = window.setInterval(check, 2500);\n    return () => { active = false; window.clearInterval(timer); };\n  }, [open, enzonaIntent?.id, enzonaIntent?.status]);\n\n  const handleTipPercent = (p: number) => setTip(Math.round(discountedTotal * p));
 
   const toggleMixed = (enabled: boolean) => {
     setMixed(enabled);
@@ -151,11 +153,11 @@ export function PaymentDialog({ open, onOpenChange, total, tenantId, submitting,
           <div className="order-1 min-w-0 space-y-4 p-3 sm:space-y-5 sm:p-5 md:overflow-y-auto">
             <section className="space-y-2.5">
               <div className="h-label uppercase tracking-widest">Método de pago</div>
-              <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+              <div className={cn("grid grid-cols-2 gap-2", enzonaEnabled ? "sm:grid-cols-5" : "sm:grid-cols-4")}>
                 {METHODS.map(m => {
                   const active = !mixed && method === m.id;
                   return (
-                    <button key={m.id} type="button" disabled={mixed}
+                    <button key={m.id} type="button" disabled={mixed || !!enzonaIntent || (m.id === "enzona" && !enzonaEnabled)}
                       onClick={() => {
                         setMethod(m.id);
                         setMixed(false);
@@ -173,7 +175,7 @@ export function PaymentDialog({ open, onOpenChange, total, tenantId, submitting,
                   );
                 })}
               </div>
-              <button type="button" onClick={() => toggleMixed(!mixed)}
+              <button type="button" disabled={!!enzonaIntent || method === "enzona"} onClick={() => toggleMixed(!mixed)}
                 className={cn("min-h-11 w-full rounded-xl border px-3 py-2 text-sm font-semibold transition-colors",
                   mixed ? "border-[var(--brand-600)] bg-[var(--brand-600)]/10 text-[var(--ink-900)]" : "border-[var(--g-hairline)] text-[var(--ink-500)]")}>
                 {mixed ? "✓ Pago mixto: efectivo + transferencia" : "Dividir entre efectivo y transferencia"}
@@ -210,7 +212,7 @@ export function PaymentDialog({ open, onOpenChange, total, tenantId, submitting,
             )}
             <p className="text-xs text-muted-foreground">El método registra cómo se recibió el pago; no verifica automáticamente la operación bancaria ni procesa pagos con QR o tarjeta.</p>
 
-            <section className="space-y-2.5 rounded-xl border border-[var(--g-hairline)] p-3 md:hidden">
+            <section className={cn("space-y-2.5 rounded-xl border border-[var(--g-hairline)] p-3 md:hidden", enzonaIntent && "hidden")}>
               <div className="flex items-center justify-between gap-2">
                 <span className="h-label uppercase tracking-widest">{mixed || method === "cash" ? "Efectivo recibido" : "Importe a cobrar"}</span>
                 <span className="h-num text-lg">{formatCurrency(mixed ? cashReceivedNum : method === "cash" ? tenderedNum : grandTotal)}</span>
@@ -231,7 +233,7 @@ export function PaymentDialog({ open, onOpenChange, total, tenantId, submitting,
               )}
             </section>
 
-            <details className="group rounded-xl border border-[var(--g-hairline)]">
+            <details className={cn("group rounded-xl border border-[var(--g-hairline)]", enzonaIntent && "hidden")}>
               <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 px-3 py-2 text-sm font-semibold text-[var(--ink-600)] [&::-webkit-details-marker]:hidden">
                 <span>Opciones adicionales · Propina y cupón</span>
                 <ChevronDown className="h-4 w-4 shrink-0 transition-transform group-open:rotate-180" />
