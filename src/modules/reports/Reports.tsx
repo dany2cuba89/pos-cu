@@ -159,7 +159,7 @@ function Table({ rows, columns, empty = "No hay datos para este período" }: { r
       <thead className="bg-[var(--surface-secondary)]"><tr>{columns.map(c => <th key={c.key} className="px-3 py-3 text-left text-xs font-semibold uppercase tracking-wide whitespace-nowrap">{c.label}</th>)}</tr></thead>
       <tbody className="divide-y divide-[var(--hairline)]">
         {rows.map((row, i) => <tr key={row.id ?? row.key ?? i} className="hover:bg-[var(--surface-secondary)]/50">
-          {columns.map(c => <td key={c.key} className="px-3 py-2.5 whitespace-nowrap tabular-nums">{c.money ? formatCurrency(n(row[c.key])) : c.date && row[c.key] ? formatDateTime(row[c.key]) : row[c.key] ?? "—"}</td>)}
+          {columns.map(c => <td key={c.key} className="px-3 py-2.5 whitespace-nowrap tabular-nums">{c.money ? (row[c.key] == null ? "—" : formatCurrency(n(row[c.key]))) : c.date && row[c.key] ? formatDateTime(row[c.key]) : row[c.key] ?? "—"}</td>)}
         </tr>)}
         {!rows.length && <tr><td colSpan={columns.length} className="px-4 py-10 text-center text-muted-foreground">{empty}</td></tr>}
       </tbody>
@@ -288,9 +288,9 @@ export default function Reports() {
     });
     const cashRows = data.sessions.map(s => ({
       id: s.id, branch: branchMap[s.branch_id]?.name ?? "—", opened: s.opened_at, closed: s.closed_at,
-      status: s.status === "open" ? "Abierta" : "Cerrada", opening: n(s.opening_amount), expected: n(s.expected_amount),
+      status: s.status === "open" ? "Abierta" : "Cerrada", opening: n(s.opening_amount), expected: s.status === "open" ? n(s.opening_amount) + n(s.total_cash) + n(s.total_in) - n(s.total_out) + n(s.total_card) + n(s.total_transfer) + n(s.total_qr) + n((s as any).total_enzona) : n(s.expected_amount),
       cashier: employeeMap.get(s.user_id) || "Usuario sin ficha", countedCash: n(s.counted_cash), countedCard: n(s.counted_card), countedTransfer: n(s.counted_transfer),
-      difference: n(s.difference), cash: n(s.total_cash), card: n(s.total_card),
+      difference: s.status === "open" ? null : n(s.difference), cash: n(s.total_cash), card: n(s.total_card),
       transfer: n(s.total_transfer), enzona: n((s as any).total_enzona), countedEnzona: n((s as any).counted_enzona), cashIn: n(s.total_in), cashOut: n(s.total_out),
     }));
     const stockRows = data.stocks.map(s => ({
