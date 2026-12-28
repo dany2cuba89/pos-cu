@@ -157,7 +157,7 @@ Deno.serve(async (req) => {
         return json({ error: "No se pudo autenticar con EnZona. Revisa las credenciales y el scope.", provider_status: tokenResponse.status }, 502);
       }
       token = String(tokenData.access_token);
-      const lifetime = Math.max(120, Number(tokenData.expires_in ?? 1800) - 60);
+      const lifetime = Math.max(5, Number(tokenData.expires_in ?? 1800) - 60);
       tokenCache.set(tokenCacheKey, { accessToken: token, expiresAt: Date.now() + lifetime * 1000 });
     }
     const providerRequest = async (path: string, method = "GET", payload?: unknown) => {
@@ -372,7 +372,7 @@ Deno.serve(async (req) => {
       if (existing) return json({ intent: { ...existing, transaction_uuid: existing.transaction_uuid ?? "", amount: Number(existing.amount) }, reused: true });
 
       const intentId = crypto.randomUUID();
-      const merchantOpId = String(Math.floor(Date.now() * 1000 + Math.random() * 1000));
+      const merchantOpId = String(Math.floor(100000000000 + Math.random() * 900000000000));
       const host = tenant?.domain
         ? (String(tenant.domain).startsWith("http") ? String(tenant.domain) : `https://${tenant.domain}`)
         : "https://greys.onrender.com";
