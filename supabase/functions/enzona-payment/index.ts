@@ -18,6 +18,18 @@ const safeProviderData = (value: any) => ({
   updated_at: value?.updated_at ?? value?.transaction_updated_at ?? null,
 });
 
+function intentSnapshot(intent: any, status = intent.status, saleId = intent.sale_id) {
+  return {
+    id: intent.id,
+    transaction_uuid: intent.transaction_uuid ?? "",
+    amount: Number(intent.amount),
+    status,
+    confirmation_url: intent.confirmation_url ?? null,
+    expires_at: intent.expires_at,
+    sale_id: saleId ?? null,
+  };
+}
+
 async function readJson(response: Response) {
   return await response.json().catch(() => ({}));
 }
@@ -480,7 +492,7 @@ Deno.serve(async (req) => {
     }
 
     if (action === "cancel") {
-      if (intent.status === "cancelled") return json({ status: "cancelled", intent_id: intentId });
+      if (intent.status === "cancelled") return json({ status: "cancelled", intent_id: intentId, intent: intentSnapshot(intent, "cancelled") });
       if (intent.status !== "pending" || !intent.transaction_uuid) {
         return json({ error: "Solo se pueden cancelar pagos pendientes" }, 409);
       }
@@ -489,12 +501,12 @@ Deno.serve(async (req) => {
       await admin.from("enzona_payment_intents").update({
         status: "cancelled", provider_response: safeProviderData(data), updated_at: new Date().toISOString(),
       }).eq("id", intentId);
-      return json({ status: "cancelled", intent_id: intentId });
+      return json({ status: "cancelled", intent_id: intentId, intent: intentSnapshot(intent, "cancelled") });
     }
 
     if (action !== "status") return json({ error: "Acción no soportada" }, 400);
-    if (intent.status === "completed") return json({ status: "completed", sale_id: intent.sale_id, intent_id: intentId });
-    if (["cancelled", "failed", "expired"].includes(intent.status)) return json({ status: intent.status, intent_id: intentId });
+    if (intent.status === "completed") return json({ status: "completed", sale_id: intent.sale_id, intent_id: intentId, intent: intentSnapshot(intent, "completed") });
+    if (["cancelled", "failed", "expired"].includes(intent.status)) return json({ status: intent.status, intent_id: intentId, intent: intentSnapshot(intent) });
 
     if (!intent.transaction_uuid) {
       // Recover a create-payment response lost between EnZona and our database
@@ -529,17 +541,18 @@ Deno.serve(async (req) => {
         return json({
           status: "reconciliation_required",
           intent_id: intentId,
+          intent: intentSnapshot(intent, "reconciliation_required"),
           message: "No se pudo recuperar automáticamente la referencia de EnZona. No vuelvas a cobrar; requiere conciliación administrativa.",
         });
       } else {
-        return json({ status: "processing", intent_id: intentId, retry_after_ms: 3000 });
+        return json({ status: "processing", intent_id: intentId, intent: intentSnapshot(intent, "processing"), retry_after_ms: 3000 });
       }
     }
 
     const { response: statusResponse, data: providerStatus } =
       await providerRequest(`/payments/${encodeURIComponent(intent.transaction_uuid)}`);
     if (!statusResponse.ok) {
-      return json({ status: intent.status, intent_id: intentId, message: "No se pudo consultar EnZona; se reintentará sin crear otro cobro." }, 200);
+      return json({ status: intent.status, intent_id: intentId, intent: intentSnapshot(intent), message: "No se pudo consultar EnZona; se reintentará sin crear otro cobro." }, 200);
     }
 
     const providerAmount = Number(providerStatus?.amount?.total ?? providerStatus?.amount_total ?? providerStatus?.price_total);
@@ -549,7 +562,7 @@ Deno.serve(async (req) => {
         provider_response: safeProviderData(providerStatus),
         updated_at: new Date().toISOString(),
       }).eq("id", intentId);
-      return json({ status: "reconciliation_required", intent_id: intentId, message: "El importe consultado en EnZona no coincide con el importe de BARYKA. No se registrará la venta automáticamente." }, 409);
+      return json({ status: "reconciliation_required", intent_id: intentId, intent: intentSnapshot(intent, "reconciliation_required"), message: "El importe consultado en EnZona no coincide con el importe de BARYKA. No se registrará la venta automáticamente." }, 200);
     }
 
     if (isFailed(providerStatus)) {
@@ -557,7 +570,7 @@ Deno.serve(async (req) => {
       await admin.from("enzona_payment_intents").update({
         status: failedStatus, provider_response: safeProviderData(providerStatus), updated_at: new Date().toISOString(),
       }).eq("id", intentId);
-      return json({ status: failedStatus, intent_id: intentId });
+      return json({ status: failedStatus, intent_id: intentId, intent: intentSnapshot(intent, failedStatus) });
     }
 
     let providerCompleted = isProviderCompleted(providerStatus);
@@ -568,17 +581,17 @@ Deno.serve(async (req) => {
       const { response: completeResponse, data: completeData } =
         await providerRequest(`/payments/${encodeURIComponent(intent.transaction_uuid)}/complete`, "POST", {});
       if (!completeResponse.ok) {
-        return json({ status: "confirmed", intent_id: intentId, message: "EnZona confirmó la autorización; se reintentará completar el pago." }, 200);
+        return json({ status: "confirmed", intent_id: intentId, intent: intentSnapshot(intent, "confirmed"), message: "EnZona confirmó la autorización; se reintentará completar el pago." }, 200);
       }
       if (isFailed(completeData)) {
         await admin.from("enzona_payment_intents").update({
           status: "failed", provider_response: safeProviderData(completeData), updated_at: new Date().toISOString(),
         }).eq("id", intentId);
-        return json({ status: "failed", intent_id: intentId });
+        return json({ status: "failed", intent_id: intentId, intent: intentSnapshot(intent, "failed") });
       }
       const returnedUuid = completeData?.transaction_uuid ?? completeData?.transactionUUID;
       if (returnedUuid && String(returnedUuid) !== String(intent.transaction_uuid)) {
-        return json({ status: "reconciliation_required", intent_id: intentId, message: "La respuesta de EnZona no coincide con la transacción original." }, 409);
+        return json({ status: "reconciliation_required", intent_id: intentId, intent: intentSnapshot(intent, "reconciliation_required"), message: "La respuesta de EnZona no coincide con la transacción original." }, 200);
       }
       providerCompleted = true;
       await admin.from("enzona_payment_intents").update({
@@ -598,11 +611,11 @@ Deno.serve(async (req) => {
           await admin.from("enzona_payment_intents").update({
             status: "cancelled", updated_at: new Date().toISOString(),
           }).eq("id", intentId);
-          return json({ status: "cancelled", intent_id: intentId, message: "El intento venció y EnZona confirmó su cancelación." });
+          return json({ status: "cancelled", intent_id: intentId, intent: intentSnapshot(intent, "cancelled"), message: "El intento venció y EnZona confirmó su cancelación." });
         }
-        return json({ status: "pending", intent_id: intentId, message: "El intento superó el tiempo previsto, pero EnZona aún no confirmó la cancelación. No vuelvas a cobrar." });
+        return json({ status: "pending", intent_id: intentId, intent: intentSnapshot(intent, "pending"), message: "El intento superó el tiempo previsto, pero EnZona aún no confirmó la cancelación. No vuelvas a cobrar." });
       }
-      return json({ status: "pending", intent_id: intentId });
+      return json({ status: "pending", intent_id: intentId, intent: intentSnapshot(intent, "pending") });
     }
 
     const { data: saleId, error: finalizeError } = await actorDb.rpc("finalize_enzona_payment_sale", { _intent_id: intentId });
@@ -614,10 +627,11 @@ Deno.serve(async (req) => {
       return json({
         status: "reconciliation_required",
         intent_id: intentId,
+        intent: intentSnapshot(intent, "reconciliation_required"),
         message: "EnZona completó el pago. BARYKA está intentando recuperar el registro de la venta; no vuelvas a cobrar al cliente.",
       }, 200);
     }
-    return json({ status: "completed", intent_id: intentId, sale_id: saleId });
+    return json({ status: "completed", intent_id: intentId, sale_id: saleId, intent: intentSnapshot(intent, "completed", saleId) });
   } catch (error) {
     return json({ error: error instanceof Error ? error.message : "Error interno procesando EnZona" }, 500);
   }
