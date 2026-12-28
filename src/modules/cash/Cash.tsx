@@ -26,7 +26,7 @@ export default function Cash() {
   const [openAmount, setOpenAmount] = useState("0");
   const [closeOpen, setCloseOpen] = useState(false);
   const [moveDialog, setMoveDialog] = useState<null | "in" | "out">(null);
-  const [counts, setCounts] = useState({ cash: "", card: "", transfer: "", qr: "" });
+  const [counts, setCounts] = useState({ cash: "", card: "", transfer: "", qr: "", enzona: "" });
 
   const { data: session } = useOpenSession(branchId);
   const canViewDifferences = hasRole("owner", "admin");
@@ -52,7 +52,7 @@ export default function Cash() {
     : 0;
 
   const expectedTotal = session
-    ? expectedCash + Number(session.total_card) + Number(session.total_transfer) + Number(session.total_qr)
+    ? expectedCash + Number(session.total_card) + Number(session.total_transfer) + Number(session.total_qr) + Number((session as any).total_enzona ?? 0)
     : 0;
 
   const openSession = async () => {
@@ -83,19 +83,20 @@ export default function Cash() {
 
   const closeSession = async () => {
     if (!session) return;
-    const { error } = await supabase.rpc("close_cash_session", {
+    const { error } = await supabase.rpc("close_cash_session_v2" as any, {
       _session_id: session.id,
       _counted_amount: Number(counts.cash || 0),
       _notes: null,
       _counted_card: Number(counts.card || 0),
       _counted_transfer: Number(counts.transfer || 0),
       _counted_qr: Number(counts.qr || 0),
+      _counted_enzona: Number(counts.enzona || 0),
     } as any);
     if (error) toast.error(error.message);
     else {
       toast.success("Caja cerrada exitosamente");
       setCloseOpen(false);
-      setCounts({ cash: "", card: "", transfer: "", qr: "" });
+      setCounts({ cash: "", card: "", transfer: "", qr: "", enzona: "" });
       qc.invalidateQueries();
     }
   };
@@ -120,7 +121,7 @@ export default function Cash() {
             <button
               type="button"
               className="g-btn g-btn-primary"
-              onClick={() => { setCounts({ cash: "", card: "", transfer: "", qr: "" }); setCloseOpen(true); }}
+              onClick={() => { setCounts({ cash: "", card: "", transfer: "", qr: "", enzona: "" }); setCloseOpen(true); }}
             >
               <LockKeyhole size={16} className="mr-1" />Cerrar caja
             </button>
@@ -173,7 +174,8 @@ export default function Cash() {
                 <MetricCard icon={Banknote} label="Efectivo" value={formatCurrency(Number(session.total_cash))} />
                 <MetricCard icon={CreditCard} label="Tarjeta" value={formatCurrency(Number(session.total_card))} />
                 <MetricCard icon={Smartphone} label="Transfer." value={formatCurrency(Number(session.total_transfer))} />
-                <MetricCard icon={QrCode} label="QR" value={formatCurrency(Number(session.total_qr))} />
+                <MetricCard icon={Wallet} label="EnZona · API" value={formatCurrency(Number((session as any).total_enzona ?? 0))} />
+                {Number(session.total_qr) > 0 && <MetricCard icon={QrCode} label="QR histórico" value={formatCurrency(Number(session.total_qr))} />}
                 <MetricCard
                   icon={TrendingUp}
                   label={canViewDifferences ? "Total esperado" : "Arqueo"}
@@ -236,7 +238,7 @@ export default function Cash() {
                     <div className="g-cash-summary-row">
                       <span>Ventas presenciales</span>
                       <span className="g-cash-summary-val">
-                        {formatCurrency(Number(session.total_cash) + Number(session.total_card) + Number(session.total_transfer) + Number(session.total_qr))}
+                        {formatCurrency(Number(session.total_cash) + Number(session.total_card) + Number(session.total_transfer) + Number(session.total_qr) + Number((session as any).total_enzona ?? 0))}
                       </span>
                     </div>
                     <div className="g-cash-summary-row">
@@ -340,7 +342,11 @@ export default function Cash() {
                   <Input type="number" value={counts.transfer} onChange={(e) => setCounts({ ...counts, transfer: e.target.value })} className="h-8 text-sm" />
                 </div>
                 <div className="space-y-1">
-                  <div className="text-[10px] flex items-center gap-1"><QrCode className="h-3 w-3" /> QR / Billetera</div>
+                  <div className="text-[10px] flex items-center gap-1"><Wallet className="h-3 w-3" /> EnZona · API</div>
+                  <Input type="number" value={counts.enzona} onChange={(e) => setCounts({ ...counts, enzona: e.target.value })} className="h-8 text-sm" />
+                </div>
+                <div className="space-y-1">
+                  <div className="text-[10px] flex items-center gap-1"><QrCode className="h-3 w-3" /> QR histórico</div>
                   <Input type="number" value={counts.qr} onChange={(e) => setCounts({ ...counts, qr: e.target.value })} className="h-8 text-sm" />
                 </div>
               </div>
