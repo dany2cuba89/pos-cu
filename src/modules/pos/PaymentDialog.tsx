@@ -101,7 +101,7 @@ export function PaymentDialog({ open, onOpenChange, total, tenantId, branchId, s
   const hasTransferReference = transferReference.trim().length > 0;
   const canConfirm = mixed
     ? splitValid && cashReceivedNum >= cashPartNum && splitTotal > 0 && (!transferRequired || hasTransferReference)
-    : grandTotal >= 0 && (method !== "cash" || tenderedNum >= grandTotal) && (!transferRequired || hasTransferReference);
+    : grandTotal >= 0 && (method !== "cash" || tenderedNum >= grandTotal) && (!transferRequired || hasTransferReference) && (method !== "enzona" || grandTotal > 0);
   const insufficient = !canConfirm;
   const change = mixed
     ? Math.max(0, cashReceivedNum - cashPartNum)
@@ -161,14 +161,18 @@ export function PaymentDialog({ open, onOpenChange, total, tenantId, branchId, s
         if (result.status === "completed" && result.sale_id) {
           completedHandled = true;
           setEnzonaBusy(true);
-          await callbacksRef.current.onConfirm(
-            [{ method: "enzona", amount: callbacksRef.current.grandTotal, reference: `ENZONA:${enzonaIntent.transaction_uuid}` }],
-            0,
-            callbacksRef.current.tip,
-            callbacksRef.current.couponDiscount > 0 ? callbacksRef.current.coupon.trim().toUpperCase() : undefined,
-            callbacksRef.current.couponDiscount,
-            result.sale_id
-          );
+          try {
+            await callbacksRef.current.onConfirm(
+              [{ method: "enzona", amount: callbacksRef.current.grandTotal, reference: `ENZONA:${enzonaIntent.transaction_uuid}` }],
+              0,
+              callbacksRef.current.tip,
+              callbacksRef.current.couponDiscount > 0 ? callbacksRef.current.coupon.trim().toUpperCase() : undefined,
+              callbacksRef.current.couponDiscount,
+              result.sale_id
+            );
+          } finally {
+            setEnzonaBusy(false);
+          }
         }
       } catch (error: any) {
         if (active) setEnzonaIntent(current => current ? { ...current, message: error?.message ?? "No se pudo consultar el estado; se reintentará." } : current);
@@ -289,7 +293,7 @@ export function PaymentDialog({ open, onOpenChange, total, tenantId, branchId, s
             <section className={cn("space-y-2.5", enzonaIntent && "hidden")}>
               <div className="h-label uppercase tracking-widest">Método de pago</div>
               <div className={cn("grid grid-cols-2 gap-2", enzonaEnabled ? "sm:grid-cols-5" : "sm:grid-cols-4")}>
-                {METHODS.map(m => {
+                {METHODS.filter(m => m.id !== "enzona" || enzonaEnabled).map(m => {
                   const active = !mixed && method === m.id;
                   return (
                     <button key={m.id} type="button" disabled={mixed || !!enzonaIntent || (m.id === "enzona" && !enzonaEnabled)}
@@ -345,7 +349,7 @@ export function PaymentDialog({ open, onOpenChange, total, tenantId, branchId, s
                 <p className="text-xs text-muted-foreground">Introduce el identificador que aparece en el comprobante de la transferencia.</p>
               </section>
             )}
-            <p className="text-xs text-muted-foreground">El método registra cómo se recibió el pago; no verifica automáticamente la operación bancaria ni procesa pagos con QR o tarjeta.</p>
+            <p className="text-xs text-muted-foreground">{method === "enzona" ? "El pago se verificará directamente con EnZona antes de registrar la venta." : "El método registra cómo se recibió el pago; no verifica automáticamente la operación bancaria ni procesa pagos con QR o tarjeta."}</p>
 
             <section className={cn("space-y-2.5 rounded-xl border border-[var(--g-hairline)] p-3 md:hidden", enzonaIntent && "hidden")}>
               <div className="flex items-center justify-between gap-2">
@@ -435,7 +439,7 @@ export function PaymentDialog({ open, onOpenChange, total, tenantId, branchId, s
             disabled={submitting || enzonaBusy || !canConfirm} onClick={confirmPayment}>
             {submitting || enzonaBusy ? <Loader2 className="h-5 w-5 animate-spin" /> : <>PAGAR {formatCurrency(grandTotal)}</>}
           </button>}
-          {enzonaIntent && ["cancelled", "failed", "expired"].includes(enzonaIntent.status) && <button type="button" className="g-btn g-btn-ghost g-btn-touch min-h-12 w-full" onClick={() => setEnzonaIntent(null)}>Volver a los métodos de pago</button>}
+          {enzonaIntent && ["cancelled", "failed", "expired"].includes(enzonaIntent.status) && <button type="button" className="g-btn g-btn-ghost g-btn-touch min-h-12 w-full" onClick={() => { setEnzonaIntent(null); setEnzonaIdempotencyKey(String(Date.now() * 1000 + Math.floor(Math.random() * 1000))); }}>Volver a los métodos de pago</button>}
         </div>
       </DialogContent>
     </Dialog>
