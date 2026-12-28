@@ -12,18 +12,31 @@ Deno.serve(async (req) => {
   const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
   const authHeader = req.headers.get("Authorization");
   if (!authHeader) return json({ error: "No autorizado" }, 401);
-  const userClient = createClient(url, anon, { global: { headers: { Authorization: authHeader } } });
-  const { data: userData } = await userClient.auth.getUser();
-  const user = userData.user;
-  if (!user) return json({ error: "Sesión inválida" }, 401);
   const admin = createClient(url, serviceKey);
+  let appUserId: string | null = null;
+  const clientInfo = req.headers.get("x-client-info") ?? "";
+  const sessionToken = clientInfo.match(/pos-session=([A-Za-z0-9_-]{40,})/)?.[1];
+  if (sessionToken) {
+    const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(sessionToken));
+    const tokenHash = Array.from(new Uint8Array(digest)).map((b) => b.toString(16).padStart(2, "0")).join("");
+    const { data: session } = await admin.from("app_sessions").select("app_user_id").eq("token_hash", tokenHash).gt("expires_at", new Date().toISOString()).maybeSingle();
+    if (session?.app_user_id) {
+      const { data: appUser } = await admin.from("app_users").select("id").eq("id", session.app_user_id).eq("status", "active").maybeSingle();
+      appUserId = appUser?.id ?? null;
+    }
+  } else {
+    const userClient = createClient(url, anon, { global: { headers: { Authorization: authHeader } } });
+    const { data: userData } = await userClient.auth.getUser();
+    appUserId = userData.user?.id ?? null;
+  }
+  if (!appUserId) return json({ error: "Sesión inválida" }, 401);
   try {
     const body = await req.json();
     const tenantId = String(body.tenant_id ?? "");
     const action = String(body.action ?? "");
     if (!tenantId) return json({ error: "Falta tenant_id" }, 400);
-    const { data: membership } = await admin.from("user_roles").select("role, branch_id").eq("tenant_id", tenantId).eq("user_id", user.id).in("role", ["owner","admin"]).limit(1).maybeSingle();
-    const { data: superRole } = await admin.from("user_roles").select("role").eq("user_id", user.id).eq("role","super_admin").limit(1).maybeSingle();
+    const { data: membership } = await admin.from("user_roles").select("role, branch_id").eq("tenant_id", tenantId).eq("user_id", appUserId).in("role", ["owner","admin"]).limit(1).maybeSingle();
+    const { data: superRole } = await admin.from("user_roles").select("role").eq("user_id", appUserId).eq("role","super_admin").limit(1).maybeSingle();
     if (!membership && !superRole) return json({ error: "Solo el dueño o un administrador puede configurar EnZona" }, 403);
 
     if (action === "configure") {
