@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useParams } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
-import { Loader2, Search, Store, ImageOff, RefreshCw, MapPin, Package, X, ZoomIn } from "lucide-react";
+import { Loader2, Search, Store, ImageOff, RefreshCw, MapPin, Package, X } from "lucide-react";
 import { formatCurrency, formatTime } from "@/lib/format";
 
 type OfferProduct = { id: string; name: string; description?: string | null; price: number; image_url?: string | null; stock: number; unit_code?: string | null };
@@ -128,7 +128,7 @@ export default function PublicOffer() {
 
       {selectedProduct && (
         <div
-          className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-950/70 p-3 backdrop-blur-sm animate-in fade-in duration-200 sm:p-6"
+          className="fixed inset-0 z-[100] flex items-center justify-center overflow-hidden bg-slate-950/75 p-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] pt-[max(0.5rem,env(safe-area-inset-top))] backdrop-blur-sm animate-in fade-in duration-200 sm:p-6"
           onMouseDown={event => { if (event.target === event.currentTarget) setSelectedProduct(null); }}
         >
           <section
@@ -136,7 +136,7 @@ export default function PublicOffer() {
             aria-modal="true"
             aria-labelledby="offer-product-title"
             aria-describedby="offer-product-description"
-            className="relative grid max-h-[92dvh] w-full max-w-4xl overflow-hidden rounded-3xl border border-white/20 bg-white text-slate-900 shadow-2xl animate-in zoom-in-95 duration-200 sm:grid-cols-[1.08fr_0.92fr]"
+            className="relative grid h-[calc(100dvh-1rem)] max-h-[calc(100dvh-1rem)] w-full max-w-4xl grid-rows-[minmax(0,34dvh)_minmax(0,1fr)] overflow-hidden rounded-2xl border border-white/20 bg-white text-slate-900 shadow-2xl animate-in zoom-in-95 duration-200 sm:h-auto sm:max-h-[min(88dvh,800px)] sm:grid-rows-1 sm:rounded-3xl sm:grid-cols-[1.08fr_0.92fr]"
           >
             <button
               type="button"
@@ -147,13 +147,13 @@ export default function PublicOffer() {
               <X className="h-5 w-5" />
             </button>
 
-            <div className="relative flex min-h-[260px] items-center justify-center overflow-hidden bg-gradient-to-br from-slate-50 via-white to-slate-100 p-5 sm:min-h-[500px] sm:p-8">
+            <div className="relative flex min-h-0 items-center justify-center overflow-hidden bg-gradient-to-br from-slate-50 via-white to-slate-100 p-3 sm:min-h-[420px] sm:p-8">
               <div className="pointer-events-none absolute inset-0 opacity-40" style={{ background: `radial-gradient(circle at 50% 45%, ${brand}24, transparent 65%)` }} />
               {selectedProduct.image_url ? (
                 <img
                   src={selectedProduct.image_url}
                   alt={selectedProduct.name}
-                  className="relative z-10 max-h-[42dvh] w-full object-contain drop-shadow-xl transition-transform duration-500 sm:max-h-[68dvh] sm:hover:scale-105"
+                  className="relative z-10 max-h-full max-w-full object-contain drop-shadow-xl transition-transform duration-500 sm:max-h-[68dvh] sm:hover:scale-105"
                 />
               ) : (
                 <div className="relative z-10 flex flex-col items-center gap-3 text-slate-400">
@@ -161,12 +161,9 @@ export default function PublicOffer() {
                   <span className="text-sm font-medium">Imagen no disponible</span>
                 </div>
               )}
-              <span className="absolute bottom-4 left-4 inline-flex items-center gap-1.5 rounded-full border border-white/80 bg-white/85 px-3 py-1.5 text-[11px] font-semibold text-slate-600 shadow-sm backdrop-blur">
-                <ZoomIn className="h-3.5 w-3.5" /> Vista ampliada
-              </span>
             </div>
 
-            <div className="flex min-h-0 flex-col overflow-y-auto p-5 sm:justify-center sm:p-8 lg:p-10">
+            <div className="flex min-h-0 flex-col overflow-y-auto overscroll-contain p-4 pb-[max(1rem,env(safe-area-inset-bottom))] sm:justify-center sm:p-8 lg:p-10">
               <span className="mb-3 w-fit rounded-full px-3 py-1 text-[10px] font-bold uppercase tracking-[.16em]" style={{ backgroundColor: `${brand}16`, color: brand }}>
                 {selectedProduct.category}
               </span>
@@ -177,7 +174,7 @@ export default function PublicOffer() {
                 {selectedProduct.description || "Consulta la disponibilidad de este producto en nuestra sucursal."}
               </p>
 
-              <div className="mt-7 rounded-2xl border border-slate-100 bg-slate-50 p-4 sm:p-5">
+              <div className="mt-5 shrink-0 rounded-2xl border border-slate-100 bg-slate-50 p-4 sm:mt-7 sm:p-5">
                 <p className="text-[10px] font-bold uppercase tracking-[.14em] text-slate-500">Precio</p>
                 <p className="mt-1 text-3xl font-black tracking-tight sm:text-4xl" style={{ color: brand }}>
                   {formatCurrency(Number(selectedProduct.price))}
@@ -194,7 +191,7 @@ export default function PublicOffer() {
               <button
                 type="button"
                 onClick={() => setSelectedProduct(null)}
-                className="mt-5 min-h-11 w-full rounded-xl px-5 py-3 text-sm font-bold text-white shadow-md transition hover:brightness-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2"
+                className="mt-4 min-h-11 w-full shrink-0 rounded-xl px-5 py-3 text-sm font-bold text-white shadow-md transition hover:brightness-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 sm:mt-5"
                 style={{ backgroundColor: brand }}
               >
                 Volver al catálogo
