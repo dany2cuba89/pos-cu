@@ -1,430 +1,376 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useTenantContext } from "@/hooks/useTenantContext";
 import { Input } from "@/components/ui/input";
 import { PageHeader } from "@/components/shared/PageHeader";
-import { formatCurrency, todayISO, addCalendarDays, cubaLocalDateTimeToISO, formatDateOnly } from "@/lib/format";
-import { TrendingUp, TrendingDown, Receipt, ShoppingBag, Package, Download, Calendar } from "lucide-react";
+import { formatCurrency, todayISO, addCalendarDays, cubaLocalDateTimeToISO, formatDateTime } from "@/lib/format";
+import { Download, Calendar, TrendingUp, Receipt, ShoppingBag, Wallet, Boxes, Users, ClipboardList, FileSpreadsheet, RefreshCw } from "lucide-react";
 import { toast } from "sonner";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Bar, BarChart, CartesianGrid, Legend, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+
+type Row = Record<string, any>;
+type ReportData = {
+  sales: Row[]; items: Row[]; payments: Row[]; returns: Row[]; sessions: Row[];
+  cashMovements: Row[]; stocks: Row[]; movements: Row[]; transfers: Row[];
+  expenses: Row[]; employees: Row[]; audit: Row[]; branches: Row[];
+};
+const PAGE_SIZE = 1000;
+async function fetchAll(build: (from: number, to: number) => any): Promise<Row[]> {
+  const rows: Row[] = [];
+  for (let from = 0; ; from += PAGE_SIZE) {
+    const { data, error } = await build(from, from + PAGE_SIZE - 1);
+    if (error) throw error;
+    rows.push(...(data ?? []));
+    if (!data || data.length < PAGE_SIZE) break;
+  }
+  return rows;
+}
+const n = (v: any) => Number(v ?? 0) || 0;
+const sum = (rows: Row[], field: string) => rows.reduce((a, r) => a + n(r[field]), 0);
+const csvCell = (value: any) => {
+  const raw = value == null ? "" : value instanceof Date ? value.toISOString() : String(value);
+  return /[",\r\n;]/.test(raw) ? '"' + raw.replace(/"/g, '""') + '"' : raw;
+};
+function downloadCSV(name: string, rows: Row[]) {
+  if (!rows.length) return toast.info("No hay datos para exportar");
+  const headers = Object.keys(rows[0]);
+  const csv = "\uFEFF" + headers.map(csvCell).join(";") + "\r\n" +
+    rows.map(row => headers.map(key => csvCell(row[key])).join(";")).join("\r\n");
+  const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url; a.download = name.endsWith(".csv") ? name : name + ".csv";
+  document.body.appendChild(a); a.click(); a.remove();
+  URL.revokeObjectURL(url);
+}
+function downloadExcelCompatible(name: string, sheets: { name: string; rows: Row[] }[]) {
+  const esc = (v: any) => String(v ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+  const sheetHtml = sheets.filter(s => s.rows.length).map(sheet => {
+    const keys = Object.keys(sheet.rows[0]);
+    return '<table><caption>' + esc(sheet.name) + '</caption><thead><tr>' + keys.map(k => '<th>' + esc(k) + '</th>').join("") + '</tr></thead><tbody>' +
+      sheet.rows.map(row => '<tr>' + keys.map(k => '<td>' + esc(row[k]) + '</td>').join("") + '</tr>').join("") + '</tbody></table>';
+  }).join("");
+  if (!sheetHtml) return toast.info("No hay datos para exportar");
+  const html = '<html><head><meta charset="utf-8"><style>body{font-family:Arial}table{border-collapse:collapse;margin:18px 0}caption{font-size:16px;font-weight:bold;text-align:left;padding:8px}th{background:#17365d;color:white}td,th{border:1px solid #cbd5e1;padding:6px 9px;text-align:left}tr:nth-child(even){background:#f1f5f9}</style></head><body>' + sheetHtml + '</body></html>';
+  const blob = new Blob(["\uFEFF", html], { type: "application/vnd.ms-excel;charset=utf-8;" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a"); a.href = url; a.download = name + ".xls";
+  document.body.appendChild(a); a.click(); a.remove(); URL.revokeObjectURL(url);
+}
+function Table({ rows, columns, empty = "No hay datos para este período" }: { rows: Row[]; columns: { key: string; label: string; money?: boolean; date?: boolean }[]; empty?: string }) {
+  return <div className="overflow-x-auto rounded-xl border border-[var(--hairline)]">
+    <table className="w-full text-sm">
+      <thead className="bg-[var(--surface-secondary)]"><tr>{columns.map(c => <th key={c.key} className="px-3 py-3 text-left text-xs font-semibold uppercase tracking-wide whitespace-nowrap">{c.label}</th>)}</tr></thead>
+      <tbody className="divide-y divide-[var(--hairline)]">
+        {rows.map((row, i) => <tr key={row.id ?? row.key ?? i} className="hover:bg-[var(--surface-secondary)]/50">
+          {columns.map(c => <td key={c.key} className="px-3 py-2.5 whitespace-nowrap tabular-nums">{c.money ? formatCurrency(n(row[c.key])) : c.date && row[c.key] ? formatDateTime(row[c.key]) : row[c.key] ?? "—"}</td>)}
+        </tr>)}
+        {!rows.length && <tr><td colSpan={columns.length} className="px-4 py-10 text-center text-muted-foreground">{empty}</td></tr>}
+      </tbody>
+    </table>
+  </div>;
+}
+function Kpi({ label, value, hint }: { label: string; value: string; hint?: string }) {
+  return <div className="glass rounded-2xl p-4 min-w-0"><div className="text-xs text-muted-foreground">{label}</div><div className="mt-2 text-xl sm:text-2xl font-bold tabular-nums truncate">{value}</div>{hint && <div className="mt-1 text-xs text-muted-foreground">{hint}</div>}</div>;
+}
+const METHOD_LABEL: Record<string, string> = { cash: "Efectivo", card: "Tarjeta", transfer: "Transferencia", enzona: "EnZona", qr: "QR (registro histórico)" };
+const CHANNEL_LABEL: Record<string, string> = { pos: "Punto de venta", tables: "Mesas", delivery: "Domicilio", qr: "QR", whatsapp: "WhatsApp", rappi: "Rappi", didi: "DiDi", uber: "Uber" };
 
 export default function Reports() {
   const { tenantId, branches, memberships } = useTenantContext();
   const [reportBranchId, setReportBranchId] = useState("all");
   const [dateFrom, setDateFrom] = useState(addCalendarDays(todayISO(), -7));
   const [dateTo, setDateTo] = useState(todayISO());
-
-  const accessibleBranches = branches.filter((branch) =>
-    memberships.some((membership: any) =>
-      membership.tenant_id === tenantId &&
-      (membership.branch_id === null || membership.branch_id === branch.id)
-    )
-  );
-  const queryBranchIds = reportBranchId === "all"
-    ? accessibleBranches.map((branch) => branch.id)
-    : accessibleBranches.some((branch) => branch.id === reportBranchId) ? [reportBranchId] : [];
-
-  const { data, isLoading } = useQuery({
-    queryKey: ["reports-advanced", tenantId, queryBranchIds.join(","), dateFrom, dateTo],
-    enabled: !!tenantId && queryBranchIds.length > 0,
+  const [tab, setTab] = useState("overview");
+  const accessibleBranches = branches.filter(branch => memberships.some((m: any) =>
+    m.tenant_id === tenantId && (m.branch_id === null || m.branch_id === branch.id)
+  ));
+  const branchIds = reportBranchId === "all" ? accessibleBranches.map(b => b.id) :
+    accessibleBranches.some(b => b.id === reportBranchId) ? [reportBranchId] : [];
+  const invalidRange = dateFrom > dateTo;
+  const { data, isLoading, error, refetch, isFetching } = useQuery<ReportData>({
+    queryKey: ["reports-enterprise", tenantId, branchIds.join(","), dateFrom, dateTo],
+    enabled: !!tenantId && branchIds.length > 0 && !invalidRange,
     queryFn: async () => {
       const from = cubaLocalDateTimeToISO(dateFrom);
-      const toExclusive = cubaLocalDateTimeToISO(addCalendarDays(dateTo, 1));
-
-      const [salesRes, itemsRes, paymentsRes, cashRes, stocksRes, inventoryLossesRes] = await Promise.all([
-        supabase.from("sales").select("id, branch_id, total, tax_total, created_at, channel, branches(name)").in("branch_id", queryBranchIds)
-          .eq("status", "completed").gte("created_at", from).lt("created_at", toExclusive),
-        supabase.from("sale_items").select("product_name, quantity, line_total, sales!inner(branch_id, created_at, status)")
-          .in("sales.branch_id", queryBranchIds).eq("sales.status", "completed").gte("sales.created_at", from).lt("sales.created_at", toExclusive),
-        supabase.from("payments").select("method, amount, sales!inner(branch_id, created_at, status)")
-          .in("sales.branch_id", queryBranchIds).eq("sales.status", "completed").gte("sales.created_at", from).lt("sales.created_at", toExclusive),
-        supabase.from("cash_sessions").select("branch_id, status, opened_at, total_cash, total_card, total_transfer, total_qr, total_in, total_out, difference")
-          .in("branch_id", queryBranchIds).gte("opened_at", from).lt("opened_at", toExclusive),
-        supabase.from("inventory_stocks").select("branch_id, quantity, products(min_stock, status)")
-          .in("branch_id", queryBranchIds),
-        supabase.from("inventory_movements").select("branch_id, adjustment_category, business_impact_amount, reason, created_at, products(name)")
-          .in("branch_id", queryBranchIds).eq("affects_business_results", true)
-          .gte("created_at", from).lt("created_at", toExclusive),
+      const to = cubaLocalDateTimeToISO(addCalendarDays(dateTo, 1));
+      const inBranches = (table: string, select: string, dateColumn: string) =>
+        fetchAll((a, b) => (supabase.from(table as any) as any).select(select).in("branch_id", branchIds)
+          .gte(dateColumn, from).lt(dateColumn, to).order(dateColumn).range(a, b));
+      const [sales, items, payments, returns, sessions, stocks, movements, expenses, employees, audit] = await Promise.all([
+        inBranches("sales", "id,tenant_id,branch_id,session_id,user_id,ticket_number,subtotal,tax_total,discount_total,total,tip_amount,status,channel,created_at,branches(name)", "created_at"),
+        fetchAll((a,b) => (supabase.from("sale_items") as any).select("id,sale_id,product_id,product_name,quantity,unit_price,discount,line_total,tax_rate,sales!inner(branch_id,created_at,status)").in("sales.branch_id", branchIds).gte("sales.created_at", from).lt("sales.created_at", to).order("created_at").range(a,b)),
+        fetchAll((a,b) => (supabase.from("payments") as any).select("id,sale_id,method,amount,reference,created_at,sales!inner(branch_id,created_at,status)").in("sales.branch_id", branchIds).gte("sales.created_at", from).lt("sales.created_at", to).order("created_at").range(a,b)),
+        inBranches("sale_returns", "id,branch_id,original_sale_id,reason,amount,refund_method,status,user_id,supervisor_user_id,created_at", "created_at"),
+        fetchAll((a,b) => (supabase.from("cash_sessions") as any).select("id,branch_id,register_id,user_id,status,opening_amount,closing_amount,expected_amount,counted_cash,counted_card,counted_transfer,counted_qr,difference,total_cash,total_card,total_transfer,total_qr,total_in,total_out,opened_at,closed_at,notes").in("branch_id", branchIds).lt("opened_at", to).or("closed_at.is.null,closed_at.gte." + from).order("opened_at").range(a,b)),
+        fetchAll((a,b) => (supabase.from("inventory_stocks") as any).select("id,branch_id,product_id,quantity,inventory_center_id,products(name,sku,cost,price,min_stock,status,unit_code),inventory_centers(name)").in("branch_id", branchIds).range(a,b)),
+        inBranches("inventory_movements", "id,branch_id,product_id,movement_type,quantity,reason,reference_type,reference_id,user_id,created_at,adjustment_category,affects_business_results,business_impact_amount,products(name,sku)", "created_at"),
+        inBranches("expenses", "id,branch_id,category_id,amount,payment_method,description,expense_date,session_id,user_id,created_at,expense_categories(name)", "expense_date"),
+        fetchAll((a,b) => (supabase.from("employees") as any).select("id,user_id,branch_id,full_name,role,status").in("branch_id", branchIds).range(a,b)),
+        fetchAll((a,b) => (supabase.from("audit_logs") as any).select("id,user_id,action,entity,entity_id,metadata,created_at").eq("tenant_id", tenantId).gte("created_at", from).lt("created_at", to).order("created_at", { ascending: false }).range(a,b)),
       ]);
-
-      const queryError = salesRes.error ?? itemsRes.error ?? paymentsRes.error ?? cashRes.error ?? stocksRes.error ?? inventoryLossesRes.error;
-      if (queryError) throw queryError;
-
-      const sales = salesRes.data ?? [];
-      const items = itemsRes.data ?? [];
-      const payments = paymentsRes.data ?? [];
-      const cashSessions = cashRes.data ?? [];
-      const stockRows = stocksRes.data ?? [];
-      const inventoryLosses = inventoryLossesRes.data ?? [];
-      const inventoryLossTotal = inventoryLosses.reduce((sum: number, movement: any) => sum + Number(movement.business_impact_amount ?? 0), 0);
-
-      const byDay: Record<string, { date: string; total: number; tickets: number }> = {};
-      sales.forEach((s) => {
-        const d = todayISO(new Date(s.created_at));
-        if (!byDay[d]) byDay[d] = { date: d, total: 0, tickets: 0 };
-        byDay[d].total += Number(s.total);
-        byDay[d].tickets += 1;
-      });
-      const days = Object.values(byDay).sort((a, b) => a.date.localeCompare(b.date));
-
-      const byProduct: Record<string, { name: string; qty: number; total: number }> = {};
-      items.forEach((it: any) => {
-        if (!byProduct[it.product_name]) byProduct[it.product_name] = { name: it.product_name, qty: 0, total: 0 };
-        byProduct[it.product_name].qty += Number(it.quantity);
-        byProduct[it.product_name].total += Number(it.line_total);
-      });
-      const top = Object.values(byProduct).sort((a, b) => b.total - a.total).slice(0, 20);
-
-      const byMethod: Record<string, number> = {};
-      payments.forEach((p: any) => { byMethod[p.method] = (byMethod[p.method] ?? 0) + Number(p.amount); });
-
-      const byBranch: Record<string, { id: string; name: string; total: number; tickets: number }> = {};
-      sales.forEach((sale: any) => {
-        const id = sale.branch_id;
-        if (!byBranch[id]) byBranch[id] = {
-          id,
-          name: sale.branches?.name ?? accessibleBranches.find((b) => b.id === id)?.name ?? "Sucursal",
-          total: 0,
-          tickets: 0,
-        };
-        byBranch[id].total += Number(sale.total);
-        byBranch[id].tickets += 1;
-      });
-
-      const cashByBranch: Record<string, {
-        id: string; name: string; sessions: number; open: number;
-        cash: number; card: number; transfer: number; qr: number; cashIn: number; cashOut: number; difference: number;
-      }> = {};
-      // Keep every selected branch visible, including branches with no cash activity.
-      queryBranchIds.forEach((id) => {
-        cashByBranch[id] = {
-          id,
-          name: accessibleBranches.find((branch) => branch.id === id)?.name ?? "Sucursal",
-          sessions: 0, open: 0, cash: 0, card: 0, transfer: 0, qr: 0, cashIn: 0, cashOut: 0, difference: 0,
-        };
-      });
-      cashSessions.forEach((session: any) => {
-        const id = session.branch_id;
-        if (!cashByBranch[id]) cashByBranch[id] = {
-          id,
-          name: accessibleBranches.find((branch) => branch.id === id)?.name ?? "Sucursal",
-          sessions: 0, open: 0, cash: 0, card: 0, transfer: 0, qr: 0, cashIn: 0, cashOut: 0, difference: 0,
-        };
-        const row = cashByBranch[id];
-        row.sessions += 1;
-        if (session.status === "open") row.open += 1;
-        row.cash += Number(session.total_cash ?? 0);
-        row.card += Number(session.total_card ?? 0);
-        row.transfer += Number(session.total_transfer ?? 0);
-        row.qr += Number(session.total_qr ?? 0);
-        row.cashIn += Number(session.total_in ?? 0);
-        row.cashOut += Number(session.total_out ?? 0);
-        if (session.status === "closed") row.difference += Number(session.difference ?? 0);
-      });
-
-      const stockByBranch: Record<string, { id: string; name: string; skus: number; low: number; out: number }> = {};
-      stockRows.forEach((stock: any) => {
-        const product = stock.products;
-        if (!product || product.status !== "active") return;
-        const id = stock.branch_id;
-        if (!stockByBranch[id]) stockByBranch[id] = {
-          id,
-          name: accessibleBranches.find((branch) => branch.id === id)?.name ?? "Sucursal",
-          skus: 0, low: 0, out: 0,
-        };
-        const row = stockByBranch[id];
-        const quantity = Number(stock.quantity ?? 0);
-        const minimum = Number(product.min_stock ?? 0);
-        row.skus += 1;
-        if (quantity <= 0) row.out += 1;
-        else if (quantity <= minimum) row.low += 1;
-      });
-
-      const totals = sales.reduce((sum, sale) => sum + Number(sale.total), 0);
-      const taxTotal = sales.reduce((sum, sale) => sum + Number(sale.tax_total || 0), 0);
-
-      return {
-        days, top, byMethod, byBranch: Object.values(byBranch).sort((a, b) => a.name.localeCompare(b.name)),
-        cashByBranch: Object.values(cashByBranch).sort((a, b) => a.name.localeCompare(b.name)),
-        stockByBranch: Object.values(stockByBranch).sort((a, b) => a.name.localeCompare(b.name)),
-        totals, taxTotal, count: sales.length, avg: sales.length ? totals / sales.length : 0,
-        inventoryLossTotal, inventoryLossCount: inventoryLosses.length,
-      };
+      const [outTransfers, inTransfers] = await Promise.all([
+        fetchAll((a,b) => (supabase.from("inventory_transfers") as any).select("id,from_branch_id,to_branch_id,product_id,quantity,reason,user_id,created_at,products(name,sku)").in("from_branch_id", branchIds).gte("created_at", from).lt("created_at", to).range(a,b)),
+        fetchAll((a,b) => (supabase.from("inventory_transfers") as any).select("id,from_branch_id,to_branch_id,product_id,quantity,reason,user_id,created_at,products(name,sku)").in("to_branch_id", branchIds).gte("created_at", from).lt("created_at", to).range(a,b)),
+      ]);
+      const cashIds = sessions.map((s: Row) => s.id);
+      const cashMovements = cashIds.length ? await fetchAll((a,b) => (supabase.from("cash_movements") as any).select("id,session_id,user_id,type,amount,reason,created_at").in("session_id", cashIds).gte("created_at", from).lt("created_at", to).order("created_at").range(a,b)) : [];
+      const transferMap = new Map([...outTransfers, ...inTransfers].map((t: Row) => [t.id, t]));
+      return { sales, items, payments, returns, sessions, cashMovements, stocks, movements, transfers: [...transferMap.values()], expenses, employees, audit, branches: accessibleBranches };
     },
   });
 
-  const exportCSV = (type: 'days' | 'products') => {
-    if (!data) return;
-    let csv = "";
-    let filename = "";
+  const report = useMemo(() => {
+    if (!data) return null;
+    const validSales = data.sales.filter(s => ["completed","partially_refunded","refunded"].includes(s.status));
+    const completed = validSales.filter(s => s.status === "completed");
+    const refunds = data.returns.filter(r => r.status === "completed");
+    const gross = sum(validSales, "subtotal") + sum(validSales, "tax_total") + sum(data.items, "discount");
+    const itemDiscount = sum(data.items, "discount");
+    const couponDiscount = sum(validSales, "discount_total");
+    const discountTotal = itemDiscount + couponDiscount;
+    const refundTotal = sum(refunds, "amount");
+    const tips = sum(validSales, "tip_amount");
+    const salesBeforeReturns = sum(validSales, "total") - tips;
+    const netSales = salesBeforeReturns - refundTotal;
+    const tickets = validSales.length;
+    const payments = data.payments.filter(p => ["completed","partially_refunded","refunded"].includes(p.sales?.status));
+    const byMethod: Record<string, { method: string; amount: number; operations: number; references: number }> = {};
+    payments.forEach(p => {
+      const key = p.method;
+      if (!byMethod[key]) byMethod[key] = { method: METHOD_LABEL[key] ?? key, amount: 0, operations: 0, references: 0 };
+      byMethod[key].amount += n(p.amount); byMethod[key].operations += 1;
+      if (p.reference) byMethod[key].references += 1;
+    });
+    const branchMap: Record<string, Row> = {};
+    data.branches.forEach(b => branchMap[b.id] = { id: b.id, name: b.name, sales: 0, tickets: 0, discounts: 0, refunds: 0 });
+    validSales.forEach(s => {
+      const b = branchMap[s.branch_id]; if (!b) return;
+      b.sales += n(s.total) - n(s.tip_amount); b.tickets += 1; b.discounts += n(s.discount_total);
+    });
+    refunds.forEach(r => { if (branchMap[r.branch_id]) branchMap[r.branch_id].refunds += n(r.amount); });
+    const byProduct: Record<string, Row> = {};
+    data.items.forEach(it => {
+      const key = it.product_id || it.product_name;
+      if (!byProduct[key]) byProduct[key] = { id: key, name: it.product_name, sku: "", category: "—", units: 0, gross: 0, discount: 0, revenue: 0 };
+      byProduct[key].units += n(it.quantity);
+      byProduct[key].gross += n(it.unit_price) * n(it.quantity);
+      byProduct[key].discount += n(it.discount);
+      byProduct[key].revenue += n(it.line_total);
+    });
+    const productRows = Object.values(byProduct).sort((a,b) => b.revenue-a.revenue);
+    const byDay: Record<string, Row> = {};
+    validSales.forEach(s => {
+      const day = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Havana", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(s.created_at));
+      if (!byDay[day]) byDay[day] = { date: day, tickets: 0, sales: 0, discounts: 0 };
+      byDay[day].tickets++; byDay[day].sales += n(s.total)-n(s.tip_amount); byDay[day].discounts += n(s.discount_total);
+    });
+    const byChannel: Record<string, Row> = {};
+    validSales.forEach(s => {
+      const key = s.channel || "unknown";
+      if (!byChannel[key]) byChannel[key] = { channel: CHANNEL_LABEL[key] ?? key, tickets: 0, sales: 0 };
+      byChannel[key].tickets++; byChannel[key].sales += n(s.total)-n(s.tip_amount);
+    });
+    const employeeMap = new Map(data.employees.map(e => [e.user_id, e.full_name]));
+    const byEmployee: Record<string, Row> = {};
+    validSales.forEach(s => {
+      const key = s.user_id || "unknown";
+      if (!byEmployee[key]) byEmployee[key] = { employee: employeeMap.get(key) || "Usuario sin ficha", tickets: 0, sales: 0, discounts: 0 };
+      byEmployee[key].tickets++; byEmployee[key].sales += n(s.total)-n(s.tip_amount); byEmployee[key].discounts += n(s.discount_total);
+    });
+    const cashRows = data.sessions.map(s => ({
+      id: s.id, branch: branchMap[s.branch_id]?.name ?? "—", opened: s.opened_at, closed: s.closed_at,
+      status: s.status === "open" ? "Abierta" : "Cerrada", opening: n(s.opening_amount), expected: n(s.expected_amount),
+      countedCash: n(s.counted_cash), countedCard: n(s.counted_card), countedTransfer: n(s.counted_transfer),
+      countedEnZona: n(s.counted_qr), difference: n(s.difference), cash: n(s.total_cash), card: n(s.total_card),
+      transfer: n(s.total_transfer), enzona: n(s.total_qr), cashIn: n(s.total_in), cashOut: n(s.total_out),
+    }));
+    const stockRows = data.stocks.map(s => ({
+      branch: branchMap[s.branch_id]?.name ?? "—", center: s.inventory_centers?.name ?? "—",
+      product: s.products?.name ?? "Producto", sku: s.products?.sku ?? "", quantity: n(s.quantity),
+      unit: s.products?.unit_code ?? "", cost: n(s.products?.cost), stockValue: n(s.quantity)*n(s.products?.cost),
+      price: n(s.products?.price), minStock: n(s.products?.min_stock),
+      status: n(s.quantity) <= 0 ? "Agotado" : n(s.quantity) <= n(s.products?.min_stock) ? "Bajo mínimo" : "Normal",
+    }));
+    const movementRows = data.movements.map(m => ({
+      date: m.created_at, branch: branchMap[m.branch_id]?.name ?? "—", product: m.products?.name ?? "—",
+      sku: m.products?.sku ?? "", type: m.movement_type, quantity: n(m.quantity), category: m.adjustment_category ?? "—",
+      reason: m.reason ?? "", affectsResults: m.affects_business_results ? "Sí" : "No",
+      businessImpact: n(m.business_impact_amount), userId: m.user_id ?? "",
+    }));
+    const transferRows = data.transfers.map(t => ({
+      date: t.created_at, from: branchMap[t.from_branch_id]?.name ?? "Otra sucursal",
+      to: branchMap[t.to_branch_id]?.name ?? "Otra sucursal", product: t.products?.name ?? "—",
+      sku: t.products?.sku ?? "", quantity: n(t.quantity), reason: t.reason ?? "", userId: t.user_id ?? "",
+    }));
+    const expenseRows = data.expenses.map(e => ({
+      date: e.expense_date, branch: branchMap[e.branch_id]?.name ?? "—",
+      category: e.expense_categories?.name ?? "Sin categoría", description: e.description ?? "",
+      method: METHOD_LABEL[e.payment_method] ?? e.payment_method, amount: n(e.amount), userId: e.user_id ?? "",
+    }));
+    const returnRows = refunds.map(r => ({
+      date: r.created_at, branch: branchMap[r.branch_id]?.name ?? "—", amount: n(r.amount),
+      reason: r.reason ?? "", refundMethod: r.refund_method ?? "", userId: r.user_id ?? "",
+      supervisor: r.supervisor_user_id ?? "", saleId: r.original_sale_id,
+    }));
+    const saleRows = validSales.map(s => ({
+      date: s.created_at, ticket: s.ticket_number ?? s.id, branch: branchMap[s.branch_id]?.name ?? "—",
+      employee: employeeMap.get(s.user_id) || "Usuario sin ficha", status: s.status,
+      channel: CHANNEL_LABEL[s.channel] ?? s.channel, subtotal: n(s.subtotal), tax: n(s.tax_total),
+      discount: n(s.discount_total), tip: n(s.tip_amount), total: n(s.total)-n(s.tip_amount),
+    }));
+    const paymentRows = payments.map(p => ({
+      date: p.created_at, ticket: p.sales?.ticket_number ?? p.sale_id, method: METHOD_LABEL[p.method] ?? p.method,
+      amount: n(p.amount), reference: p.reference ?? "", branch: branchMap[p.sales?.branch_id]?.name ?? "—",
+    }));
+    const auditRows = data.audit.map(a => ({
+      date: a.created_at, userId: a.user_id ?? "", action: a.action, entity: a.entity,
+      entityId: a.entity_id ?? "", details: JSON.stringify(a.metadata ?? {}),
+    }));
+    const daily = Object.values(byDay).sort((a,b) => a.date.localeCompare(b.date));
+    const stockLow = stockRows.filter(s => s.status !== "Normal");
+    const lossRows = movementRows.filter(m => m.affectsResults === "Sí");
+    const cashVariance = sum(cashRows.filter(r => r.status === "Cerrada"), "difference");
+    return {
+      validSales, completed, tickets, gross, itemDiscount, couponDiscount, discountTotal, refundTotal,
+      salesBeforeReturns, netSales, tips, taxes: sum(validSales, "tax_total"), average: tickets ? netSales/tickets : 0,
+      byMethod: Object.values(byMethod).sort((a,b) => b.amount-a.amount),
+      byBranch: Object.values(branchMap), byProduct: productRows, daily, byChannel: Object.values(byChannel),
+      byEmployee: Object.values(byEmployee).sort((a,b) => b.sales-a.sales), cashRows, stockRows, stockLow,
+      movementRows, transferRows, expenseRows, returnRows, saleRows, paymentRows, auditRows,
+      inventoryValue: sum(stockRows,"stockValue"), inventoryLoss: sum(lossRows,"businessImpact"),
+      inventoryLossCount: lossRows.length, cashVariance, sessionsOpen: cashRows.filter(r => r.status === "Abierta").length,
+      noMovement: stockRows.filter(s => s.quantity > 0).length,
+    };
+  }, [data]);
 
-    if (type === 'days') {
-      csv = "Fecha,Tickets,Total\n" + data.days.map(d => `${d.date},${d.tickets},${d.total}`).join("\n");
-      filename = `reporte_ventas_${dateFrom}_a_${dateTo}.csv`;
-    } else {
-      csv = "Producto,Cantidad,Total\n" + data.top.map(p => `${p.name},${p.qty},${p.total}`).join("\n");
-      filename = `reporte_productos_${dateFrom}_a_${dateTo}.csv`;
-    }
-
-    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
-    const link = document.createElement("a");
-    link.href = URL.createObjectURL(blob);
-    link.setAttribute("download", filename);
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-    toast.success("Archivo exportado correctamente");
+  const exportRows: Record<string, Row[]> = {
+    ventas: report?.saleRows ?? [], productos: report?.byProduct ?? [], pagos: report?.paymentRows ?? [],
+    caja: report?.cashRows ?? [], inventario: report?.stockRows ?? [], movimientos: report?.movementRows ?? [],
+    transferencias: report?.transferRows ?? [], devoluciones: report?.returnRows ?? [], gastos: report?.expenseRows ?? [],
+    auditoria: report?.auditRows ?? [],
+  };
+  const exportAll = () => {
+    if (!report) return;
+    downloadExcelCompatible("BARYKA_Informe_" + dateFrom + "_a_" + dateTo, Object.entries(exportRows).map(([name, rows]) => ({ name, rows })));
+  };
+  const exportCurrent = () => {
+    const key: Record<string,string> = { overview:"ventas", sales:"ventas", products:"productos", cash:"caja", inventory:"inventario", operations:"movimientos", audit:"auditoria" };
+    const name = key[tab] ?? "ventas";
+    downloadCSV("BARYKA_" + name + "_" + dateFrom + "_a_" + dateTo, exportRows[name] ?? []);
   };
 
-  return (
-    <div className="flex flex-col gap-4">
-      <PageHeader
-        eyebrow="SISTEMA · ANALYTICS"
-        title="Reportes Avanzados"
-        description="Analiza el rendimiento de tu negocio con filtros personalizados"
-        actions={
-          <div className="flex flex-wrap items-center gap-2">
-            {accessibleBranches.length > 1 && (
-              <select
-                aria-label="Sucursal del informe"
-                value={reportBranchId}
-                onChange={(e) => setReportBranchId(e.target.value)}
-                className="h-9 rounded-xl border border-[var(--hairline)] bg-background px-3 text-sm"
-              >
-                <option value="all">Todas las sucursales</option>
-                {accessibleBranches.map((branch) => (
-                  <option key={branch.id} value={branch.id}>{branch.name}</option>
-                ))}
-              </select>
-            )}
-            <div className="flex items-center gap-2 glass rounded-xl px-3 py-1.5">
-            <Calendar className="h-4 w-4 text-ink-500" />
-            <Input
-              type="date"
-              value={dateFrom}
-              onChange={(e) => setDateFrom(e.target.value)}
-              className="h-8 w-36 border-0 bg-transparent focus-visible:ring-0 text-sm"
-            />
-            <span className="h-meta">→</span>
-            <Input
-              type="date"
-              value={dateTo}
-              onChange={(e) => setDateTo(e.target.value)}
-              className="h-8 w-36 border-0 bg-transparent focus-visible:ring-0 text-sm"
-            />
-            </div>
-          </div>
-        }
-      />
+  const methodRows = report?.byMethod.map(r => ({ method: r.method, operations: r.operations, amount: r.amount, references: r.references })) ?? [];
+  const salesComparison = report?.daily ?? [];
+  const selectedBranches = report?.byBranch ?? [];
+  const columns = {
+    sales: [{key:"date",label:"Fecha",date:true},{key:"ticket",label:"Ticket"},{key:"branch",label:"Sucursal"},{key:"employee",label:"Empleado"},{key:"status",label:"Estado"},{key:"channel",label:"Canal"},{key:"subtotal",label:"Subtotal",money:true},{key:"tax",label:"Impuestos",money:true},{key:"discount",label:"Descuento",money:true},{key:"tip",label:"Propina",money:true},{key:"total",label:"Venta neta",money:true}],
+    products: [{key:"name",label:"Producto"},{key:"sku",label:"SKU"},{key:"units",label:"Unidades"},{key:"gross",label:"Importe antes de descuento",money:true},{key:"discount",label:"Descuentos",money:true},{key:"revenue",label:"Importe vendido",money:true}],
+    payments: [{key:"date",label:"Fecha",date:true},{key:"ticket",label:"Ticket"},{key:"branch",label:"Sucursal"},{key:"method",label:"Medio de pago"},{key:"amount",label:"Importe",money:true},{key:"reference",label:"Referencia"}],
+    cash: [{key:"branch",label:"Sucursal"},{key:"opened",label:"Apertura",date:true},{key:"closed",label:"Cierre",date:true},{key:"status",label:"Estado"},{key:"opening",label:"Fondo inicial",money:true},{key:"expected",label:"Esperado",money:true},{key:"countedCash",label:"Efectivo contado",money:true},{key:"countedTransfer",label:"Transferencia contada",money:true},{key:"countedEnZona",label:"EnZona contado",money:true},{key:"difference",label:"Diferencia",money:true}],
+    inventory: [{key:"branch",label:"Sucursal"},{key:"center",label:"Centro"},{key:"product",label:"Producto"},{key:"sku",label:"SKU"},{key:"quantity",label:"Existencia"},{key:"unit",label:"Unidad"},{key:"cost",label:"Costo unitario",money:true},{key:"stockValue",label:"Valor al costo",money:true},{key:"minStock",label:"Mínimo"},{key:"status",label:"Estado"}],
+    movements: [{key:"date",label:"Fecha",date:true},{key:"branch",label:"Sucursal"},{key:"product",label:"Producto"},{key:"sku",label:"SKU"},{key:"type",label:"Movimiento"},{key:"quantity",label:"Cantidad"},{key:"category",label:"Categoría"},{key:"reason",label:"Motivo"},{key:"affectsResults",label:"Afecta resultados"},{key:"businessImpact",label:"Impacto económico",money:true}],
+    returns: [{key:"date",label:"Fecha",date:true},{key:"branch",label:"Sucursal"},{key:"amount",label:"Importe",money:true},{key:"reason",label:"Motivo"},{key:"refundMethod",label:"Método de devolución"},{key:"userId",label:"Empleado"},{key:"supervisor",label:"Supervisor"},{key:"saleId",label:"Venta original"}],
+    expenses: [{key:"date",label:"Fecha"},{key:"branch",label:"Sucursal"},{key:"category",label:"Categoría"},{key:"description",label:"Descripción"},{key:"method",label:"Método"},{key:"amount",label:"Importe",money:true},{key:"userId",label:"Usuario"}],
+    audit: [{key:"date",label:"Fecha",date:true},{key:"userId",label:"Usuario"},{key:"action",label:"Acción"},{key:"entity",label:"Entidad"},{key:"entityId",label:"ID"},{key:"details",label:"Detalles"}],
+  };
 
-      {data?.byBranch && data.byBranch.length > 1 && (
-        <div className="glass rounded-2xl p-5">
-          <div className="h-meta uppercase tracking-wider mb-3">COMPARATIVA POR SUCURSAL</div>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            {data.byBranch.map((branch) => (
-              <div key={branch.id} className="glass-thin rounded-xl p-3 flex items-center justify-between gap-3">
-                <div className="min-w-0">
-                  <div className="font-semibold text-sm truncate">{branch.name}</div>
-                  <div className="h-meta">{branch.tickets} tickets</div>
-                </div>
-                <div className="font-bold tabular-nums text-brand-600">{formatCurrency(branch.total)}</div>
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
-
-      {data?.cashByBranch && data.cashByBranch.length > 0 && (
-        <div className="glass rounded-2xl p-5">
-          <div className="h-meta uppercase tracking-wider mb-3">CAJA · RESUMEN POR SUCURSAL</div>
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-            {data.cashByBranch.map((branch) => (
-              <div key={branch.id} className="glass-thin rounded-xl p-3 space-y-2">
-                <div className="flex items-center justify-between gap-2">
-                  <div className="font-semibold text-sm">{branch.name}</div>
-                  <div className="h-meta">{branch.sessions} turnos · {branch.open} abiertos</div>
-                </div>
-                <div className="grid grid-cols-2 gap-2 text-xs">
-                  <div><div className="h-meta">Efectivo ventas</div><div className="font-semibold">{formatCurrency(branch.cash)}</div></div>
-                  <div><div className="h-meta">Otros pagos</div><div className="font-semibold">{formatCurrency(branch.card + branch.transfer + branch.qr)}</div></div>
-                  <div><div className="h-meta">Entradas de caja</div><div className="font-semibold">{formatCurrency(branch.cashIn)}</div></div>
-                  <div><div className="h-meta">Salidas de caja</div><div className="font-semibold">{formatCurrency(branch.cashOut)}</div></div>
-                  <div className="col-span-2 border-t border-[var(--hairline)] pt-2 flex justify-between gap-2">
-                    <span className="h-meta">Diferencia de arqueos cerrados</span>
-                    <span className="font-semibold tabular-nums">{formatCurrency(branch.difference)}</span>
-                  </div>
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
-
-      {data?.stockByBranch && data.stockByBranch.length > 0 && (
-        <div className="glass rounded-2xl p-5">
-          <div className="h-meta uppercase tracking-wider mb-3">INVENTARIO · ESTADO POR SUCURSAL</div>
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-            {data.stockByBranch.map((branch) => (
-              <div key={branch.id} className="glass-thin rounded-xl p-3">
-                <div className="font-semibold text-sm mb-2">{branch.name}</div>
-                <div className="grid grid-cols-3 gap-2 text-xs">
-                  <div><div className="h-meta">SKU activos</div><div className="font-semibold">{branch.skus}</div></div>
-                  <div><div className="h-meta">Bajo mínimo</div><div className="font-semibold">{branch.low}</div></div>
-                  <div><div className="h-meta">Agotados</div><div className="font-semibold">{branch.out}</div></div>
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
-
-      {/* KPI row */}
-      <div className="grid grid-cols-2 md:grid-cols-5 gap-3.5">
-        {[
-          { icon: <TrendingUp size={16} />, label: "Ventas Totales", value: formatCurrency(data?.totals ?? 0), accent: true },
-          { icon: <Receipt size={16} />,    label: "Total Tickets",   value: String(data?.count ?? 0) },
-          { icon: <ShoppingBag size={16} />,label: "Ticket Promedio", value: formatCurrency(data?.avg ?? 0) },
-          { icon: <Package size={16} />,    label: "Impuestos registrados", value: formatCurrency(data?.taxTotal ?? 0) },
-          { icon: <TrendingDown size={16} />, label: "Pérdidas inventario · no caja", value: formatCurrency(data?.inventoryLossTotal ?? 0) },
-        ].map(({ icon, label, value, accent }) => (
-          <div key={label} className={`glass flex flex-col g-kpi${accent ? " border-l-2 border-brand-600" : ""}`}>
-            <div className="flex items-center justify-between gap-2.5">
-              <div className="h-label">{label}</div>
-              <div className="orb g-orb-36">{icon}</div>
-            </div>
-            <div className="h-num g-val-24 mt-2">{value}</div>
-
-          </div>
-        ))}
+  return <div className="flex flex-col gap-5">
+    <PageHeader eyebrow="BARYKA · INTELIGENCIA DE NEGOCIO" title="Centro de reportes" description="Análisis de ventas, caja, inventario y operaciones con trazabilidad." actions={
+      <div className="flex flex-wrap items-center gap-2">
+        {accessibleBranches.length > 1 && <select aria-label="Sucursal del informe" value={reportBranchId} onChange={e=>setReportBranchId(e.target.value)} className="h-9 rounded-xl border border-[var(--hairline)] bg-background px-3 text-sm"><option value="all">Todas las sucursales</option>{accessibleBranches.map(b=><option key={b.id} value={b.id}>{b.name}</option>)}</select>}
+        <div className="flex items-center gap-2 glass rounded-xl px-3 py-1.5"><Calendar className="h-4 w-4 text-muted-foreground"/><Input type="date" value={dateFrom} max={dateTo} onChange={e=>setDateFrom(e.target.value)} className="h-8 w-32 border-0 bg-transparent focus-visible:ring-0 text-sm"/><span>—</span><Input type="date" value={dateTo} min={dateFrom} onChange={e=>setDateTo(e.target.value)} className="h-8 w-32 border-0 bg-transparent focus-visible:ring-0 text-sm"/></div>
+        <button type="button" onClick={()=>void refetch()} className="g-btn g-btn-ghost" disabled={isFetching}><RefreshCw size={14} className={isFetching?"animate-spin":""}/> Actualizar</button>
+        <button type="button" onClick={exportAll} disabled={!report} className="g-btn g-btn-primary"><FileSpreadsheet size={14}/> Exportar Excel</button>
       </div>
-
-      {/* Tables row */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-        {/* Ventas por día */}
-        <div className="glass rounded-2xl overflow-hidden">
-          <div className="flex items-center justify-between px-5 py-3.5 border-b border-[var(--hairline)]">
-            <div className="flex items-center gap-2.5">
-              <div className="orb g-orb-32"><TrendingUp size={14} /></div>
-              <div>
-                <div className="h-meta uppercase tracking-wider">PERÍODO SELECCIONADO</div>
-                <div className="h-label font-semibold text-ink-900 text-sm">Ventas por día</div>
-              </div>
-            </div>
-            <button
-              type="button"
-              className="g-btn g-btn-ghost g-btn-sm"
-              onClick={() => exportCSV('days')}
-              disabled={!data?.days.length}
-            >
-              <Download size={13} className="mr-1" /> Exportar
-            </button>
-          </div>
-          {/* Header */}
-          <div className="grid grid-cols-[1fr_80px_110px] px-5 py-2.5 text-[11px] font-semibold uppercase tracking-wider text-ink-500 border-b border-[var(--hairline)]">
-            <div>Fecha</div>
-            <div className="text-right">Tickets</div>
-            <div className="text-right">Total</div>
-          </div>
-          <div className="divide-y divide-[var(--hairline)]">
-            {(data?.days ?? []).map((d) => (
-              <div key={d.date} className="grid grid-cols-[1fr_80px_110px] items-center px-5 py-3 text-sm hover:bg-white/5 transition-colors">
-                <div className="font-medium text-ink-900">
-                  {formatDateOnly(cubaLocalDateTimeToISO(d.date), { weekday: "short", day: "numeric", month: "short" })}
-                </div>
-                <div className="text-right tabular-nums text-ink-500">{d.tickets}</div>
-                <div className="text-right tabular-nums font-bold text-ink-900">{formatCurrency(d.total)}</div>
-              </div>
-            ))}
-            {(!data?.days || data.days.length === 0) && (
-              <div className="px-5 py-10 text-center h-meta italic">
-                {isLoading ? "Cargando…" : "Sin movimientos en este periodo"}
-              </div>
-            )}
-          </div>
-        </div>
-
-        {/* Productos más vendidos */}
-        <div className="glass rounded-2xl overflow-hidden">
-          <div className="flex items-center justify-between px-5 py-3.5 border-b border-[var(--hairline)]">
-            <div className="flex items-center gap-2.5">
-              <div className="orb g-orb-32"><Package size={14} /></div>
-              <div>
-                <div className="h-meta uppercase tracking-wider">RANKING</div>
-                <div className="h-label font-semibold text-ink-900 text-sm">Productos más vendidos</div>
-              </div>
-            </div>
-            <button
-              type="button"
-              className="g-btn g-btn-ghost g-btn-sm"
-              onClick={() => exportCSV('products')}
-              disabled={!data?.top.length}
-            >
-              <Download size={13} className="mr-1" /> Exportar
-            </button>
-          </div>
-          <div className="grid grid-cols-[1fr_80px_110px] px-5 py-2.5 text-[11px] font-semibold uppercase tracking-wider text-ink-500 border-b border-[var(--hairline)]">
-            <div>Producto</div>
-            <div className="text-right">Unidades</div>
-            <div className="text-right">Total</div>
-          </div>
-          <div className="divide-y divide-[var(--hairline)]">
-            {(data?.top ?? []).map((p) => (
-              <div key={p.name} className="grid grid-cols-[1fr_80px_110px] items-center px-5 py-3 text-sm hover:bg-white/5 transition-colors">
-                <div className="font-medium text-ink-900 truncate">{p.name}</div>
-                <div className="text-right tabular-nums text-ink-500 font-bold">{p.qty.toFixed(0)}</div>
-                <div className="text-right tabular-nums font-bold text-brand-600">{formatCurrency(p.total)}</div>
-              </div>
-            ))}
-            {(!data?.top || data.top.length === 0) && (
-              <div className="px-5 py-10 text-center h-meta italic">
-                {isLoading ? "Cargando…" : "Sin productos vendidos"}
-              </div>
-            )}
-          </div>
-        </div>
+    }/>
+    {invalidRange && <div className="rounded-xl border border-destructive/30 p-3 text-sm text-destructive">El período seleccionado no es válido.</div>}
+    {error && <div className="rounded-xl border border-destructive/30 p-3 text-sm text-destructive">No se pudieron cargar los reportes: {(error as Error).message}</div>}
+    {!branchIds.length && <div className="glass rounded-xl p-6 text-center text-muted-foreground">No hay sucursales disponibles para este informe.</div>}
+    {isLoading && <div className="glass rounded-xl p-10 text-center text-muted-foreground">Cargando información del negocio…</div>}
+    {report && <>
+      <div className="grid grid-cols-2 xl:grid-cols-5 gap-3">
+        <Kpi label="Ventas netas" value={formatCurrency(report.netSales)} hint="Después de devoluciones; sin propinas"/>
+        <Kpi label="Tickets" value={String(report.tickets)} hint="Operaciones completadas"/>
+        <Kpi label="Ticket promedio" value={formatCurrency(report.average)}/>
+        <Kpi label="Descuentos" value={formatCurrency(report.discountTotal)} hint="Por artículo + cupón"/>
+        <Kpi label="Devoluciones" value={formatCurrency(report.refundTotal)}/>
       </div>
-
-      {/* Bottom row */}
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-        {/* Medios de pago */}
-        <div className="glass rounded-2xl p-5">
-          <div className="h-meta uppercase tracking-wider mb-4">MIX · MEDIOS DE PAGO</div>
-          <div className="grid grid-cols-2 gap-3">
-            {Object.entries(data?.byMethod ?? {}).map(([m, total]) => (
-              <div key={m} className="glass-thin rounded-xl p-3">
-                <div className="h-meta uppercase tracking-wider mb-1">{m === "enzona" ? "EnZona integrado" : m === "qr" ? "EnZona QR manual" : m === "cash" ? "Efectivo" : m === "card" ? "Tarjeta" : m === "transfer" ? "Transferencia" : m}</div>
-                <div className="h-num g-val-18">{formatCurrency(total)}</div>
-              </div>
-            ))}
-            {Object.keys(data?.byMethod ?? {}).length === 0 && (
-              <div className="col-span-full text-center h-meta py-6">Sin pagos registrados</div>
-            )}
-          </div>
+      <Tabs value={tab} onValueChange={setTab}>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <TabsList className="h-auto flex-wrap justify-start">
+            <TabsTrigger value="overview"><TrendingUp size={14} className="mr-1.5"/>Resumen</TabsTrigger>
+            <TabsTrigger value="sales"><Receipt size={14} className="mr-1.5"/>Ventas</TabsTrigger>
+            <TabsTrigger value="products"><ShoppingBag size={14} className="mr-1.5"/>Productos</TabsTrigger>
+            <TabsTrigger value="cash"><Wallet size={14} className="mr-1.5"/>Caja y pagos</TabsTrigger>
+            <TabsTrigger value="inventory"><Boxes size={14} className="mr-1.5"/>Inventario</TabsTrigger>
+            <TabsTrigger value="operations"><Users size={14} className="mr-1.5"/>Operaciones</TabsTrigger>
+            <TabsTrigger value="audit"><ClipboardList size={14} className="mr-1.5"/>Auditoría</TabsTrigger>
+          </TabsList>
+          <button type="button" onClick={exportCurrent} className="g-btn g-btn-ghost g-btn-sm"><Download size={13}/> Exportar sección CSV</button>
         </div>
-
-        {/* Resumen impositivo */}
-        <div className="glass rounded-2xl p-5 relative overflow-hidden">
-          <div className="h-meta uppercase tracking-wider mb-4">RESUMEN IMPOSITIVO</div>
-          <div className="space-y-4">
-            {[
-              { label: "Subtotal neto", value: formatCurrency((data?.totals ?? 0) - (data?.taxTotal ?? 0)) },
-              { label: "Impuestos registrados (histórico)", value: formatCurrency(data?.taxTotal ?? 0) },
-            ].map(({ label, value }) => (
-              <div key={label} className="flex justify-between items-baseline">
-                <span className="h-label">{label}</span>
-                <span className="h-num g-val-22 tabular-nums">{value}</span>
-              </div>
-            ))}
-            <div className="flex justify-between items-baseline pt-2 border-t border-[var(--hairline)]">
-              <span className="h-label font-semibold">Total Bruto</span>
-              <span className="h-num g-val-28 tabular-nums">{formatCurrency(data?.totals ?? 0)}</span>
-            </div>
+        <TabsContent value="overview" className="space-y-4">
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+            <Kpi label="Ventas antes de devoluciones" value={formatCurrency(report.salesBeforeReturns)}/>
+            <Kpi label="Impuestos incluidos" value={formatCurrency(report.taxes)}/>
+            <Kpi label="Propinas" value={formatCurrency(report.tips)}/>
+            <Kpi label="Gastos registrados" value={formatCurrency(sum(report.expenseRows,"amount"))}/>
           </div>
-          <div className="absolute bottom-4 right-4 opacity-5 pointer-events-none">
-            <TrendingUp className="h-28 w-28" />
+          <div className="glass rounded-2xl p-4 sm:p-5">
+            <div className="font-semibold mb-4">Evolución diaria de ventas</div>
+            <div className="h-72"><ResponsiveContainer width="100%" height="100%"><BarChart data={salesComparison}><CartesianGrid strokeDasharray="3 3" vertical={false}/><XAxis dataKey="date"/><YAxis/><Tooltip formatter={(v:any)=>formatCurrency(n(v))}/><Legend/><Bar dataKey="sales" name="Ventas" fill="var(--brand-500)" radius={[5,5,0,0]}/></BarChart></ResponsiveContainer></div>
+            <Table rows={salesComparison} columns={[{key:"date",label:"Fecha"},{key:"tickets",label:"Tickets"},{key:"sales",label:"Ventas",money:true},{key:"discounts",label:"Descuentos",money:true}]}/>
           </div>
-        </div>
-      </div>
-    </div>
-  );
+          <div className="grid lg:grid-cols-2 gap-4">
+            <div className="glass rounded-2xl p-4"><div className="font-semibold mb-3">Rendimiento por sucursal</div><Table rows={selectedBranches} columns={[{key:"name",label:"Sucursal"},{key:"tickets",label:"Tickets"},{key:"sales",label:"Ventas",money:true},{key:"refunds",label:"Devoluciones",money:true}]}/></div>
+            <div className="glass rounded-2xl p-4"><div className="font-semibold mb-3">Canales de venta</div><Table rows={report.byChannel} columns={[{key:"channel",label:"Canal"},{key:"tickets",label:"Tickets"},{key:"sales",label:"Ventas",money:true}]}/></div>
+          </div>
+        </TabsContent>
+        <TabsContent value="sales" className="space-y-4">
+          <div className="grid md:grid-cols-2 gap-4">
+            <div className="glass rounded-2xl p-4"><div className="font-semibold mb-3">Medios de pago</div><Table rows={methodRows} columns={[{key:"method",label:"Medio"},{key:"operations",label:"Operaciones"},{key:"amount",label:"Importe",money:true},{key:"references",label:"Con referencia"}]}/></div>
+            <div className="glass rounded-2xl p-4"><div className="font-semibold mb-3">Ventas por empleado</div><Table rows={report.byEmployee} columns={[{key:"employee",label:"Empleado"},{key:"tickets",label:"Tickets"},{key:"sales",label:"Ventas",money:true},{key:"discounts",label:"Descuentos",money:true}]}/></div>
+          </div>
+          <div className="glass rounded-2xl p-4"><div className="font-semibold mb-3">Detalle de ventas</div><Table rows={report.saleRows} columns={columns.sales}/></div>
+          <div className="glass rounded-2xl p-4"><div className="font-semibold mb-3">Devoluciones completadas</div><Table rows={report.returnRows} columns={columns.returns}/></div>
+        </TabsContent>
+        <TabsContent value="products" className="space-y-4">
+          <div className="glass rounded-2xl p-4"><div className="font-semibold mb-3">Productos vendidos · catálogo completo del período</div><Table rows={report.byProduct} columns={columns.products}/></div>
+          <div className="text-xs text-muted-foreground">El margen no se calcula aquí: el costo actual del catálogo no representa necesariamente el costo histórico de cada venta. No se presenta una rentabilidad ficticia.</div>
+        </TabsContent>
+        <TabsContent value="cash" className="space-y-4">
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+            <Kpi label="Turnos" value={String(report.cashRows.length)}/><Kpi label="Turnos abiertos" value={String(report.sessionsOpen)}/>
+            <Kpi label="Diferencia acumulada" value={formatCurrency(report.cashVariance)}/><Kpi label="Entradas / salidas" value={formatCurrency(sum(report.cashRows,"cashIn")-sum(report.cashRows,"cashOut"))}/>
+          </div>
+          <div className="glass rounded-2xl p-4"><div className="font-semibold mb-3">Arqueos y turnos de caja</div><Table rows={report.cashRows} columns={columns.cash}/></div>
+          <div className="glass rounded-2xl p-4"><div className="font-semibold mb-3">Pagos y referencias</div><Table rows={report.paymentRows} columns={columns.payments}/><p className="mt-3 text-xs text-muted-foreground">EnZona identifica exclusivamente los pagos procesados por la API. Transferencia es un medio independiente y conserva la referencia registrada. Los registros históricos con método QR se mantienen identificados como históricos, sin reclasificarlos como EnZona.</p></div>
+          <div className="glass rounded-2xl p-4"><div className="font-semibold mb-3">Gastos registrados</div><Table rows={report.expenseRows} columns={columns.expenses}/></div>
+        </TabsContent>
+        <TabsContent value="inventory" className="space-y-4">
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+            <Kpi label="Valor al costo actual" value={formatCurrency(report.inventoryValue)} hint="Existencia × costo actual"/>
+            <Kpi label="Productos bajo mínimo / agotados" value={String(report.stockLow.length)}/>
+            <Kpi label="Pérdidas con impacto registrado" value={formatCurrency(report.inventoryLoss)}/>
+            <Kpi label="Movimientos con impacto" value={String(report.inventoryLossCount)}/>
+          </div>
+          <div className="glass rounded-2xl p-4"><div className="font-semibold mb-3">Existencias por sucursal y centro</div><Table rows={report.stockRows} columns={columns.inventory}/></div>
+          <div className="glass rounded-2xl p-4"><div className="font-semibold mb-3">Kardex · movimientos de inventario</div><Table rows={report.movementRows} columns={columns.movements}/></div>
+          <div className="glass rounded-2xl p-4"><div className="font-semibold mb-3">Transferencias entre sucursales</div><Table rows={report.transferRows} columns={[{key:"date",label:"Fecha",date:true},{key:"from",label:"Origen"},{key:"to",label:"Destino"},{key:"product",label:"Producto"},{key:"sku",label:"SKU"},{key:"quantity",label:"Cantidad"},{key:"reason",label:"Motivo"}]}/></div>
+        </TabsContent>
+        <TabsContent value="operations" className="space-y-4">
+          <div className="grid md:grid-cols-2 gap-4">
+            <div className="glass rounded-2xl p-4"><div className="font-semibold mb-3">Gastos por categoría</div><Table rows={report.expenseRows} columns={columns.expenses}/></div>
+            <div className="glass rounded-2xl p-4"><div className="font-semibold mb-3">Descuentos y devoluciones</div><Kpi label="Descuentos concedidos" value={formatCurrency(report.discountTotal)}/><div className="mt-3"><Kpi label="Devoluciones completadas" value={formatCurrency(report.refundTotal)}/></div></div>
+          </div>
+          <div className="glass rounded-2xl p-4"><div className="font-semibold mb-3">Actividad operativa · movimientos de inventario</div><Table rows={report.movementRows} columns={columns.movements}/></div>
+        </TabsContent>
+        <TabsContent value="audit" className="space-y-4">
+          <div className="glass rounded-2xl p-4"><div className="font-semibold mb-3">Registro de auditoría del período</div><Table rows={report.auditRows} columns={columns.audit}/><p className="mt-3 text-xs text-muted-foreground">La auditoría muestra los eventos persistidos en audit_logs. No sustituye el historial transaccional de ventas, caja ni inventario, que se consulta en sus secciones respectivas.</p></div>
+        </TabsContent>
+      </Tabs>
+    </>}
+  </div>;
 }
