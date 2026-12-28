@@ -136,7 +136,7 @@ export default function PublicOffer() {
             aria-modal="true"
             aria-labelledby="offer-product-title"
             aria-describedby="offer-product-description"
-            className="relative grid max-h-[ min(92dvh, 900px)] w-full max-w-4xl overflow-hidden rounded-3xl border border-white/20 bg-white text-slate-900 shadow-2xl animate-in zoom-in-95 duration-200 sm:grid-cols-[1.08fr_0.92fr]"
+            className="relative grid max-h-[92dvh] w-full max-w-4xl overflow-hidden rounded-3xl border border-white/20 bg-white text-slate-900 shadow-2xl animate-in zoom-in-95 duration-200 sm:grid-cols-[1.08fr_0.92fr]"
           >
             <button
               type="button"
