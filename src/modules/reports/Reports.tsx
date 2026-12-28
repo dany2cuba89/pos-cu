@@ -392,7 +392,7 @@ export default function Reports() {
           <div className="grid grid-cols-2 gap-3">
             {Object.entries(data?.byMethod ?? {}).map(([m, total]) => (
               <div key={m} className="glass-thin rounded-xl p-3">
-                <div className="h-meta uppercase tracking-wider mb-1">{m === "enzona" ? "EnZona" : m === "qr" ? "QR bancario" : m === "cash" ? "Efectivo" : m === "card" ? "Tarjeta" : m === "transfer" ? "Transferencia" : m}</div>
+                <div className="h-meta uppercase tracking-wider mb-1">{m === "enzona" ? "EnZona integrado" : m === "qr" ? "EnZona QR manual" : m === "cash" ? "Efectivo" : m === "card" ? "Tarjeta" : m === "transfer" ? "Transferencia" : m}</div>
                 <div className="h-num g-val-18">{formatCurrency(total)}</div>
               </div>
             ))}
