@@ -68,7 +68,19 @@ Deno.serve(async (req) => {
     });
     const tokenBody = await tokenResponse.json().catch(() => ({}));
     if (!tokenResponse.ok || !tokenBody.access_token) return json({ error: "EnZona rechazó la autenticación. Comprueba credenciales y scope con EnZona.", provider_status: tokenResponse.status }, 400);
-    if (action === "test") return json({ ok: true, authenticated: true, environment: c.environment, merchant_uuid: c.merchant_uuid });
+    if (action === "test" || action === "enable") {
+      const paymentApi = await fetch(
+        `${apiBase}/payment/v1.0.0/payments?${new URLSearchParams({ merchant_uuid: c.merchant_uuid, limit: "1", offset: "0" })}`,
+        { headers: { Authorization: `Bearer ${tokenBody.access_token}`, Accept: "application/json" } },
+      );
+      if (!paymentApi.ok) {
+        return json({
+          error: "La autenticación OAuth funciona, pero EnZona no autorizó el acceso a Payment API. Revisa el scope y los permisos de la aplicación.",
+          provider_status: paymentApi.status,
+        }, 400);
+      }
+      if (action === "test") return json({ ok: true, authenticated: true, payment_api: true, environment: c.environment, merchant_uuid: c.merchant_uuid });
+    }
     if (action === "enable") {
       const { error } = await admin.rpc("set_enzona_enabled", { _tenant_id: tenantId, _enabled: true });
       if (error) return json({ error: "No se pudo activar EnZona." }, 500);
