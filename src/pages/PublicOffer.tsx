@@ -136,7 +136,7 @@ export default function PublicOffer() {
             aria-modal="true"
             aria-labelledby="offer-product-title"
             aria-describedby="offer-product-description"
-            className="relative grid h-[calc(100dvh-1rem)] max-h-[calc(100dvh-1rem)] w-full max-w-4xl grid-rows-[minmax(0,34dvh)_minmax(0,1fr)] overflow-hidden rounded-2xl border border-white/20 bg-white text-slate-900 shadow-2xl animate-in zoom-in-95 duration-200 sm:h-auto sm:max-h-[min(88dvh,800px)] sm:grid-rows-1 sm:rounded-3xl sm:grid-cols-[1.08fr_0.92fr]"
+            className="relative grid h-[calc(100dvh-1rem)] max-h-[calc(100dvh-1rem)] w-full max-w-4xl grid-rows-[minmax(0,1fr)_minmax(0,1fr)] overflow-hidden rounded-2xl border border-white/20 bg-white text-slate-900 shadow-2xl animate-in zoom-in-95 duration-200 sm:h-auto sm:max-h-[min(88dvh,800px)] sm:grid-rows-1 sm:rounded-3xl sm:grid-cols-[1.08fr_0.92fr]"
           >
             <button
               type="button"
