@@ -1,0 +1,1 @@
+REVOKE ALL ON FUNCTION public.release_enzona_inventory_reservation() FROM PUBLIC, anon, authenticated;
