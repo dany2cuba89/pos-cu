@@ -3,7 +3,8 @@ ALTER TYPE public.payment_method ADD VALUE IF NOT EXISTS 'enzona';
 
 ALTER TABLE public.enzona_payment_intents
   ADD COLUMN IF NOT EXISTS checkout_payload jsonb NOT NULL DEFAULT '{}'::jsonb,
-  ADD COLUMN IF NOT EXISTS checkout_client_mutation_id text;
+  ADD COLUMN IF NOT EXISTS checkout_client_mutation_id text,
+  ADD COLUMN IF NOT EXISTS idempotency_key text;
 
 ALTER TABLE public.enzona_payment_intents
   DROP CONSTRAINT IF EXISTS enzona_payment_intents_status_check;
@@ -15,6 +16,10 @@ ALTER TABLE public.enzona_payment_intents
     'provider_completed', 'completed', 'cancelled', 'failed',
     'expired', 'reconciliation_required'
   ));
+
+CREATE UNIQUE INDEX IF NOT EXISTS enzona_payment_intents_idempotency_uidx
+  ON public.enzona_payment_intents(tenant_id, idempotency_key)
+  WHERE idempotency_key IS NOT NULL;
 
 CREATE UNIQUE INDEX IF NOT EXISTS enzona_payment_intents_checkout_mutation_uidx
   ON public.enzona_payment_intents(checkout_client_mutation_id)
