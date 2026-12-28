@@ -52,6 +52,11 @@ function isProviderCompleted(payment: any) {
   return /complet|procesad|pagad/.test(label);
 }
 
+function normalizedCompositeLines(items: any[], products: Map<string, any>) {
+  return items.filter((item: any) => products.get(String(item.product_id))?.product_type === "composite")
+    .map((item: any) => ({ product_id: String(item.product_id), quantity: Number(item.quantity) }));
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
   if (req.method !== "POST") return json({ error: "Method not allowed" }, 405);
@@ -190,6 +195,56 @@ Deno.serve(async (req) => {
         return json({ error: "Uno o más productos ya no pertenecen a esta empresa" }, 409);
       }
       const productMap = new Map((products ?? []).map((p: any) => [p.id, p]));
+      if ((products ?? []).some((p: any) => p.status !== "active")) {
+        return json({ error: "El ticket contiene productos que ya no están activos" }, 409);
+      }
+
+      // Check current available stock before asking the customer to pay. This is
+      // a preflight only (not a hold); checkout_sale performs the authoritative
+      // inventory movement after EnZona confirms payment.
+      if (!tenant?.dev_mode) {
+        const requiredStock = new Map<string, number>();
+        const compositeLines = normalizedCompositeLines(items, productMap);
+        for (const item of items) {
+          const product: any = productMap.get(String(item.product_id));
+          if (["simple", "production", "combo"].includes(product.product_type)) {
+            const id = String(product.id);
+            requiredStock.set(id, (requiredStock.get(id) ?? 0) + Number(item.quantity));
+          }
+        }
+        const compositeIds = [...new Set(compositeLines.map((line: any) => String(line.product_id)))];
+        if (compositeIds.length) {
+          const { data: components } = await admin.from("product_components")
+            .select("parent_product_id, component_product_id, quantity, waste_pct")
+            .in("parent_product_id", compositeIds);
+          for (const line of compositeLines) {
+            for (const component of (components ?? []).filter((c: any) => c.parent_product_id === line.product_id)) {
+              const id = String(component.component_product_id);
+              const needed = Number(component.quantity) * Number(line.quantity) * (1 + Number(component.waste_pct ?? 0) / 100);
+              requiredStock.set(id, (requiredStock.get(id) ?? 0) + needed);
+            }
+          }
+        }
+        const stockIds = [...requiredStock.keys()];
+        if (stockIds.length) {
+          const [{ data: stockRows }, { data: reservedRows }] = await Promise.all([
+            admin.from("inventory_stocks").select("product_id, quantity").eq("branch_id", branchId).in("product_id", stockIds),
+            admin.from("qr_inventory_reservations").select("product_id, quantity").eq("branch_id", branchId).is("released_at", null).in("product_id", stockIds),
+          ]);
+          const stockTotals = new Map<string, number>();
+          const reservedTotals = new Map<string, number>();
+          for (const row of stockRows ?? []) stockTotals.set(row.product_id, (stockTotals.get(row.product_id) ?? 0) + Number(row.quantity ?? 0));
+          for (const row of reservedRows ?? []) reservedTotals.set(row.product_id, (reservedTotals.get(row.product_id) ?? 0) + Number(row.quantity ?? 0));
+          for (const [productId, required] of requiredStock) {
+            const available = (stockTotals.get(productId) ?? 0) - (reservedTotals.get(productId) ?? 0);
+            if (available + 0.0001 < required) {
+              const product = productMap.get(productId) as any;
+              return json({ error: `Existencia insuficiente para ${product?.name ?? "un producto"}. Actualiza el ticket antes de cobrar.` }, 409);
+            }
+          }
+        }
+      }
+
       let subtotal = 0;
       let taxTotal = 0;
       const providerItems: any[] = [];
