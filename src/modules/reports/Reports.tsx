@@ -346,7 +346,7 @@ export default function Reports() {
     const lossRows = movementRows.filter(m => m.affectsResults === "Sí");
     const cashVariance = sum(cashRows.filter(r => r.status === "Cerrada"), "difference");
     return {
-      validSales, completed, tickets, gross, itemDiscount, couponDiscount, discountTotal, refundTotal, previousSalesTotal, salesChange, byCategory: Object.values(byCategory).sort((a,b)=>b.revenue-a.revenue), cancelledRows,
+      validSales, tickets, gross, itemDiscount, couponDiscount, discountTotal, refundTotal, previousSalesTotal, salesChange, byCategory: Object.values(byCategory).sort((a,b)=>b.revenue-a.revenue), cancelledRows,
       salesBeforeReturns, netSales, tips, taxes: sum(validSales, "tax_total"), average: tickets ? netSales/tickets : 0,
       byMethod: Object.values(byMethod).sort((a,b) => b.amount-a.amount),
       byBranch: Object.values(branchMap), byProduct: productRows, daily, byChannel: Object.values(byChannel), noSalesRows,
