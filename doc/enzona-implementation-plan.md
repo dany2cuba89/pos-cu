@@ -1,14 +1,32 @@
 # Plan de implementación de EnZona en BARYKA
 
-**Estado:** implementación del checkout POS desarrollada en rama; pendiente CI, migración/despliegue y pruebas con credenciales EnZona  
-**Rama de trabajo:** feat/enzona-pos-checkout  
-**Alcance:** completar el cobro EnZona desde el POS sin registrar ventas antes de la confirmación del proveedor.
+**Estado:** código integrado en `main`, migraciones aplicadas, Edge Functions activas y frontend desplegado en Render. Pendiente configurar credenciales del comercio y validar extremo a extremo con EnZona.  
+**Última actualización:** 2026-12-28  
+**Alcance:** cobro EnZona desde el POS sin registrar ventas antes de la confirmación del proveedor.
 
 ## Estado de esta entrega
 
-Implementado en la rama de trabajo: método EnZona en el diálogo POS, QR de confirmación, consulta periódica del estado, cancelación, Edge Function de pagos, persistencia idempotente, finalización transaccional reutilizando checkout_sale, método de pago diferenciable y clasificación en reportes. La migración añade el método enzona y conserva los totales de caja dentro del agregado existente QR / Billetera.
+**Desplegado:**
+- Método EnZona integrado en el diálogo POS, separado del QR manual de EnZona.
+- QR/enlace de confirmación generado a partir de la respuesta de Payment API.
+- Consulta periódica del estado remoto, cancelación de intentos pendientes y recuperación local del intento al reabrir el POS.
+- Edge Functions `enzona-admin` y `enzona-payment` desplegadas y activas.
+- Migraciones de configuración y checkout aplicadas en Supabase.
+- Persistencia idempotente y finalización transaccional mediante `checkout_sale`.
+- Método de pago `enzona` diferenciado en pagos e informes, incluido en el total QR de caja.
+- Validación del importe, moneda, UUID y comercio al consultar la operación; validación del estado final devuelto al completar el pago.
+- Prueba de configuración que verifica OAuth2 y acceso al recurso de Payment API antes de permitir activar la integración.
+- Desactivación de EnZona impide nuevos cobros, pero permite consultar/cancelar los intentos ya creados.
+- El QR manual se identifica como «EnZona QR manual» para evitar presentarlo como una pasarela bancaria diferente.
 
-No está activado en producción: la migración de configuración original y la migración POS aún no se han aplicado; las Edge Functions aún no están desplegadas. No hay credenciales sandbox disponibles para probar el contrato de EnZona. La recuperación automática depende de que el POS vuelva a estar abierto o se reabra; aún no existe un webhook ni un proceso programado independiente que concilie pagos mientras todos los terminales están cerrados.
+**Pendiente:**
+- Introducir Merchant UUID, Consumer Key, Consumer Secret y scope proporcionados por EnZona.
+- Probar con el comercio real/sandbox disponible la creación, confirmación, complete y cancelación.
+- No se ha hecho ningún cobro real ni de sandbox; sin credenciales no se puede certificar el contrato de la cuenta.
+- No existe aún reserva temporal atómica de inventario durante la espera del cliente; se verifica stock antes de iniciar y se revalida al registrar la venta. Si el stock cambia, la operación pagada puede requerir conciliación.
+- No existe webhook/proceso programado independiente; los intentos se recuperan al reabrir el POS.
+- No se ha implementado conciliación administrativa completa ni reembolsos desde BARYKA.
+- GitHub Actions no reportó ejecuciones para los commits finales consultados; el despliegue de Render sí quedó LIVE.
 
 ## 1. Objetivo
 
@@ -31,7 +49,7 @@ Integrar EnZona como proveedor de pagos de BARYKA. La configuración pertenece a
 
 ### 3.1 Frontend POS
 
-- Añadir EnZona como método de pago explícito, separado de QR bancario manual.
+- Añadir EnZona como método de pago explícito, separado del QR manual de EnZona.
 - Mostrar importe exacto y sucursal/caja de origen.
 - Solicitar al backend la creación de una intención de pago.
 - Abrir el enlace de confirmación devuelto por EnZona.
@@ -160,7 +178,7 @@ La ejecución de CI y las pruebas de integración con EnZona quedan pendientes d
 - El pago queda atribuido a sucursal y caja correctas.
 - El historial muestra estado y referencia EnZona.
 - Los secretos nunca aparecen en frontend, respuestas o logs.
-- Se conserva el flujo actual de efectivo, tarjeta, transferencia y QR bancario.
+- Se conserva el flujo actual de efectivo, tarjeta, transferencia y EnZona QR manual.
 
 ## 10. Fases posteriores
 
