@@ -269,7 +269,7 @@ Deno.serve(async (req) => {
         const lineTax = lineSubtotal * taxRate / 100;
         subtotal += lineSubtotal;
         taxTotal += lineTax;
-        lineDiscountTotal += lineDiscount;
+        lineDiscountTotal += Math.min(lineDiscount, quantity * unitPrice);
         providerItems.push({
           name: product.name,
           description: product.name,
