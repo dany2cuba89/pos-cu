@@ -174,7 +174,9 @@ Deno.serve(async (req) => {
     if (action === "create") {
       const checkout = body.checkout ?? {};
       const items = Array.isArray(checkout.items) ? checkout.items : [];
-      if (items.length === 0 || items.length > 100) return json({ error: "El ticket no contiene artículos válidos" }, 400);
+      if (items.length === 0 || items.length > 100 || items.some((item: any) => !/^[0-9a-f-]{36}$/i.test(String(item.product_id ?? "")))) {
+        return json({ error: "El ticket no contiene artículos válidos" }, 400);
+      }
       const channel = String(checkout.channel ?? "pos");
       if (!["pos", "tables"].includes(channel)) return json({ error: "Este método de pago solo está disponible para ventas presenciales" }, 400);
 
@@ -251,9 +253,10 @@ Deno.serve(async (req) => {
         }
         const compositeIds = [...new Set(compositeLines.map((line: any) => String(line.product_id)))];
         if (compositeIds.length) {
-          const { data: components } = await admin.from("product_components")
+          const { data: components, error: componentsError } = await admin.from("product_components")
             .select("parent_product_id, component_product_id, quantity, waste_pct")
             .in("parent_product_id", compositeIds);
+          if (componentsError) return json({ error: "No se pudo verificar la receta de los productos compuestos." }, 503);
           for (const line of compositeLines) {
             for (const component of (components ?? []).filter((c: any) => c.parent_product_id === line.product_id)) {
               const id = String(component.component_product_id);
@@ -324,13 +327,20 @@ Deno.serve(async (req) => {
         };
       });
 
+      const customerId = checkout.customer_id ? String(checkout.customer_id) : null;
+      if (customerId) {
+        const { data: customer } = await admin.from("customers")
+          .select("id").eq("id", customerId).eq("tenant_id", tenantId).maybeSingle();
+        if (!customer) return json({ error: "El cliente seleccionado ya no pertenece a esta empresa." }, 409);
+      }
+
       const couponCode = String(checkout.coupon_code ?? "").trim().toUpperCase() || null;
       let discountTotal = Math.max(0, Number(checkout.discount_total ?? 0));
       if (!Number.isFinite(discountTotal)) return json({ error: "Descuento inválido" }, 400);
       if (couponCode) {
         const { data: coupon } = await admin.from("discount_codes")
           .select("id, discount_type, discount_value, starts_at, expires_at, max_uses, current_uses, is_active")
-          .eq("tenant_id", tenantId).eq("code", couponCode).eq("is_active", true).maybeSingle();
+          .eq("tenant_id", tenantId).ilike("code", couponCode).eq("is_active", true).maybeSingle();
         const now = Date.now();
         if (!coupon || new Date(coupon.starts_at).getTime() > now ||
             (coupon.expires_at && new Date(coupon.expires_at).getTime() < now) ||
@@ -366,7 +376,7 @@ Deno.serve(async (req) => {
         items: normalizedItems,
         discount_total: discountTotal,
         notes: null,
-        customer_id: checkout.customer_id ?? null,
+        customer_id: customerId,
         channel,
         tip_amount: tip,
         coupon_code: couponCode,
