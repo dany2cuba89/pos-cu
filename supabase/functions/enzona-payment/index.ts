@@ -176,12 +176,14 @@ Deno.serve(async (req) => {
 
       const { data: tenant } = await admin.from("tenants")
         .select("domain, dev_mode, allow_negative_stock").eq("id", tenantId).maybeSingle();
-      if (["pos", "tables"].includes(channel) && !tenant?.dev_mode) {
-        const { data: openCash } = await admin.from("cash_sessions")
-          .select("id").eq("tenant_id", tenantId).eq("branch_id", branchId)
-          .eq("status", "open").order("opened_at", { ascending: false }).limit(1).maybeSingle();
-        if (!openCash) return json({ error: "Debes abrir la caja de esta sucursal antes de cobrar" }, 409);
+      const { data: openCash, error: cashError } = await admin.from("cash_sessions")
+        .select("id").eq("tenant_id", tenantId).eq("branch_id", branchId)
+        .eq("status", "open").order("opened_at", { ascending: false }).limit(1).maybeSingle();
+      if (cashError) return json({ error: "No se pudo validar la caja de esta sucursal." }, 503);
+      if (["pos", "tables"].includes(channel) && !openCash && !tenant?.dev_mode) {
+        return json({ error: "Debes abrir la caja de esta sucursal antes de cobrar" }, 409);
       }
+      const cashSessionId = openCash?.id ?? null;
 
       const productIds = [...new Set(items.map((item: any) => String(item.product_id ?? "")))].filter(Boolean);
       const { data: products, error: productError } = await admin.from("products")
@@ -379,6 +381,7 @@ Deno.serve(async (req) => {
         id: intentId,
         tenant_id: tenantId,
         branch_id: branchId,
+        cash_session_id: cashSessionId,
         initiated_by: userId,
         merchant_op_id: merchantOpId,
         idempotency_key: idempotencyKey,
