@@ -16,6 +16,28 @@ type ReportData = {
   cashMovements: Row[]; stocks: Row[]; movements: Row[]; transfers: Row[];
   expenses: Row[]; employees: Row[]; audit: Row[]; branches: Row[];
 };
+const HEADER_LABELS: Record<string, string> = {
+  id: "Identificador", date: "Fecha", created_at: "Fecha de registro", opened: "Apertura", closed: "Cierre",
+  ticket: "Ticket", branch: "Sucursal", employee: "Empleado", cashier: "Cajero", status: "Estado", channel: "Canal",
+  subtotal: "Subtotal", tax: "Impuestos", discount: "Descuento", tip: "Propina", total: "Total",
+  name: "Producto", sku: "SKU", category: "Categoría", units: "Unidades", gross: "Importe antes de descuentos",
+  revenue: "Importe vendido", method: "Medio de pago", operations: "Operaciones", amount: "Importe",
+  reference: "Referencia", references: "Operaciones con referencia", opening: "Fondo inicial", expected: "Importe esperado",
+  countedCash: "Efectivo contado", countedCard: "Tarjeta contada", countedTransfer: "Transferencia contada",
+  enzona: "EnZona · API", countedEnzona: "EnZona conciliado", difference: "Diferencia",
+  cashIn: "Entradas de caja", cashOut: "Salidas de caja", center: "Centro de inventario", product: "Producto",
+  quantity: "Cantidad", unit: "Unidad", cost: "Costo unitario", stockValue: "Valor al costo", price: "Precio actual",
+  minStock: "Existencia mínima", type: "Tipo de movimiento", reason: "Motivo", affectsResults: "Afecta resultados",
+  businessImpact: "Impacto económico", from: "Sucursal origen", to: "Sucursal destino", userId: "Usuario",
+  supervisor: "Supervisor", saleId: "Venta original", refundMethod: "Medio de devolución", description: "Descripción",
+  action: "Acción", entity: "Entidad", entityId: "ID de entidad", details: "Detalles",
+  sales: "Ventas", tickets: "Tickets", discounts: "Descuentos", refunds: "Devoluciones",
+  inventoryLoss: "Pérdidas de inventario", inventoryLossCount: "Movimientos con impacto",
+  desde: "Desde", hasta: "Hasta", sucursal: "Sucursal", ventasNetasAntesDeDevoluciones: "Ventas netas antes de devoluciones",
+  ventasNetas: "Ventas netas", ticketPromedio: "Ticket promedio", impuestos: "Impuestos", propinas: "Propinas",
+  variacionVsPeriodoAnteriorPct: "Variación vs período anterior (%)", ventasBrutasAntesDeDescuentos: "Ventas brutas antes de descuentos",
+  employee: "Empleado", tickets: "Tickets", category: "Categoría", sales: "Ventas", refunds: "Devoluciones",
+};
 const PAGE_SIZE = 1000;
 async function fetchAll(build: (from: number, to: number) => any): Promise<Row[]> {
   const rows: Row[] = [];
@@ -92,7 +114,7 @@ function downloadXlsx(name: string, sheets: { name: string; rows: Row[] }[]) {
   if (!validSheets.length) return toast.info("No hay datos para exportar");
   const sheetFiles = validSheets.map((sheet, index) => {
     const keys = Object.keys(sheet.rows[0]);
-    const rowsXml = [keys, ...sheet.rows.map(row => keys.map(key => row[key]))].map((values, rowIndex) => {
+    const rowsXml = [keys.map(key => HEADER_LABELS[key] ?? key), ...sheet.rows.map(row => keys.map(key => row[key]))].map((values, rowIndex) => {
       const cells = values.map((value, colIndex) => {
         const ref = columnName(colIndex) + (rowIndex + 1);
         const key = keys[colIndex] ?? "";
