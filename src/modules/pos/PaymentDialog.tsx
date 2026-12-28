@@ -4,13 +4,13 @@ import { QRCodeSVG } from "qrcode.react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { formatCurrency } from "@/lib/format";
-import { Banknote, CreditCard, Smartphone, QrCode, Loader2, Heart, Tag, ChevronDown, Wallet } from "lucide-react";
+import { Banknote, CreditCard, Smartphone, Loader2, Heart, Tag, ChevronDown, Wallet } from "lucide-react";
 import { NumPad } from "./NumPad";
 import { cn } from "@/lib/utils";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 
-export type PayMethod = "cash" | "card" | "transfer" | "qr" | "enzona";
+export type PayMethod = "cash" | "card" | "transfer" | "enzona";
 export interface PaymentLine { method: PayMethod; amount: number; reference: string | null }
 
 interface PaymentDialogProps {
@@ -30,7 +30,6 @@ const METHODS = [
   { id: "cash" as const, label: "Efectivo", icon: Banknote },
   { id: "card" as const, label: "Tarjeta", icon: CreditCard },
   { id: "transfer" as const, label: "Transferencia", icon: Smartphone },
-  { id: "qr" as const, label: "EnZona QR (manual)", icon: QrCode },
   { id: "enzona" as const, label: "EnZona integrado", icon: Wallet },
 ];
 
@@ -384,7 +383,7 @@ export function PaymentDialog({ open, onOpenChange, total, tenantId, branchId, s
                 <p className="text-xs text-muted-foreground">Introduce el identificador que aparece en el comprobante de la transferencia.</p>
               </section>
             )}
-            <p className="text-xs text-muted-foreground">{method === "enzona" ? "El pago se verificará directamente con EnZona antes de registrar la venta." : method === "qr" ? "Registra manualmente un cobro recibido mediante el QR de EnZona; no verifica la operación. Para validación automática, usa EnZona integrado." : "El método registra cómo se recibió el pago; no verifica automáticamente la operación ni procesa pagos con tarjeta."}</p>
+            <p className="text-xs text-muted-foreground">{method === "enzona" ? "El pago se verificará directamente con EnZona antes de registrar la venta." : method === "transfer" ? "Registra la transferencia y su referencia para identificar y conciliar el pago. No se verifica mediante la API de EnZona." : "El método registra cómo se recibió el pago; no verifica automáticamente la operación ni procesa pagos con tarjeta."}</p>
 
             <section className={cn("space-y-2.5 rounded-xl border border-[var(--g-hairline)] p-3 md:hidden", enzonaIntent && "hidden")}>
               <div className="flex items-center justify-between gap-2">
