@@ -12,7 +12,7 @@ import { Bar, BarChart, CartesianGrid, Legend, ResponsiveContainer, Tooltip, XAx
 
 type Row = Record<string, any>;
 type ReportData = {
-  sales: Row[]; items: Row[]; payments: Row[]; returns: Row[]; sessions: Row[];
+  sales: Row[]; previousSales: Row[]; items: Row[]; payments: Row[]; returns: Row[]; sessions: Row[];
   cashMovements: Row[]; stocks: Row[]; movements: Row[]; transfers: Row[];
   expenses: Row[]; employees: Row[]; audit: Row[]; branches: Row[];
 };
@@ -178,6 +178,9 @@ export default function Reports() {
         fetchAll((a,b) => (supabase.from("employees") as any).select("id,user_id,branch_id,full_name,role,status").in("branch_id", branchIds).range(a,b)),
         fetchAll((a,b) => (supabase.from("audit_logs") as any).select("id,user_id,action,entity,entity_id,metadata,created_at").eq("tenant_id", tenantId).gte("created_at", from).lt("created_at", to).order("created_at", { ascending: false }).range(a,b)),
       ]);
+      const periodDays = Math.max(1, Math.round((Date.parse(dateTo + "T00:00:00Z") - Date.parse(dateFrom + "T00:00:00Z")) / 86400000) + 1);
+      const previousStart = cubaLocalDateTimeToISO(addCalendarDays(dateFrom, -periodDays));
+      const previousSales = await fetchAll((a,b) => (supabase.from("sales") as any).select("id,branch_id,total,tip_amount,status,created_at").in("branch_id", branchIds).gte("created_at", previousStart).lt("created_at", from).order("created_at").range(a,b));
       const [outTransfers, inTransfers] = await Promise.all([
         fetchAll((a,b) => (supabase.from("inventory_transfers") as any).select("id,from_branch_id,to_branch_id,product_id,quantity,reason,user_id,created_at,products(name,sku)").in("from_branch_id", branchIds).gte("created_at", from).lt("created_at", to).range(a,b)),
         fetchAll((a,b) => (supabase.from("inventory_transfers") as any).select("id,from_branch_id,to_branch_id,product_id,quantity,reason,user_id,created_at,products(name,sku)").in("to_branch_id", branchIds).gte("created_at", from).lt("created_at", to).range(a,b)),
@@ -185,7 +188,7 @@ export default function Reports() {
       const cashIds = sessions.map((s: Row) => s.id);
       const cashMovements = cashIds.length ? await fetchAll((a,b) => (supabase.from("cash_movements") as any).select("id,session_id,user_id,type,amount,reason,created_at").in("session_id", cashIds).gte("created_at", from).lt("created_at", to).order("created_at").range(a,b)) : [];
       const transferMap = new Map([...outTransfers, ...inTransfers].map((t: Row) => [t.id, t]));
-      return { sales, items, payments, returns, sessions, cashMovements, stocks, movements, transfers: [...transferMap.values()], expenses, employees, audit, branches: accessibleBranches };
+      return { sales, previousSales, items, payments, returns, sessions, cashMovements, stocks, movements, transfers: [...transferMap.values()], expenses, employees, audit, branches: accessibleBranches };
     },
   });
 
@@ -194,6 +197,10 @@ export default function Reports() {
     const validSales = data.sales.filter(s => ["completed","partially_refunded","refunded"].includes(s.status));
     const saleItems = data.items.filter(it => ["completed","partially_refunded","refunded"].includes(it.sales?.status));
     const completed = validSales.filter(s => s.status === "completed");
+    const cancelledSales = data.sales.filter(s => s.status === "cancelled");
+    const previousValidSales = data.previousSales.filter(s => ["completed","partially_refunded","refunded"].includes(s.status));
+    const previousSalesTotal = sum(previousValidSales,"total") - sum(previousValidSales,"tip_amount");
+    const salesChange = previousSalesTotal ? ((sum(validSales,"total") - sum(validSales,"tip_amount") - previousSalesTotal) / previousSalesTotal) * 100 : null;
     const refunds = data.returns.filter(r => r.status === "completed");
     const gross = sum(validSales, "subtotal") + sum(validSales, "tax_total") + sum(saleItems, "discount");
     const itemDiscount = sum(data.items, "discount");
@@ -220,6 +227,7 @@ export default function Reports() {
     });
     refunds.forEach(r => { if (branchMap[r.branch_id]) branchMap[r.branch_id].refunds += n(r.amount); });
     const byProduct: Record<string, Row> = {};
+    const byCategory: Record<string, Row> = {};
     saleItems.forEach(it => {
       const key = it.product_id || it.product_name;
       if (!byProduct[key]) byProduct[key] = { id: key, name: it.product_name, sku: it.products?.sku ?? "", category: it.products?.categories?.name ?? "—", units: 0, gross: 0, discount: 0, revenue: 0 };
@@ -227,6 +235,9 @@ export default function Reports() {
       byProduct[key].gross += n(it.unit_price) * n(it.quantity);
       byProduct[key].discount += n(it.discount);
       byProduct[key].revenue += n(it.line_total);
+      const category = it.products?.categories?.name ?? "Sin categoría";
+      if (!byCategory[category]) byCategory[category] = { category, units: 0, revenue: 0 };
+      byCategory[category].units += n(it.quantity); byCategory[category].revenue += n(it.line_total);
     });
     const productRows = Object.values(byProduct).sort((a,b) => b.revenue-a.revenue);
     const byDay: Record<string, Row> = {};
@@ -289,6 +300,7 @@ export default function Reports() {
       channel: CHANNEL_LABEL[s.channel] ?? s.channel, subtotal: n(s.subtotal), tax: n(s.tax_total),
       discount: n(s.discount_total), tip: n(s.tip_amount), total: n(s.total)-n(s.tip_amount),
     }));
+    const cancelledRows = cancelledSales.map(s => ({ date: s.created_at, ticket: s.ticket_number ?? s.id, branch: branchMap[s.branch_id]?.name ?? "—", employee: employeeMap.get(s.user_id) || "Usuario sin ficha", total: n(s.total), notes: s.notes ?? "" }));
     const paymentRows = payments.map(p => ({
       date: p.created_at, ticket: p.sales?.ticket_number ?? p.sale_id, method: METHOD_LABEL[p.method] ?? p.method,
       amount: n(p.amount), reference: p.reference ?? "", branch: branchMap[p.sales?.branch_id]?.name ?? "—",
@@ -303,7 +315,7 @@ export default function Reports() {
     const lossRows = movementRows.filter(m => m.affectsResults === "Sí");
     const cashVariance = sum(cashRows.filter(r => r.status === "Cerrada"), "difference");
     return {
-      validSales, completed, tickets, gross, itemDiscount, couponDiscount, discountTotal, refundTotal,
+      validSales, completed, tickets, gross, itemDiscount, couponDiscount, discountTotal, refundTotal, previousSalesTotal, salesChange, byCategory: Object.values(byCategory).sort((a,b)=>b.revenue-a.revenue), cancelledRows,
       salesBeforeReturns, netSales, tips, taxes: sum(validSales, "tax_total"), average: tickets ? netSales/tickets : 0,
       byMethod: Object.values(byMethod).sort((a,b) => b.amount-a.amount),
       byBranch: Object.values(branchMap), byProduct: productRows, daily, byChannel: Object.values(byChannel),
@@ -316,7 +328,7 @@ export default function Reports() {
   }, [data]);
 
   const exportRows: Record<string, Row[]> = {
-    ventas: report?.saleRows ?? [], productos: report?.byProduct ?? [], pagos: report?.paymentRows ?? [],
+    ventas: report?.saleRows ?? [], resumen: report ? [{ desde: dateFrom, hasta: dateTo, sucursal: reportBranchId === "all" ? "Todas las sucursales" : accessibleBranches.find(b=>b.id===reportBranchId)?.name ?? "Sucursal", ventasNetasAntesDeDevoluciones: report.salesBeforeReturns, devoluciones: report.refundTotal, ventasNetas: report.netSales, tickets: report.tickets, ticketPromedio: report.average, descuentos: report.discountTotal, impuestos: report.taxes, propinas: report.tips, variacionVsPeriodoAnteriorPct: report.salesChange }] : [], ventas_por_dia: report?.daily ?? [], ventas_por_sucursal: report?.byBranch ?? [], ventas_por_canal: report?.byChannel ?? [], ventas_por_empleado: report?.byEmployee ?? [], ventas_por_categoria: report?.byCategory ?? [], anulaciones: report?.cancelledRows ?? [], productos: report?.byProduct ?? [], pagos: report?.paymentRows ?? [],
     caja: report?.cashRows ?? [], movimientos_caja: report?.cashMovementRows ?? [], inventario: report?.stockRows ?? [], movimientos: report?.movementRows ?? [],
     transferencias: report?.transferRows ?? [], devoluciones: report?.returnRows ?? [], gastos: report?.expenseRows ?? [],
     auditoria: report?.auditRows ?? [],
@@ -365,6 +377,7 @@ export default function Reports() {
         <Kpi label="Ventas netas" value={formatCurrency(report.netSales)} hint="Después de devoluciones; sin propinas"/>
         <Kpi label="Tickets" value={String(report.tickets)} hint="Operaciones completadas"/>
         <Kpi label="Ticket promedio" value={formatCurrency(report.average)}/>
+        <Kpi label="Variación vs período anterior" value={report.salesChange == null ? "—" : (report.salesChange > 0 ? "+" : "") + report.salesChange.toFixed(1) + "%"} hint="Comparación con período de igual duración"/>
         <Kpi label="Descuentos" value={formatCurrency(report.discountTotal)} hint="Por artículo + cupón"/>
         <Kpi label="Devoluciones" value={formatCurrency(report.refundTotal)}/>
       </div>
@@ -384,6 +397,7 @@ export default function Reports() {
         <TabsContent value="overview" className="space-y-4">
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
             <Kpi label="Ventas antes de devoluciones" value={formatCurrency(report.salesBeforeReturns)}/>
+            <Kpi label="Período anterior" value={formatCurrency(report.previousSalesTotal)}/>
             <Kpi label="Impuestos incluidos" value={formatCurrency(report.taxes)}/>
             <Kpi label="Propinas" value={formatCurrency(report.tips)}/>
             <Kpi label="Gastos registrados" value={formatCurrency(sum(report.expenseRows,"amount"))}/>
@@ -407,6 +421,7 @@ export default function Reports() {
           <div className="glass rounded-2xl p-4"><div className="font-semibold mb-3">Devoluciones completadas</div><Table rows={report.returnRows} columns={columns.returns}/></div>
         </TabsContent>
         <TabsContent value="products" className="space-y-4">
+          <div className="glass rounded-2xl p-4"><div className="font-semibold mb-3">Ventas por categoría</div><Table rows={report.byCategory} columns={[{key:"category",label:"Categoría"},{key:"units",label:"Unidades"},{key:"revenue",label:"Importe",money:true}]}/></div>
           <div className="glass rounded-2xl p-4"><div className="font-semibold mb-3">Productos vendidos · catálogo completo del período</div><Table rows={report.byProduct} columns={columns.products}/></div>
           <div className="text-xs text-muted-foreground">El margen no se calcula aquí: el costo actual del catálogo no representa necesariamente el costo histórico de cada venta. No se presenta una rentabilidad ficticia.</div>
         </TabsContent>
@@ -434,6 +449,7 @@ export default function Reports() {
         <TabsContent value="operations" className="space-y-4">
           <div className="grid md:grid-cols-2 gap-4">
             <div className="glass rounded-2xl p-4"><div className="font-semibold mb-3">Gastos por categoría</div><Table rows={report.expenseRows} columns={columns.expenses}/></div>
+            <div className="glass rounded-2xl p-4"><div className="font-semibold mb-3">Ventas anuladas</div><Table rows={report.cancelledRows} columns={[{key:"date",label:"Fecha",date:true},{key:"ticket",label:"Ticket"},{key:"branch",label:"Sucursal"},{key:"employee",label:"Empleado"},{key:"total",label:"Importe",money:true},{key:"notes",label:"Motivo / notas"}]}/></div>
             <div className="glass rounded-2xl p-4"><div className="font-semibold mb-3">Descuentos y devoluciones</div><Kpi label="Descuentos concedidos" value={formatCurrency(report.discountTotal)}/><div className="mt-3"><Kpi label="Devoluciones completadas" value={formatCurrency(report.refundTotal)}/></div></div>
           </div>
           <div className="glass rounded-2xl p-4"><div className="font-semibold mb-3">Actividad operativa · movimientos de inventario</div><Table rows={report.movementRows} columns={columns.movements}/></div>
