@@ -192,6 +192,7 @@ export default function Reports() {
       const inBranches = (table: string, select: string, dateColumn: string) =>
         fetchAll((a, b) => (supabase.from(table as any) as any).select(select).in("branch_id", branchIds)
           .gte(dateColumn, from).lt(dateColumn, to).order(dateColumn).order("id").range(a, b));
+      const canViewTenantAudit = memberships.some((membership: any) => membership.tenant_id === tenantId && membership.branch_id === null);
       const [sales, items, payments, returns, sessions, stocks, movements, expenses, employees, audit] = await Promise.all([
         inBranches("sales", "id,tenant_id,branch_id,session_id,user_id,ticket_number,subtotal,tax_total,discount_total,total,tip_amount,status,channel,created_at,branches(name)", "created_at"),
         fetchAll((a,b) => (supabase.from("sale_items") as any).select("id,sale_id,product_id,product_name,quantity,unit_price,discount,line_total,tax_rate,products(name,sku,categories(name)),sales!inner(branch_id,created_at,status)").in("sales.branch_id", branchIds).gte("sales.created_at", from).lt("sales.created_at", to).order("created_at").order("id").range(a,b)),
@@ -202,7 +203,7 @@ export default function Reports() {
         inBranches("inventory_movements", "id,branch_id,product_id,movement_type,quantity,reason,reference_type,reference_id,user_id,created_at,adjustment_category,affects_business_results,business_impact_amount,products(name,sku)", "created_at"),
         fetchAll((a,b) => (supabase.from("expenses") as any).select("id,branch_id,category_id,amount,payment_method,description,expense_date,session_id,user_id,created_at,expense_categories(name)").in("branch_id", branchIds).gte("expense_date", dateFrom).lte("expense_date", dateTo).order("expense_date").order("id").range(a,b)),
         fetchAll((a,b) => (supabase.from("employees") as any).select("id,user_id,branch_id,full_name,role,status").in("branch_id", branchIds).order("full_name").order("id").range(a,b)),
-        fetchAll((a,b) => (supabase.from("audit_logs") as any).select("id,user_id,action,entity,entity_id,metadata,created_at").eq("tenant_id", tenantId).gte("created_at", from).lt("created_at", to).order("created_at", { ascending: false }).order("id").range(a,b)),
+        canViewTenantAudit ? fetchAll((a,b) => (supabase.from("audit_logs") as any).select("id,user_id,action,entity,entity_id,metadata,created_at").eq("tenant_id", tenantId).gte("created_at", from).lt("created_at", to).order("created_at", { ascending: false }).order("id").range(a,b)) : Promise.resolve([]),
       ]);
       const periodDays = Math.max(1, Math.round((Date.parse(dateTo + "T00:00:00Z") - Date.parse(dateFrom + "T00:00:00Z")) / 86400000) + 1);
       const previousStart = cubaLocalDateTimeToISO(addCalendarDays(dateFrom, -periodDays));
