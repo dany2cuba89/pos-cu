@@ -885,7 +885,11 @@ export default function POS() {
         onOpenChange={setPaymentOpen}
         total={totalNum}
         tenantId={tenantId}
+        branchId={branchId}
         submitting={submitting}
+        onEnZonaStart={startEnZona}
+        onEnZonaStatus={checkEnZona}
+        onEnZonaCancel={cancelEnZona}
         onConfirm={finalize}
       />
 
