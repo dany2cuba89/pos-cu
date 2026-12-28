@@ -52,8 +52,9 @@ async function fetchAll(build: (from: number, to: number) => any): Promise<Row[]
 const n = (v: any) => Number(v ?? 0) || 0;
 const sum = (rows: Row[], field: string) => rows.reduce((a, r) => a + n(r[field]), 0);
 const csvCell = (value: any) => {
-  const raw = value == null ? "" : value instanceof Date ? value.toISOString() : String(value);
-  return /[",\r\n;]/.test(raw) ? '"' + raw.replace(/"/g, '""') + '"' : raw;
+  let raw = value == null ? "" : value instanceof Date ? value.toISOString() : String(value);
+  if (typeof value === "string" && /^[=+@\\-\\t\\r]/.test(raw)) raw = "'" + raw;
+  return /[",\\r\\n;]/.test(raw) ? '"' + raw.replace(/"/g, '""') + '"' : raw;
 };
 function downloadCSV(name: string, rows: Row[]) {
   if (!rows.length) return toast.info("No hay datos para exportar");
