@@ -19,14 +19,19 @@ interface PaymentDialogProps {
   total: number;
   tenantId?: string | null;
   submitting: boolean;
-  branchId?: string | null;\n  onEnZonaStart: (args: { idempotencyKey: string; tip: number; couponCode?: string; discount: number }) => Promise<{ id: string; transaction_uuid: string; confirmation_url: string | null; status: string }>;\n  onEnZonaStatus: (intentId: string) => Promise<{ status: string; sale_id?: string; message?: string }>;\n  onEnZonaCancel: (intentId: string) => Promise<void>;\n  onConfirm: (payments: PaymentLine[], cashReceived: number, tip: number, couponCode?: string, discount?: number, precreatedSaleId?: string) => Promise<void> | void;
+  branchId?: string | null;
+  onEnZonaStart: (args: { idempotencyKey: string; tip: number; couponCode?: string; discount: number }) => Promise<{ id: string; transaction_uuid: string; confirmation_url: string | null; status: string }>;
+  onEnZonaStatus: (intentId: string) => Promise<{ status: string; sale_id?: string; message?: string }>;
+  onEnZonaCancel: (intentId: string) => Promise<void>;
+  onConfirm: (payments: PaymentLine[], cashReceived: number, tip: number, couponCode?: string, discount?: number, precreatedSaleId?: string) => Promise<void> | void;
 }
 
 const METHODS = [
   { id: "cash" as const, label: "Efectivo", icon: Banknote },
   { id: "card" as const, label: "Tarjeta", icon: CreditCard },
   { id: "transfer" as const, label: "Transferencia", icon: Smartphone },
-  { id: "qr" as const, label: "QR bancario", icon: QrCode },\n  { id: "enzona" as const, label: "EnZona", icon: Wallet },
+  { id: "qr" as const, label: "QR bancario", icon: QrCode },
+  { id: "enzona" as const, label: "EnZona", icon: Wallet },
 ];
 
 const TIP_SUGGESTIONS = [
@@ -48,7 +53,11 @@ export function PaymentDialog({ open, onOpenChange, total, tenantId, branchId, s
   const [tip, setTip] = useState(0);
   const [coupon, setCoupon] = useState("");
   const [couponDiscount, setCouponDiscount] = useState(0);
-  const [validatingCoupon, setValidatingCoupon] = useState(false);\n  const [enzonaIntent, setEnzonaIntent] = useState<{ id: string; transaction_uuid: string; confirmation_url: string | null; status: string; message?: string } | null>(null);\n  const [enzonaBusy, setEnzonaBusy] = useState(false);\n  const [enzonaIdempotencyKey, setEnzonaIdempotencyKey] = useState(() => String(Date.now() * 1000 + Math.floor(Math.random() * 1000)));\n  const callbacksRef = useRef({ onEnZonaStatus, onEnZonaCancel, onConfirm, grandTotal: 0, tip: 0, coupon: "", couponDiscount: 0 });
+  const [validatingCoupon, setValidatingCoupon] = useState(false);
+  const [enzonaIntent, setEnzonaIntent] = useState<{ id: string; transaction_uuid: string; confirmation_url: string | null; status: string; message?: string } | null>(null);
+  const [enzonaBusy, setEnzonaBusy] = useState(false);
+  const [enzonaIdempotencyKey, setEnzonaIdempotencyKey] = useState(() => String(Date.now() * 1000 + Math.floor(Math.random() * 1000)));
+  const callbacksRef = useRef({ onEnZonaStatus, onEnZonaCancel, onConfirm, grandTotal: 0, tip: 0, coupon: "", couponDiscount: 0 });
 
   useEffect(() => {
     if (!open) return;
@@ -86,7 +95,40 @@ export function PaymentDialog({ open, onOpenChange, total, tenantId, branchId, s
     if (!mixed && method !== "cash") setTendered(String(Math.round(grandTotal)));
   }, [grandTotal, method, mixed]);
 
-  callbacksRef.current = { onEnZonaStatus, onEnZonaCancel, onConfirm, grandTotal, tip, coupon, couponDiscount };\n\n  useEffect(() => {\n    if (!open || !enzonaIntent || ["cancelled", "failed", "expired"].includes(enzonaIntent.status)) return;\n    let active = true;\n    let checking = false;\n    let completedHandled = false;\n    const check = async () => {\n      if (!active || checking || completedHandled) return;\n      checking = true;\n      try {\n        const result = await callbacksRef.current.onEnZonaStatus(enzonaIntent.id);\n        if (!active) return;\n        setEnzonaIntent(current => current ? { ...current, status: result.status, message: result.message } : current);\n        if (result.status === "completed" && result.sale_id) {\n          completedHandled = true;\n          setEnzonaBusy(true);\n          await callbacksRef.current.onConfirm(\n            [{ method: "enzona", amount: callbacksRef.current.grandTotal, reference: `ENZONA:${enzonaIntent.transaction_uuid}` }],\n            0, callbacksRef.current.tip,\n            callbacksRef.current.couponDiscount > 0 ? callbacksRef.current.coupon.trim().toUpperCase() : undefined,\n            callbacksRef.current.couponDiscount, result.sale_id\n          );\n        }\n      } catch (error: any) {\n        if (active) setEnzonaIntent(current => current ? { ...current, message: error?.message ?? "No se pudo consultar el estado; se reintentará." } : current);\n      } finally { checking = false; }\n    };\n    void check();\n    const timer = window.setInterval(check, 2500);\n    return () => { active = false; window.clearInterval(timer); };\n  }, [open, enzonaIntent?.id, enzonaIntent?.status]);\n\n  const handleTipPercent = (p: number) => setTip(Math.round(discountedTotal * p));
+  callbacksRef.current = { onEnZonaStatus, onEnZonaCancel, onConfirm, grandTotal, tip, coupon, couponDiscount };
+
+  useEffect(() => {
+    if (!open || !enzonaIntent || ["cancelled", "failed", "expired"].includes(enzonaIntent.status)) return;
+    let active = true;
+    let checking = false;
+    let completedHandled = false;
+    const check = async () => {
+      if (!active || checking || completedHandled) return;
+      checking = true;
+      try {
+        const result = await callbacksRef.current.onEnZonaStatus(enzonaIntent.id);
+        if (!active) return;
+        setEnzonaIntent(current => current ? { ...current, status: result.status, message: result.message } : current);
+        if (result.status === "completed" && result.sale_id) {
+          completedHandled = true;
+          setEnzonaBusy(true);
+          await callbacksRef.current.onConfirm(
+            [{ method: "enzona", amount: callbacksRef.current.grandTotal, reference: `ENZONA:${enzonaIntent.transaction_uuid}` }],
+            0, callbacksRef.current.tip,
+            callbacksRef.current.couponDiscount > 0 ? callbacksRef.current.coupon.trim().toUpperCase() : undefined,
+            callbacksRef.current.couponDiscount, result.sale_id
+          );
+        }
+      } catch (error: any) {
+        if (active) setEnzonaIntent(current => current ? { ...current, message: error?.message ?? "No se pudo consultar el estado; se reintentará." } : current);
+      } finally { checking = false; }
+    };
+    void check();
+    const timer = window.setInterval(check, 2500);
+    return () => { active = false; window.clearInterval(timer); };
+  }, [open, enzonaIntent?.id, enzonaIntent?.status]);
+
+  const handleTipPercent = (p: number) => setTip(Math.round(discountedTotal * p));
 
   const toggleMixed = (enabled: boolean) => {
     setMixed(enabled);
