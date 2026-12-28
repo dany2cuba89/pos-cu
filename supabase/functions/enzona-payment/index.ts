@@ -1,0 +1,439 @@
+import "jsr:@supabase/functions-js/edge-runtime.d.ts";
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+
+const cors = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+  "Access-Control-Allow-Methods": "POST, OPTIONS",
+};
+const json = (body: unknown, status = 200) =>
+  new Response(JSON.stringify(body), { status, headers: { ...cors, "Content-Type": "application/json" } });
+
+type Intent = {
+  id: string;
+  tenant_id: string;
+  branch_id: string;
+  initiated_by: string;
+  merchant_op_id: string;
+  transaction_uuid: string | null;
+  amount: number;
+  status: string;
+  confirmation_url: string | null;
+  expires_at: string;
+  sale_id: string | null;
+  checkout_payload: Record<string, unknown>;
+};
+
+const safeProviderData = (value: any) => ({
+  transaction_uuid: value?.transaction_uuid ?? value?.transactionUUID ?? null,
+  status: value?.status ?? null,
+  status_code: value?.status_code ?? value?.statusCode ?? null,
+  status_denom: value?.status_denom ?? value?.statusDenom ?? null,
+  amount_total: value?.amount?.total ?? value?.amount_total ?? value?.price_total ?? null,
+  updated_at: value?.updated_at ?? value?.transaction_updated_at ?? null,
+});
+
+async function readJson(response: Response) {
+  return await response.json().catch(() => ({}));
+}
+
+function isConfirmed(payment: any) {
+  const code = Number(payment?.status_code ?? payment?.statusCode ?? payment?.code);
+  const label = String(payment?.status_denom ?? payment?.statusDenom ?? payment?.status ?? "").toLowerCase();
+  return code === 1116 || label.includes("confirmad") || label === "confirmed";
+}
+function isFailed(payment: any) {
+  const code = Number(payment?.status_code ?? payment?.statusCode ?? payment?.code);
+  const label = String(payment?.status_denom ?? payment?.statusDenom ?? payment?.status ?? "").toLowerCase();
+  return code === 1112 || /rechaz|fall|cancel|error|deneg/.test(label);
+}
+function isProviderCompleted(payment: any) {
+  const label = String(payment?.status_denom ?? payment?.statusDenom ?? payment?.status ?? "").toLowerCase();
+  return /complet|procesad|pagad/.test(label);
+}
+
+Deno.serve(async (req) => {
+  if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
+  if (req.method !== "POST") return json({ error: "Method not allowed" }, 405);
+
+  const url = Deno.env.get("SUPABASE_URL")!;
+  const anon = Deno.env.get("SUPABASE_ANON_KEY")!;
+  const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+  const authorization = req.headers.get("Authorization");
+  const clientInfo = req.headers.get("x-client-info") ?? "";
+  if (!authorization) return json({ error: "No autorizado" }, 401);
+
+  const admin = createClient(url, serviceKey);
+  const sessionToken = clientInfo.match(/pos-session=([A-Za-z0-9_-]{40,})/)?.[1];
+  let userId: string | null = null;
+
+  if (sessionToken) {
+    const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(sessionToken));
+    const tokenHash = Array.from(new Uint8Array(digest)).map((b) => b.toString(16).padStart(2, "0")).join("");
+    const { data: session } = await admin.from("app_sessions")
+      .select("app_user_id").eq("token_hash", tokenHash)
+      .gt("expires_at", new Date().toISOString()).maybeSingle();
+    if (session?.app_user_id) {
+      const { data: employee } = await admin.from("app_users")
+        .select("id").eq("id", session.app_user_id).eq("status", "active").maybeSingle();
+      userId = employee?.id ?? null;
+    }
+  } else {
+    const userClient = createClient(url, anon, { global: { headers: { Authorization: authorization } } });
+    const { data } = await userClient.auth.getUser();
+    userId = data.user?.id ?? null;
+  }
+  if (!userId) return json({ error: "Sesión inválida o vencida" }, 401);
+
+  // Forward the opaque BARYKA employee session to PostgREST. current_app_user_id()
+  // validates its hash and expiry; the service key alone is never treated as the actor.
+  const actorDb = createClient(url, serviceKey, {
+    global: { headers: { "x-client-info": clientInfo } },
+  });
+
+  try {
+    const body = await req.json();
+    const action = String(body.action ?? "");
+    const tenantId = String(body.tenant_id ?? "");
+    const branchId = String(body.branch_id ?? "");
+    if (!tenantId) return json({ error: "Falta tenant_id" }, 400);
+
+    const [{ data: tenantRoles }, { data: globalRole }] = await Promise.all([
+      admin.from("user_roles").select("role, branch_id")
+        .eq("tenant_id", tenantId).eq("user_id", userId),
+      admin.from("user_roles").select("id")
+        .eq("user_id", userId).eq("role", "super_admin").limit(1).maybeSingle(),
+    ]);
+    const roles = tenantRoles ?? [];
+    const isSuperAdmin = !!globalRole;
+    const allowedRoles = ["owner", "admin", "manager", "cashier", "waiter"];
+    const branchAllowed = isSuperAdmin || roles.some((r: any) =>
+      allowedRoles.includes(r.role) && (!r.branch_id || r.branch_id === branchId)
+    );
+
+    if (action === "availability") {
+      if (!branchId || !branchAllowed) return json({ enabled: false }, 200);
+      const { data: config, error } = await admin.from("enzona_configurations")
+        .select("enabled").eq("tenant_id", tenantId).maybeSingle();
+      if (error) return json({ enabled: false, unavailable: true }, 200);
+      return json({ configured: !!config, enabled: config?.enabled === true });
+    }
+
+    if (!branchId || !branchAllowed) return json({ error: "No tienes acceso a esta sucursal" }, 403);
+
+    const { data: branch } = await admin.from("branches")
+      .select("id, tenant_id").eq("id", branchId).eq("tenant_id", tenantId).maybeSingle();
+    if (!branch) return json({ error: "Sucursal no válida para esta empresa" }, 403);
+
+    const { data: credentials, error: credentialError } = await admin.rpc("get_enzona_credentials", { _tenant_id: tenantId });
+    if (credentialError || !credentials?.length) return json({ error: "EnZona no está configurado para esta empresa" }, 409);
+    const config = credentials[0];
+    if (config.enabled !== true && action !== "availability") {
+      return json({ error: "EnZona está desactivado para esta empresa" }, 409);
+    }
+
+    const apiRoot = config.environment === "production"
+      ? "https://api.enzona.net"
+      : "https://apisandbox.enzona.net";
+    const apiBase = `${apiRoot}/payment/v1.0.0`;
+
+    const tokenResponse = await fetch(`${apiRoot}/token`, {
+      method: "POST",
+      headers: {
+        Authorization: `Basic ${btoa(`${config.consumer_key}:${config.consumer_secret}`)}`,
+        "Content-Type": "application/x-www-form-urlencoded",
+      },
+      body: new URLSearchParams({ grant_type: "client_credentials", scope: config.api_scope }),
+      signal: AbortSignal.timeout(20000),
+    });
+    const tokenData = await readJson(tokenResponse);
+    if (!tokenResponse.ok || !tokenData.access_token) {
+      return json({ error: "No se pudo autenticar con EnZona. Revisa las credenciales y el scope.", provider_status: tokenResponse.status }, 502);
+    }
+    const token = String(tokenData.access_token);
+    const providerRequest = async (path: string, method = "GET", payload?: unknown) => {
+      const response = await fetch(`${apiBase}${path}`, {
+        method,
+        headers: {
+          Authorization: `Bearer ${token}`,
+          Accept: "application/json",
+          ...(payload ? { "Content-Type": "application/json" } : {}),
+        },
+        ...(payload ? { body: JSON.stringify(payload) } : {}),
+        signal: AbortSignal.timeout(25000),
+      });
+      const data = await readJson(response);
+      return { response, data };
+    };
+
+    if (action === "create") {
+      const checkout = body.checkout ?? {};
+      const items = Array.isArray(checkout.items) ? checkout.items : [];
+      if (items.length === 0 || items.length > 100) return json({ error: "El ticket no contiene artículos válidos" }, 400);
+      const channel = String(checkout.channel ?? "pos");
+      if (!["pos", "tables"].includes(channel)) return json({ error: "Este método de pago solo está disponible para ventas presenciales" }, 400);
+
+      const { data: tenant } = await admin.from("tenants")
+        .select("domain, dev_mode").eq("id", tenantId).maybeSingle();
+      if (["pos", "tables"].includes(channel) && !tenant?.dev_mode) {
+        const { data: openCash } = await admin.from("cash_sessions")
+          .select("id").eq("tenant_id", tenantId).eq("branch_id", branchId)
+          .eq("status", "open").order("opened_at", { ascending: false }).limit(1).maybeSingle();
+        if (!openCash) return json({ error: "Debes abrir la caja de esta sucursal antes de cobrar" }, 409);
+      }
+
+      const productIds = [...new Set(items.map((item: any) => String(item.product_id ?? "")))].filter(Boolean);
+      const { data: products, error: productError } = await admin.from("products")
+        .select("id, name, product_type, tax_rate, status")
+        .eq("tenant_id", tenantId).in("id", productIds);
+      if (productError || products?.length !== productIds.length) {
+        return json({ error: "Uno o más productos ya no pertenecen a esta empresa" }, 409);
+      }
+      const productMap = new Map((products ?? []).map((p: any) => [p.id, p]));
+      let subtotal = 0;
+      let taxTotal = 0;
+      const providerItems: any[] = [];
+      const normalizedItems = items.map((item: any) => {
+        const product = productMap.get(String(item.product_id));
+        const quantity = Number(item.quantity);
+        const unitPrice = Number(item.unit_price);
+        const lineDiscount = Number(item.discount ?? 0);
+        const taxRate = Number(item.tax_rate ?? product.tax_rate ?? 0);
+        if (!Number.isFinite(quantity) || quantity <= 0 || !Number.isFinite(unitPrice) || unitPrice < 0 ||
+            !Number.isFinite(lineDiscount) || lineDiscount < 0 || !Number.isFinite(taxRate) || taxRate < 0) {
+          throw new Error("El ticket contiene cantidades o importes inválidos");
+        }
+        const lineSubtotal = Math.max(0, quantity * unitPrice - lineDiscount);
+        const lineTax = lineSubtotal * taxRate / 100;
+        subtotal += lineSubtotal;
+        taxTotal += lineTax;
+        providerItems.push({
+          name: product.name,
+          description: product.name,
+          quantity,
+          price: unitPrice,
+          tax: taxRate,
+        });
+        return {
+          product_id: product.id,
+          quantity,
+          unit_price: unitPrice,
+          tax_rate: taxRate,
+          discount: lineDiscount,
+          modifiers: Array.isArray(item.modifiers) ? item.modifiers : [],
+        };
+      });
+
+      const couponCode = String(checkout.coupon_code ?? "").trim().toUpperCase() || null;
+      let discountTotal = Math.max(0, Number(checkout.discount_total ?? 0));
+      if (!Number.isFinite(discountTotal)) return json({ error: "Descuento inválido" }, 400);
+      if (couponCode) {
+        const { data: coupon } = await admin.from("discount_codes")
+          .select("id, discount_type, discount_value, starts_at, expires_at, max_uses, current_uses, is_active")
+          .eq("tenant_id", tenantId).eq("code", couponCode).eq("is_active", true).maybeSingle();
+        const now = Date.now();
+        if (!coupon || new Date(coupon.starts_at).getTime() > now ||
+            (coupon.expires_at && new Date(coupon.expires_at).getTime() < now) ||
+            (coupon.max_uses != null && Number(coupon.current_uses) >= Number(coupon.max_uses))) {
+          return json({ error: "El cupón ya no es válido. Actualiza el ticket antes de cobrar." }, 409);
+        }
+        discountTotal = coupon.discount_type === "percentage"
+          ? Math.round((subtotal + taxTotal) * Number(coupon.discount_value) / 100 * 100) / 100
+          : Number(coupon.discount_value);
+      }
+      discountTotal = Math.min(Math.max(discountTotal, 0), subtotal + taxTotal);
+      const tip = Math.max(0, Number(checkout.tip_amount ?? 0));
+      const amount = Math.round((subtotal + taxTotal - discountTotal + tip) * 100) / 100;
+      if (!Number.isFinite(amount) || amount <= 0) return json({ error: "El importe EnZona debe ser mayor que cero" }, 400);
+
+      const idempotencyKey = String(body.idempotency_key ?? "");
+      if (!/^[A-Za-z0-9_-]{12,80}$/.test(idempotencyKey)) {
+        return json({ error: "Clave idempotente inválida" }, 400);
+      }
+      const { data: existing } = await admin.from("enzona_payment_intents")
+        .select("id, transaction_uuid, amount, status, confirmation_url, expires_at, sale_id")
+        .eq("tenant_id", tenantId).eq("merchant_op_id", idempotencyKey).maybeSingle();
+      if (existing) return json({ intent: existing, reused: true });
+
+      const intentId = crypto.randomUUID();
+      const merchantOpId = String(Math.floor(Date.now() * 1000 + Math.random() * 1000));
+      const host = tenant?.domain
+        ? (String(tenant.domain).startsWith("http") ? String(tenant.domain) : `https://${tenant.domain}`)
+        : "https://greys.onrender.com";
+      const returnUrl = `${host}/pos?enzona=return&intent=${intentId}`;
+      const cancelUrl = `${host}/pos?enzona=cancel&intent=${intentId}`;
+      const checkoutPayload = {
+        items: normalizedItems,
+        discount_total: discountTotal,
+        notes: null,
+        customer_id: checkout.customer_id ?? null,
+        channel,
+        tip_amount: tip,
+        coupon_code: couponCode,
+      };
+      const { error: insertError } = await admin.from("enzona_payment_intents").insert({
+        id: intentId,
+        tenant_id: tenantId,
+        branch_id: branchId,
+        initiated_by: userId,
+        merchant_op_id: idempotencyKey,
+        amount,
+        currency: "CUP",
+        status: "creating",
+        return_url: returnUrl,
+        cancel_url: cancelUrl,
+        expires_at: new Date(Date.now() + 20 * 60 * 1000).toISOString(),
+        checkout_payload: checkoutPayload,
+        checkout_client_mutation_id: intentId,
+        request_payload: { channel, item_count: normalizedItems.length },
+      });
+      if (insertError) {
+        if (insertError.code === "23505") {
+          const { data: duplicate } = await admin.from("enzona_payment_intents")
+            .select("id, transaction_uuid, amount, status, confirmation_url, expires_at, sale_id")
+            .eq("tenant_id", tenantId).eq("merchant_op_id", idempotencyKey).maybeSingle();
+          if (duplicate) return json({ intent: duplicate, reused: true });
+        }
+        return json({ error: "No se pudo reservar el intento de pago" }, 500);
+      }
+
+      const paymentPayload = {
+        merchant_uuid: config.merchant_uuid,
+        merchant_op_id: Number(merchantOpId),
+        currency: "CUP",
+        amount: {
+          total: amount,
+          details: { shipping: 0, tax: taxTotal, discount: discountTotal, tip },
+        },
+        items: providerItems,
+        description: `Venta BARYKA · ${branchId.slice(0, 8)}`,
+        return_url: returnUrl,
+        cancel_url: cancelUrl,
+      };
+      const { response: createResponse, data: created } = await providerRequest("/payments", "POST", paymentPayload);
+      const transactionUuid = created?.transaction_uuid ?? created?.transactionUUID ?? created?.transaction?.transaction_uuid;
+      const links = Array.isArray(created?.links) ? created.links : [];
+      const confirmationUrl = created?.confirmation_url ?? created?.confirmationUrl ?? created?.link_confirm ??
+        links.find((link: any) => String(link.rel ?? "").toLowerCase() === "confirm")?.href;
+      if (!createResponse.ok || !transactionUuid || !confirmationUrl) {
+        await admin.from("enzona_payment_intents").update({
+          status: "reconciliation_required",
+          provider_response: { http_status: createResponse.status, response: safeProviderData(created) },
+          updated_at: new Date().toISOString(),
+        }).eq("id", intentId);
+        return json({ error: "EnZona no devolvió una solicitud de pago verificable. No vuelvas a iniciar otro cobro; consulta el estado de esta operación.", intent_id: intentId }, 502);
+      }
+
+      const { error: updateError } = await admin.from("enzona_payment_intents").update({
+        transaction_uuid: String(transactionUuid),
+        confirmation_url: String(confirmationUrl),
+        status: "pending",
+        provider_response: safeProviderData(created),
+        updated_at: new Date().toISOString(),
+      }).eq("id", intentId);
+      if (updateError) {
+        return json({ error: "EnZona creó la solicitud, pero BARYKA no pudo guardar la referencia. Conserva este intento y contacta al administrador.", intent_id: intentId }, 500);
+      }
+      return json({
+        intent: {
+          id: intentId,
+          transaction_uuid: String(transactionUuid),
+          amount,
+          status: "pending",
+          confirmation_url: String(confirmationUrl),
+          expires_at: new Date(Date.now() + 20 * 60 * 1000).toISOString(),
+        },
+      });
+    }
+
+    const intentId = String(body.intent_id ?? "");
+    if (!intentId) return json({ error: "Falta intent_id" }, 400);
+    const { data: intent, error: intentError } = await admin.from("enzona_payment_intents")
+      .select("*").eq("id", intentId).eq("tenant_id", tenantId).eq("branch_id", branchId).maybeSingle();
+    if (intentError || !intent) return json({ error: "Intento de pago no encontrado" }, 404);
+    if (intent.initiated_by !== userId && !isSuperAdmin && !roles.some((r: any) => r.role === "owner" && (!r.branch_id || r.branch_id === branchId))) {
+      return json({ error: "No tienes permiso para consultar este cobro" }, 403);
+    }
+
+    if (action === "cancel") {
+      if (intent.status === "cancelled") return json({ status: "cancelled", intent_id: intentId });
+      if (intent.status !== "pending" || !intent.transaction_uuid) {
+        return json({ error: "Solo se pueden cancelar pagos pendientes" }, 409);
+      }
+      const { response, data } = await providerRequest(`/payments/${encodeURIComponent(intent.transaction_uuid)}/cancel`, "POST", {});
+      if (!response.ok) return json({ error: "EnZona no confirmó la cancelación. Consulta el estado antes de volver a cobrar." }, 409);
+      await admin.from("enzona_payment_intents").update({
+        status: "cancelled", provider_response: safeProviderData(data), updated_at: new Date().toISOString(),
+      }).eq("id", intentId);
+      return json({ status: "cancelled", intent_id: intentId });
+    }
+
+    if (action !== "status") return json({ error: "Acción no soportada" }, 400);
+    if (intent.status === "completed") return json({ status: "completed", sale_id: intent.sale_id, intent_id: intentId });
+    if (["cancelled", "failed", "expired"].includes(intent.status)) return json({ status: intent.status, intent_id: intentId });
+
+    if (intent.status === "creating" || !intent.transaction_uuid) {
+      return json({ status: "processing", intent_id: intentId, retry_after_ms: 2500 });
+    }
+
+    const { response: statusResponse, data: providerStatus } =
+      await providerRequest(`/payments/${encodeURIComponent(intent.transaction_uuid)}`);
+    if (!statusResponse.ok) {
+      return json({ status: intent.status, intent_id: intentId, message: "No se pudo consultar EnZona; se reintentará sin crear otro cobro." }, 200);
+    }
+
+    if (isFailed(providerStatus)) {
+      const failedStatus = /cancel/.test(String(providerStatus?.status_denom ?? providerStatus?.status ?? "").toLowerCase()) ? "cancelled" : "failed";
+      await admin.from("enzona_payment_intents").update({
+        status: failedStatus, provider_response: safeProviderData(providerStatus), updated_at: new Date().toISOString(),
+      }).eq("id", intentId);
+      return json({ status: failedStatus, intent_id: intentId });
+    }
+
+    let providerCompleted = isProviderCompleted(providerStatus);
+    if (!providerCompleted && isConfirmed(providerStatus)) {
+      await admin.from("enzona_payment_intents").update({
+        status: "confirmed", provider_response: safeProviderData(providerStatus), updated_at: new Date().toISOString(),
+      }).eq("id", intentId);
+      const { response: completeResponse, data: completeData } =
+        await providerRequest(`/payments/${encodeURIComponent(intent.transaction_uuid)}/complete`, "POST", {});
+      if (!completeResponse.ok) {
+        return json({ status: "confirmed", intent_id: intentId, message: "EnZona confirmó la autorización; se reintentará completar el pago." }, 200);
+      }
+      const returnedUuid = completeData?.transaction_uuid ?? completeData?.transactionUUID;
+      if (returnedUuid && String(returnedUuid) !== String(intent.transaction_uuid)) {
+        return json({ status: "reconciliation_required", intent_id: intentId, message: "La respuesta de EnZona no coincide con la transacción original." }, 409);
+      }
+      providerCompleted = true;
+      await admin.from("enzona_payment_intents").update({
+        status: "provider_completed", provider_response: safeProviderData(completeData), updated_at: new Date().toISOString(),
+      }).eq("id", intentId);
+    }
+
+    if (!providerCompleted) {
+      await admin.from("enzona_payment_intents").update({
+        provider_response: safeProviderData(providerStatus), updated_at: new Date().toISOString(),
+      }).eq("id", intentId);
+      if (new Date(intent.expires_at).getTime() < Date.now()) {
+        return json({ status: "expired", intent_id: intentId, message: "El intento venció; consulta el estado remoto antes de crear otro." });
+      }
+      return json({ status: "pending", intent_id: intentId });
+    }
+
+    const { data: saleId, error: finalizeError } = await actorDb.rpc("finalize_enzona_payment_sale", { _intent_id: intentId });
+    if (finalizeError || !saleId) {
+      await admin.from("enzona_payment_intents").update({
+        status: "reconciliation_required",
+        updated_at: new Date().toISOString(),
+      }).eq("id", intentId);
+      return json({
+        status: "reconciliation_required",
+        intent_id: intentId,
+        message: "EnZona completó el pago. BARYKA está intentando recuperar el registro de la venta; no vuelvas a cobrar al cliente.",
+      }, 200);
+    }
+    return json({ status: "completed", intent_id: intentId, sale_id: saleId });
+  } catch (error) {
+    return json({ error: error instanceof Error ? error.message : "Error interno procesando EnZona" }, 500);
+  }
+});
