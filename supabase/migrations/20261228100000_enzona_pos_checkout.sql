@@ -4,7 +4,8 @@ ALTER TYPE public.payment_method ADD VALUE IF NOT EXISTS 'enzona';
 ALTER TABLE public.enzona_payment_intents
   ADD COLUMN IF NOT EXISTS checkout_payload jsonb NOT NULL DEFAULT '{}'::jsonb,
   ADD COLUMN IF NOT EXISTS checkout_client_mutation_id text,
-  ADD COLUMN IF NOT EXISTS idempotency_key text;
+  ADD COLUMN IF NOT EXISTS idempotency_key text,
+  ADD COLUMN IF NOT EXISTS cash_session_id uuid REFERENCES public.cash_sessions(id);
 
 ALTER TABLE public.enzona_payment_intents
   DROP CONSTRAINT IF EXISTS enzona_payment_intents_status_check;
@@ -66,6 +67,7 @@ DECLARE
   v_intent public.enzona_payment_intents%ROWTYPE;
   v_user_id uuid := public.current_app_user_id();
   v_sale_id uuid;
+  v_sale_session_id uuid;
   v_payload jsonb;
 BEGIN
   IF v_user_id IS NULL THEN
@@ -104,6 +106,13 @@ BEGIN
     RAISE EXCEPTION 'El intento no contiene los artículos de la venta';
   END IF;
 
+  IF v_intent.cash_session_id IS NOT NULL AND NOT EXISTS (
+    SELECT 1 FROM public.cash_sessions
+     WHERE id = v_intent.cash_session_id AND status = 'open'
+  ) THEN
+    RAISE EXCEPTION 'La caja donde se inició el cobro ya no está abierta';
+  END IF;
+
   UPDATE public.enzona_payment_intents
      SET status = 'completing', updated_at = now()
    WHERE id = _intent_id;
@@ -125,6 +134,14 @@ BEGIN
     NULLIF(v_payload->>'coupon_code', ''),
     v_intent.id::text
   );
+
+  SELECT session_id INTO v_sale_session_id
+    FROM public.sales
+   WHERE id = v_sale_id;
+
+  IF v_sale_session_id IS DISTINCT FROM v_intent.cash_session_id THEN
+    RAISE EXCEPTION 'La caja de la venta no coincide con la caja donde se inició el pago';
+  END IF;
 
   UPDATE public.enzona_payment_intents
      SET status = 'completed',
