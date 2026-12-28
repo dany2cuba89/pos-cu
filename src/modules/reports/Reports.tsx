@@ -196,7 +196,7 @@ export default function Reports() {
       const [sales, items, payments, returns, sessions, stocks, movements, expenses, employees, audit] = await Promise.all([
         inBranches("sales", "id,tenant_id,branch_id,session_id,user_id,ticket_number,subtotal,tax_total,discount_total,total,tip_amount,status,channel,created_at,branches(name)", "created_at"),
         fetchAll((a,b) => (supabase.from("sale_items") as any).select("id,sale_id,product_id,product_name,quantity,unit_price,discount,line_total,tax_rate,products(name,sku,categories(name)),sales!inner(branch_id,created_at,status)").in("sales.branch_id", branchIds).gte("sales.created_at", from).lt("sales.created_at", to).order("created_at").order("id").range(a,b)),
-        fetchAll((a,b) => (supabase.from("payments") as any).select("id,sale_id,method,amount,reference,created_at,sales!inner(branch_id,created_at,status,ticket_number)").in("sales.branch_id", branchIds).gte("sales.created_at", from).lt("sales.created_at", to).order("created_at").range(a,b)),
+        fetchAll((a,b) => (supabase.from("payments") as any).select("id,sale_id,method,amount,reference,created_at,sales!inner(branch_id,created_at,status,ticket_number)").in("sales.branch_id", branchIds).gte("sales.created_at", from).lt("sales.created_at", to).order("created_at").order("id").range(a,b)),
         inBranches("sale_returns", "id,branch_id,original_sale_id,reason,amount,refund_method,status,user_id,supervisor_user_id,created_at", "created_at"),
         fetchAll((a,b) => (supabase.from("cash_sessions") as any).select("id,branch_id,register_id,user_id,status,opening_amount,closing_amount,expected_amount,counted_cash,counted_card,counted_transfer,counted_qr,difference,total_cash,total_card,total_transfer,total_qr,total_enzona,counted_enzona,total_in,total_out,opened_at,closed_at,notes").in("branch_id", branchIds).lt("opened_at", to).or("closed_at.is.null,closed_at.gte." + from).order("opened_at").order("id").range(a,b)),
         fetchAll((a,b) => (supabase.from("inventory_stocks") as any).select("id,branch_id,product_id,quantity,inventory_center_id,products(name,sku,cost,price,min_stock,status,unit_code),inventory_centers(name)").in("branch_id", branchIds).order("branch_id").order("inventory_center_id").order("product_id").range(a,b)),
@@ -213,7 +213,7 @@ export default function Reports() {
         fetchAll((a,b) => (supabase.from("inventory_transfers") as any).select("id,from_branch_id,to_branch_id,product_id,quantity,reason,user_id,created_at,products(name,sku)").in("to_branch_id", branchIds).gte("created_at", from).lt("created_at", to).range(a,b)),
       ]);
       const cashIds = sessions.map((s: Row) => s.id);
-      const cashMovements = cashIds.length ? await fetchAll((a,b) => (supabase.from("cash_movements") as any).select("id,session_id,user_id,type,amount,reason,created_at").in("session_id", cashIds).gte("created_at", from).lt("created_at", to).order("created_at").range(a,b)) : [];
+      const cashMovements = cashIds.length ? await fetchAll((a,b) => (supabase.from("cash_movements") as any).select("id,session_id,user_id,type,amount,reason,created_at").in("session_id", cashIds).gte("created_at", from).lt("created_at", to).order("created_at").order("id").range(a,b)) : [];
       const transferMap = new Map([...outTransfers, ...inTransfers].map((t: Row) => [t.id, t]));
       return { sales, previousSales, items, payments, returns, sessions, cashMovements, stocks, movements, transfers: [...transferMap.values()], expenses, employees, audit, branches: accessibleBranches };
     },
