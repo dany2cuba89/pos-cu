@@ -43,9 +43,10 @@ alter table public.enzona_configurations enable row level security;
 alter table public.enzona_payment_intents enable row level security;
 
 drop policy if exists "tenant admins read enzona config" on public.enzona_configurations;
-create policy "tenant admins read enzona config"
+drop policy if exists "tenant owner reads enzona config" on public.enzona_configurations;
+create policy "tenant owner reads enzona config"
 on public.enzona_configurations for select to authenticated
-using (public.has_branch_role(public.current_app_user_id(), tenant_id, null, array['owner','admin']::public.app_role[]));
+using (public.has_branch_role(public.current_app_user_id(), tenant_id, null, array['owner']::public.app_role[]));
 
 drop policy if exists "tenant users read own enzona intents" on public.enzona_payment_intents;
 create policy "tenant users read own enzona intents"
