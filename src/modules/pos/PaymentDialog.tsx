@@ -124,7 +124,10 @@ export function PaymentDialog({ open, onOpenChange, total, tenantId, branchId, s
         const result = await callbacksRef.current.onEnZonaStatus(pendingIntentId);
         if (!active) return;
         const recovered = result.intent;
-        if (recovered) setEnzonaIntent(recovered);
+        setEnzonaIntent(recovered ?? {
+          id: pendingIntentId, transaction_uuid: "", confirmation_url: null,
+          status: result.status || "processing", amount: 0, message: result.message,
+        });
         if (result.status === "completed" && result.sale_id && recovered) {
           setEnzonaBusy(true);
           try {
@@ -162,7 +165,7 @@ export function PaymentDialog({ open, onOpenChange, total, tenantId, branchId, s
       try {
         const result = await callbacksRef.current.onEnZonaStatus(enzonaIntent.id);
         if (!active) return;
-        setEnzonaIntent(current => current ? { ...current, status: result.status, message: result.message } : current);
+        setEnzonaIntent(current => current ? { ...current, ...(result.intent ?? {}), status: result.status, message: result.message } : current);
         if (result.status === "completed" && result.sale_id) {
           completedHandled = true;
           setEnzonaBusy(true);
