@@ -42,6 +42,11 @@ export default function POS() {
   const [activeCat, setActiveCat] = useState<string | "all">("all");
   const [search, setSearch] = useState("");
   const [paymentOpen, setPaymentOpen] = useState(false);
+  useEffect(() => {
+    if (!tenantId || !branchId) return;
+    const pendingKey = `baryka:enzona:pending:${tenantId}:${branchId}`;
+    if (localStorage.getItem(pendingKey)) setPaymentOpen(true);
+  }, [tenantId, branchId]);
   const [submitting, setSubmitting] = useState(false);
   const [channel, setChannel] = useState<SalesChannel>("pos");
 
