@@ -179,7 +179,7 @@ Deno.serve(async (req) => {
       if (!["pos", "tables"].includes(channel)) return json({ error: "Este método de pago solo está disponible para ventas presenciales" }, 400);
 
       const { data: tenant } = await admin.from("tenants")
-        .select("domain, dev_mode").eq("id", tenantId).maybeSingle();
+        .select("domain, dev_mode, allow_negative_stock").eq("id", tenantId).maybeSingle();
       if (["pos", "tables"].includes(channel) && !tenant?.dev_mode) {
         const { data: openCash } = await admin.from("cash_sessions")
           .select("id").eq("tenant_id", tenantId).eq("branch_id", branchId)
@@ -202,7 +202,7 @@ Deno.serve(async (req) => {
       // Check current available stock before asking the customer to pay. This is
       // a preflight only (not a hold); checkout_sale performs the authoritative
       // inventory movement after EnZona confirms payment.
-      if (!tenant?.dev_mode) {
+      if (!tenant?.allow_negative_stock) {
         const requiredStock = new Map<string, number>();
         const compositeLines = normalizedCompositeLines(items, productMap);
         for (const item of items) {
@@ -227,10 +227,16 @@ Deno.serve(async (req) => {
         }
         const stockIds = [...requiredStock.keys()];
         if (stockIds.length) {
-          const [{ data: stockRows }, { data: reservedRows }] = await Promise.all([
+          const [
+            { data: stockRows, error: stockError },
+            { data: reservedRows, error: reservationError },
+          ] = await Promise.all([
             admin.from("inventory_stocks").select("product_id, quantity").eq("branch_id", branchId).in("product_id", stockIds),
             admin.from("qr_inventory_reservations").select("product_id, quantity").eq("branch_id", branchId).is("released_at", null).in("product_id", stockIds),
           ]);
+          if (stockError || reservationError) {
+            return json({ error: "No se pudo verificar la existencia disponible. No se inició el cobro." }, 503);
+          }
           const stockTotals = new Map<string, number>();
           const reservedTotals = new Map<string, number>();
           for (const row of stockRows ?? []) stockTotals.set(row.product_id, (stockTotals.get(row.product_id) ?? 0) + Number(row.quantity ?? 0));
