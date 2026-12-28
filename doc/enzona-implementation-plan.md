@@ -1,10 +1,10 @@
 # Plan de implementación de EnZona en BARYKA
 
-**Estado:** en desarrollo  
+**Estado:** implementación del checkout POS desarrollada en rama; pendiente CI, migración/despliegue y pruebas con credenciales EnZona  
 **Rama de trabajo:** feat/enzona-pos-checkout  
 **Alcance:** completar el cobro EnZona desde el POS sin registrar ventas antes de la confirmación del proveedor.
 
-## 1. Objetivo
+## Estado de esta entrega\n\nImplementado en la rama de trabajo: método EnZona en el diálogo POS, QR de confirmación, consulta periódica del estado, cancelación, Edge Function de pagos, persistencia idempotente, finalización transaccional reutilizando checkout_sale, método de pago diferenciable y clasificación en reportes. La migración añade el método enzona y conserva los totales de caja dentro del agregado existente QR / Billetera.\n\nNo está activado en producción: la migración de configuración original y la migración POS aún no se han aplicado; las Edge Functions aún no están desplegadas. No hay credenciales sandbox disponibles para probar el contrato de EnZona.\n\n## 1. Objetivo
 
 Integrar EnZona como proveedor de pagos de BARYKA. La configuración pertenece a la empresa (tenant), no a una sucursal. Todas las sucursales comparten la cuenta comercial, pero cada operación conserva su sucursal, caja, cajero y venta de origen.
 
@@ -97,8 +97,8 @@ Las transiciones se validan en servidor y no se permiten retrocesos de estado.
 ## 6. Reservas, stock y concurrencia
 
 - Una intención pendiente no produce venta ni consume inventario.
-- Antes de implementar reservas temporales, verificar las reglas actuales de inventario y reservas QR.
-- Si se decide reservar stock durante checkout, usar tabla y RPC atómica con expiración y liberación segura; nunca modificar cantidades directamente desde frontend.
+- El primer checkout realiza una comprobación previa de existencias y descuenta las reservas QR activas. Esta comprobación no bloquea stock durante los minutos que el cliente permanece en EnZona.
+- La salida definitiva vuelve a validar existencias mediante checkout_sale. Si el stock cambia mientras el pago está pendiente y la venta no puede registrarse, la intención pasa a reconciliation_required; no se debe volver a cobrar al cliente.\n- Una fase posterior puede incorporar reservas temporales atómicas para reducir esta ventana de concurrencia.
 - La reserva se libera al cancelar/expirar/fallar y se consume exactamente una vez al completar.
 - No duplicar ni interferir con reservas existentes de pedidos QR/mesas.
 
@@ -122,7 +122,7 @@ Las transiciones se validan en servidor y no se permiten retrocesos de estado.
 - Consultar historial remoto y cruzarlo con operaciones BARYKA cuando los scopes lo permitan.
 - No hacer reembolsos automáticos. Las devoluciones se implementarán en fase posterior con permisos y reglas contables explícitas.
 
-## 9. Pruebas y criterios de aceptación
+## 9. Pruebas y criterios de aceptación\n\nLa ejecución de CI y las pruebas de integración con EnZona quedan pendientes de verificar en el PR. No se ha hecho una llamada de cobro real ni sandbox porque todavía no hay credenciales autorizadas.
 
 ### Pruebas técnicas
 
