@@ -185,9 +185,6 @@ export function PaymentDialog({ open, onOpenChange, total, tenantId, branchId, s
     return () => { active = false; window.clearInterval(timer); };
   }, [open, enzonaIntent?.id, enzonaIntent?.status]);
 
-  const activeIntentId = enzonaIntent?.id;
-  const activeIntentStatus = enzonaIntent?.status;
-  const activeIntentTransactionUuid = enzonaIntent?.transaction_uuid;
   const handleTipPercent = (p: number) => setTip(Math.round(discountedTotal * p));
 
   const toggleMixed = (enabled: boolean) => {
