@@ -45,20 +45,87 @@ function downloadCSV(name: string, rows: Row[]) {
   document.body.appendChild(a); a.click(); a.remove();
   URL.revokeObjectURL(url);
 }
-function downloadExcelCompatible(name: string, sheets: { name: string; rows: Row[] }[]) {
-  const esc = (v: any) => String(v ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
-  const sheetHtml = sheets.filter(s => s.rows.length).map(sheet => {
+function downloadXlsx(name: string, sheets: { name: string; rows: Row[] }[]) {
+  const encoder = new TextEncoder();
+  const xml = (value: any) => String(value ?? "").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&apos;");
+  const columnName = (index: number) => {
+    let value = index + 1, result = "";
+    while (value > 0) { const rem = (value - 1) % 26; result = String.fromCharCode(65 + rem) + result; value = Math.floor((value - 1) / 26); }
+    return result;
+  };
+  const crc32 = (bytes: Uint8Array) => {
+    let crc = -1;
+    for (const byte of bytes) {
+      crc ^= byte;
+      for (let bit = 0; bit < 8; bit++) crc = (crc >>> 1) ^ (-(crc & 1) & 0xedb88320);
+    }
+    return (crc ^ -1) >>> 0;
+  };
+  const zipStored = (files: { path: string; body: string }[]) => {
+    const local: Uint8Array[] = [], central: Uint8Array[] = [];
+    let offset = 0;
+    for (const file of files) {
+      const nameBytes = encoder.encode(file.path), body = encoder.encode(file.body), crc = crc32(body);
+      const localHeader = new Uint8Array(30 + nameBytes.length), lv = new DataView(localHeader.buffer);
+      lv.setUint32(0,0x04034b50,true); lv.setUint16(4,20,true); lv.setUint16(6,0x0800,true);
+      lv.setUint16(8,0,true); lv.setUint16(10,0,true); lv.setUint16(12,0,true);
+      lv.setUint32(14,crc,true); lv.setUint32(18,body.length,true); lv.setUint32(22,body.length,true);
+      lv.setUint16(26,nameBytes.length,true); lv.setUint16(28,0,true); localHeader.set(nameBytes,30);
+      local.push(localHeader,body);
+      const centralHeader = new Uint8Array(46 + nameBytes.length), cv = new DataView(centralHeader.buffer);
+      cv.setUint32(0,0x02014b50,true); cv.setUint16(4,20,true); cv.setUint16(6,20,true);
+      cv.setUint16(8,0x0800,true); cv.setUint16(10,0,true); cv.setUint16(12,0,true); cv.setUint16(14,0,true);
+      cv.setUint32(16,crc,true); cv.setUint32(20,body.length,true); cv.setUint32(24,body.length,true);
+      cv.setUint16(28,nameBytes.length,true); cv.setUint16(30,0,true); cv.setUint16(32,0,true);
+      cv.setUint16(34,0,true); cv.setUint16(36,0,true); cv.setUint32(38,0,true); cv.setUint32(42,offset,true);
+      centralHeader.set(nameBytes,46); central.push(centralHeader);
+      offset += localHeader.length + body.length;
+    }
+    const centralSize = central.reduce((a,b)=>a+b.length,0);
+    const end = new Uint8Array(22), ev = new DataView(end.buffer);
+    ev.setUint32(0,0x06054b50,true); ev.setUint16(4,0,true); ev.setUint16(6,0,true);
+    ev.setUint16(8,files.length,true); ev.setUint16(10,files.length,true);
+    ev.setUint32(12,centralSize,true); ev.setUint32(16,offset,true); ev.setUint16(20,0,true);
+    return new Blob([...local,...central,end],{type:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"});
+  };
+  const validSheets = sheets.filter(s => s.rows.length).map(s => ({ name: s.name.slice(0,31), rows: s.rows }));
+  if (!validSheets.length) return toast.info("No hay datos para exportar");
+  const sheetFiles = validSheets.map((sheet, index) => {
     const keys = Object.keys(sheet.rows[0]);
-    return '<table><caption>' + esc(sheet.name) + '</caption><thead><tr>' + keys.map(k => '<th>' + esc(k) + '</th>').join("") + '</tr></thead><tbody>' +
-      sheet.rows.map(row => '<tr>' + keys.map(k => '<td>' + esc(row[k]) + '</td>').join("") + '</tr>').join("") + '</tbody></table>';
-  }).join("");
-  if (!sheetHtml) return toast.info("No hay datos para exportar");
-  const html = '<html><head><meta charset="utf-8"><style>body{font-family:Arial}table{border-collapse:collapse;margin:18px 0}caption{font-size:16px;font-weight:bold;text-align:left;padding:8px}th{background:#17365d;color:white}td,th{border:1px solid #cbd5e1;padding:6px 9px;text-align:left}tr:nth-child(even){background:#f1f5f9}</style></head><body>' + sheetHtml + '</body></html>';
-  const blob = new Blob(["\uFEFF", html], { type: "application/vnd.ms-excel;charset=utf-8;" });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement("a"); a.href = url; a.download = name + ".xls";
-  document.body.appendChild(a); a.click(); a.remove(); URL.revokeObjectURL(url);
+    const rowsXml = [keys, ...sheet.rows.map(row => keys.map(key => row[key]))].map((values, rowIndex) => {
+      const cells = values.map((value, colIndex) => {
+        const ref = columnName(colIndex) + (rowIndex + 1);
+        if (rowIndex === 0) return '<c r="' + ref + '" s="1" t="inlineStr"><is><t>' + xml(value) + '</t></is></c>';
+        if (typeof value === "number" && Number.isFinite(value)) return '<c r="' + ref + '" s="2"><v>' + value + '</v></c>';
+        return '<c r="' + ref + '" t="inlineStr"><is><t xml:space="preserve">' + xml(value) + '</t></is></c>';
+      }).join("");
+      return '<row r="' + (rowIndex + 1) + '">' + cells + '</row>';
+    }).join("");
+    const lastCell = columnName(Math.max(0,keys.length-1)) + (sheet.rows.length+1);
+    const body = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><sheetFormatPr defaultRowHeight="18"/><sheetData>' + rowsXml + '</sheetData><autoFilter ref="A1:' + lastCell + '"/></worksheet>';
+    return { path: "xl/worksheets/sheet" + (index+1) + ".xml", body };
+  });
+  const sheetNames = validSheets.map((s,i) => '<sheet name="' + xml(s.name) + '" sheetId="' + (i+1) + '" r:id="rId' + (i+1) + '"/>').join("");
+  const workbook = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets>' + sheetNames + '</sheets></workbook>';
+  const workbookRels = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' +
+    validSheets.map((s,i) => '<Relationship Id="rId' + (i+1) + '" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet' + (i+1) + '.xml"/>').join("") +
+    '<Relationship Id="rId' + (validSheets.length+1) + '" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>';
+  const contentTypes = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>' +
+    validSheets.map((s,i) => '<Override PartName="/xl/worksheets/sheet' + (i+1) + '.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>').join("") + '</Types>';
+  const styles = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><fonts count="2"><font><sz val="11"/><name val="Aptos"/></font><font><b/><color rgb="FFFFFFFF"/><sz val="11"/><name val="Aptos"/></font></fonts><fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FF17365D"/><bgColor indexed="64"/></patternFill></fill></fills><borders count="2"><border/><border><bottom style="thin"><color rgb="FFCBD5E1"/></bottom></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="3"><xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0"/><xf numFmtId="0" fontId="1" fillId="2" borderId="1" applyFont="1" applyFill="1" xfId="0"/><xf numFmtId="4" fontId="0" fillId="0" borderId="1" applyNumberFormat="1" xfId="0"/></cellXfs></styleSheet>';
+  const rootRels = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>';
+  const files = [
+    {path:"[Content_Types].xml",body:contentTypes},
+    {path:"_rels/.rels",body:rootRels},
+    {path:"xl/workbook.xml",body:workbook},
+    {path:"xl/_rels/workbook.xml.rels",body:workbookRels},
+    {path:"xl/styles.xml",body:styles},
+    ...sheetFiles,
+  ];
+  const blob = zipStored(files), url = URL.createObjectURL(blob), a = document.createElement("a");
+  a.href = url; a.download = name + ".xlsx"; document.body.appendChild(a); a.click(); a.remove(); URL.revokeObjectURL(url);
 }
+
 function Table({ rows, columns, empty = "No hay datos para este período" }: { rows: Row[]; columns: { key: string; label: string; money?: boolean; date?: boolean }[]; empty?: string }) {
   return <div className="overflow-x-auto rounded-xl border border-[var(--hairline)]">
     <table className="w-full text-sm">
@@ -256,7 +323,7 @@ export default function Reports() {
   };
   const exportAll = () => {
     if (!report) return;
-    downloadExcelCompatible("BARYKA_Informe_" + dateFrom + "_a_" + dateTo, Object.entries(exportRows).map(([name, rows]) => ({ name, rows })));
+    downloadXlsx("BARYKA_Informe_" + dateFrom + "_a_" + dateTo, Object.entries(exportRows).map(([name, rows]) => ({ name, rows })));
   };
   const exportCurrent = () => {
     const key: Record<string,string> = { overview:"ventas", sales:"ventas", products:"productos", cash:"caja", inventory:"inventario", operations:"movimientos", audit:"auditoria" };
