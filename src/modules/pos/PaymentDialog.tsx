@@ -54,7 +54,7 @@ export function PaymentDialog({ open, onOpenChange, total, tenantId, branchId, s
   const [coupon, setCoupon] = useState("");
   const [couponDiscount, setCouponDiscount] = useState(0);
   const [validatingCoupon, setValidatingCoupon] = useState(false);
-  const [enzonaIntent, setEnzonaIntent] = useState<{ id: string; transaction_uuid: string; confirmation_url: string | null; status: string; amount: number; message?: string; sale_id?: string } | null>(null);
+  const [enzonaIntent, setEnzonaIntent] = useState<{ id: string; transaction_uuid: string; confirmation_url: string | null; status: string; amount: number; message?: string; sale_id?: string | null } | null>(null);
   const [enzonaBusy, setEnzonaBusy] = useState(false);
   const [enzonaIdempotencyKey, setEnzonaIdempotencyKey] = useState(() => String(Date.now() * 1000 + Math.floor(Math.random() * 1000)));
   const callbacksRef = useRef({ onEnZonaStatus, onEnZonaCancel, onConfirm, grandTotal: 0, tip: 0, coupon: "", couponDiscount: 0 });
