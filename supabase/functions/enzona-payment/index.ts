@@ -189,7 +189,7 @@ Deno.serve(async (req) => {
 
       const productIds = [...new Set(items.map((item: any) => String(item.product_id ?? "")))].filter(Boolean);
       const { data: products, error: productError } = await admin.from("products")
-        .select("id, name, product_type, tax_rate, status")
+        .select("id, name, product_type, tax_rate, status, price")
         .eq("tenant_id", tenantId).in("id", productIds);
       if (productError || products?.length !== productIds.length) {
         return json({ error: "Uno o más productos ya no pertenecen a esta empresa" }, 409);
@@ -197,6 +197,43 @@ Deno.serve(async (req) => {
       const productMap = new Map((products ?? []).map((p: any) => [p.id, p]));
       if ((products ?? []).some((p: any) => p.status !== "active")) {
         return json({ error: "El ticket contiene productos que ya no están activos" }, 409);
+      }
+
+      // Recompute the POS price on the server using the same precedence as
+      // src/lib/channels.ts: branch+channel, global channel, branch local, base.
+      const [{ data: branchPriceRows, error: branchPriceError }, { data: channelPriceRows, error: channelPriceError }] = await Promise.all([
+        admin.from("branch_products").select("product_id, is_available, local_price")
+          .eq("branch_id", branchId).in("product_id", productIds),
+        admin.from("product_channel_prices").select("product_id, branch_id, channel, price")
+          .eq("tenant_id", tenantId).in("product_id", productIds)
+          .or(`branch_id.eq.${branchId},branch_id.is.null`),
+      ]);
+      if (branchPriceError || channelPriceError) {
+        return json({ error: "No se pudieron verificar los precios de la sucursal. No se inició el cobro." }, 503);
+      }
+      for (const item of items) {
+        const product: any = productMap.get(String(item.product_id));
+        const branchProduct = (branchPriceRows ?? []).find((row: any) => row.product_id === product.id);
+        if (branchProduct?.is_available === false) {
+          return json({ error: `${product.name} no está disponible en esta sucursal.` }, 409);
+        }
+        const branchChannelPrice = (channelPriceRows ?? []).find((row: any) =>
+          row.product_id === product.id && row.branch_id === branchId && row.channel === channel
+        );
+        const globalChannelPrice = (channelPriceRows ?? []).find((row: any) =>
+          row.product_id === product.id && row.branch_id === null && row.channel === channel
+        );
+        const resolvedPrice = branchChannelPrice
+          ? Number(branchChannelPrice.price)
+          : globalChannelPrice
+            ? Number(globalChannelPrice.price)
+            : branchProduct?.local_price != null
+              ? Number(branchProduct.local_price)
+              : Number(product.price);
+        const submittedPrice = Number(item.unit_price);
+        if (!Number.isFinite(submittedPrice) || Math.abs(submittedPrice - resolvedPrice) > 0.01) {
+          return json({ error: `El precio de ${product.name} cambió. Actualiza el ticket antes de cobrar.` }, 409);
+        }
       }
 
       // Check current available stock before asking the customer to pay. This is
