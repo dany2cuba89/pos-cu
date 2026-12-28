@@ -9,21 +9,6 @@ const cors = {
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { ...cors, "Content-Type": "application/json" } });
 
-type Intent = {
-  id: string;
-  tenant_id: string;
-  branch_id: string;
-  initiated_by: string;
-  merchant_op_id: string;
-  transaction_uuid: string | null;
-  amount: number;
-  status: string;
-  confirmation_url: string | null;
-  expires_at: string;
-  sale_id: string | null;
-  checkout_payload: Record<string, unknown>;
-};
-
 const safeProviderData = (value: any) => ({
   transaction_uuid: value?.transaction_uuid ?? value?.transactionUUID ?? null,
   status: value?.status ?? null,
@@ -51,6 +36,8 @@ function isProviderCompleted(payment: any) {
   const label = String(payment?.status_denom ?? payment?.statusDenom ?? payment?.status ?? "").toLowerCase();
   return /complet|procesad|pagad/.test(label);
 }
+
+const tokenCache = new Map<string, { accessToken: string; expiresAt: number }>();
 
 function normalizedCompositeLines(items: any[], products: Map<string, any>) {
   return items.filter((item: any) => products.get(String(item.product_id))?.product_type === "composite")
@@ -142,20 +129,27 @@ Deno.serve(async (req) => {
       : "https://apisandbox.enzona.net";
     const apiBase = `${apiRoot}/payment/v1.0.0`;
 
-    const tokenResponse = await fetch(`${apiRoot}/token`, {
-      method: "POST",
-      headers: {
-        Authorization: `Basic ${btoa(`${config.consumer_key}:${config.consumer_secret}`)}`,
-        "Content-Type": "application/x-www-form-urlencoded",
-      },
-      body: new URLSearchParams({ grant_type: "client_credentials", scope: config.api_scope }),
-      signal: AbortSignal.timeout(20000),
-    });
-    const tokenData = await readJson(tokenResponse);
-    if (!tokenResponse.ok || !tokenData.access_token) {
-      return json({ error: "No se pudo autenticar con EnZona. Revisa las credenciales y el scope.", provider_status: tokenResponse.status }, 502);
+    const tokenCacheKey = `${tenantId}:${config.environment}`;
+    let token = tokenCache.get(tokenCacheKey)?.accessToken;
+    if (!token || (tokenCache.get(tokenCacheKey)?.expiresAt ?? 0) <= Date.now() + 60000) {
+      const tokenResponse = await fetch(`${apiRoot}/token`, {
+        method: "POST",
+        headers: {
+          Authorization: `Basic ${btoa(`${config.consumer_key}:${config.consumer_secret}`)}`,
+          "Content-Type": "application/x-www-form-urlencoded",
+        },
+        body: new URLSearchParams({ grant_type: "client_credentials", scope: config.api_scope }),
+        signal: AbortSignal.timeout(20000),
+      });
+      const tokenData = await readJson(tokenResponse);
+      if (!tokenResponse.ok || !tokenData.access_token) {
+        tokenCache.delete(tokenCacheKey);
+        return json({ error: "No se pudo autenticar con EnZona. Revisa las credenciales y el scope.", provider_status: tokenResponse.status }, 502);
+      }
+      token = String(tokenData.access_token);
+      const lifetime = Math.max(120, Number(tokenData.expires_in ?? 1800) - 60);
+      tokenCache.set(tokenCacheKey, { accessToken: token, expiresAt: Date.now() + lifetime * 1000 });
     }
-    const token = String(tokenData.access_token);
     const providerRequest = async (path: string, method = "GET", payload?: unknown) => {
       const response = await fetch(`${apiBase}${path}`, {
         method,
@@ -508,8 +502,9 @@ Deno.serve(async (req) => {
         merchant_op_id: String(intent.merchant_op_id),
       });
       const { response: listResponse, data: listData } = await providerRequest(`/payments?${query.toString()}`);
-      const operations = Array.isArray(listData) ? listData
+      const rawOperations = Array.isArray(listData) ? listData
         : (listData?.operations ?? listData?.payments ?? listData?.items ?? []);
+      const operations = Array.isArray(rawOperations) ? rawOperations : [];
       const recovered = operations.find((operation: any) =>
         String(operation?.merchant_op_id ?? operation?.merchantOpId ?? operation?.merchant_op ?? "") === String(intent.merchant_op_id)
       ) ?? (operations.length === 1 ? operations[0] : null);
@@ -571,6 +566,12 @@ Deno.serve(async (req) => {
         await providerRequest(`/payments/${encodeURIComponent(intent.transaction_uuid)}/complete`, "POST", {});
       if (!completeResponse.ok) {
         return json({ status: "confirmed", intent_id: intentId, message: "EnZona confirmó la autorización; se reintentará completar el pago." }, 200);
+      }
+      if (isFailed(completeData)) {
+        await admin.from("enzona_payment_intents").update({
+          status: "failed", provider_response: safeProviderData(completeData), updated_at: new Date().toISOString(),
+        }).eq("id", intentId);
+        return json({ status: "failed", intent_id: intentId });
       }
       const returnedUuid = completeData?.transaction_uuid ?? completeData?.transactionUUID;
       if (returnedUuid && String(returnedUuid) !== String(intent.transaction_uuid)) {
