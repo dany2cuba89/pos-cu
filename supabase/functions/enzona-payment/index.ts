@@ -130,7 +130,9 @@ Deno.serve(async (req) => {
     const { data: credentials, error: credentialError } = await admin.rpc("get_enzona_credentials", { _tenant_id: tenantId });
     if (credentialError || !credentials?.length) return json({ error: "EnZona no está configurado para esta empresa" }, 409);
     const config = credentials[0];
-    if (config.enabled !== true && action !== "availability") {
+    // Disabling EnZona blocks new charges, but must not strand an existing
+    // transaction: status checks and cancellation remain available.
+    if (config.enabled !== true && action === "create") {
       return json({ error: "EnZona está desactivado para esta empresa" }, 409);
     }
 
@@ -520,7 +522,8 @@ Deno.serve(async (req) => {
       const operations = Array.isArray(rawOperations) ? rawOperations : [];
       const recovered = operations.find((operation: any) =>
         String(operation?.merchant_op_id ?? operation?.merchantOpId ?? operation?.merchant_op ?? "") === String(intent.merchant_op_id)
-      ) ?? (operations.length === 1 ? operations[0] : null);
+        && (!operation?.merchant_uuid || String(operation.merchant_uuid) === String(config.merchant_uuid))
+      ) ?? null;
       const recoveredUuid = recovered?.transaction_uuid ?? recovered?.transactionUUID;
       const recoveredLinks = Array.isArray(recovered?.links) ? recovered.links : [];
       const recoveredUrl = recovered?.confirmation_url ?? recovered?.confirmationUrl ??
@@ -554,7 +557,13 @@ Deno.serve(async (req) => {
     }
 
     const providerAmount = Number(providerStatus?.amount?.total ?? providerStatus?.amount_total ?? providerStatus?.price_total);
-    if (Number.isFinite(providerAmount) && Math.abs(providerAmount - Number(intent.amount)) > 0.01) {
+    const providerCurrency = String(providerStatus?.currency ?? intent.currency ?? "").toUpperCase();
+    const providerUuid = providerStatus?.transaction_uuid ?? providerStatus?.transactionUUID;
+    const providerMerchant = providerStatus?.merchant_uuid ?? providerStatus?.merchantUUID;
+    if (!Number.isFinite(providerAmount) || Math.abs(providerAmount - Number(intent.amount)) > 0.01 ||
+        providerCurrency !== "CUP" ||
+        (providerUuid && String(providerUuid) !== String(intent.transaction_uuid)) ||
+        (providerMerchant && String(providerMerchant) !== String(config.merchant_uuid))) {
       await admin.from("enzona_payment_intents").update({
         status: "reconciliation_required",
         provider_response: safeProviderData(providerStatus),
@@ -588,8 +597,21 @@ Deno.serve(async (req) => {
         return json({ status: "failed", intent_id: intentId, intent: intentSnapshot(intent, "failed") });
       }
       const returnedUuid = completeData?.transaction_uuid ?? completeData?.transactionUUID;
-      if (returnedUuid && String(returnedUuid) !== String(intent.transaction_uuid)) {
-        return json({ status: "reconciliation_required", intent_id: intentId, intent: intentSnapshot(intent, "reconciliation_required"), message: "La respuesta de EnZona no coincide con la transacción original." }, 200);
+      const completedAmount = Number(completeData?.amount?.total ?? completeData?.amount_total ?? completeData?.price_total);
+      const completedCurrency = String(completeData?.currency ?? "").toUpperCase();
+      const completedStatusCode = Number(completeData?.status_code ?? completeData?.statusCode);
+      const completedStatusLabel = String(completeData?.status_denom ?? completeData?.statusDenom ?? completeData?.status ?? "").toLowerCase();
+      const completionConfirmed = completedStatusCode === 1116 || completedStatusLabel.includes("confirmad");
+      if ((returnedUuid && String(returnedUuid) !== String(intent.transaction_uuid)) ||
+          (Number.isFinite(completedAmount) && Math.abs(completedAmount - Number(intent.amount)) > 0.01) ||
+          (completedCurrency && completedCurrency !== "CUP") ||
+          !completionConfirmed) {
+        await admin.from("enzona_payment_intents").update({
+          status: "reconciliation_required",
+          provider_response: safeProviderData(completeData),
+          updated_at: new Date().toISOString(),
+        }).eq("id", intentId);
+        return json({ status: "reconciliation_required", intent_id: intentId, intent: intentSnapshot(intent, "reconciliation_required"), message: "EnZona respondió al completar, pero no se pudo verificar el estado final, el importe o la moneda. No se registrará la venta automáticamente." }, 200);
       }
       providerCompleted = true;
       await admin.from("enzona_payment_intents").update({
