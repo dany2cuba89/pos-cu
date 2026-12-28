@@ -31,7 +31,7 @@ const HEADER_LABELS: Record<string, string> = {
   businessImpact: "Impacto económico", from: "Sucursal origen", to: "Sucursal destino", userId: "Usuario",
   supervisor: "Supervisor", saleId: "Venta original", refundMethod: "Medio de devolución", description: "Descripción",
   action: "Acción", entity: "Entidad", entityId: "ID de entidad", details: "Detalles",
-  sales: "Ventas", tickets: "Tickets", discounts: "Descuentos", refunds: "Devoluciones",
+  sales: "Ventas", discounts: "Descuentos", refunds: "Devoluciones",
   inventoryLoss: "Pérdidas de inventario", inventoryLossCount: "Movimientos con impacto",
   desde: "Desde", hasta: "Hasta", sucursal: "Sucursal", ventasNetasAntesDeDevoluciones: "Ventas netas antes de devoluciones",
   ventasNetas: "Ventas netas", ticketPromedio: "Ticket promedio", impuestos: "Impuestos", propinas: "Propinas",
