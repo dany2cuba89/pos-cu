@@ -30,8 +30,8 @@ const METHODS = [
   { id: "cash" as const, label: "Efectivo", icon: Banknote },
   { id: "card" as const, label: "Tarjeta", icon: CreditCard },
   { id: "transfer" as const, label: "Transferencia", icon: Smartphone },
-  { id: "qr" as const, label: "QR bancario", icon: QrCode },
-  { id: "enzona" as const, label: "EnZona", icon: Wallet },
+  { id: "qr" as const, label: "EnZona QR (manual)", icon: QrCode },
+  { id: "enzona" as const, label: "EnZona integrado", icon: Wallet },
 ];
 
 const TIP_SUGGESTIONS = [
@@ -384,7 +384,7 @@ export function PaymentDialog({ open, onOpenChange, total, tenantId, branchId, s
                 <p className="text-xs text-muted-foreground">Introduce el identificador que aparece en el comprobante de la transferencia.</p>
               </section>
             )}
-            <p className="text-xs text-muted-foreground">{method === "enzona" ? "El pago se verificará directamente con EnZona antes de registrar la venta." : "El método registra cómo se recibió el pago; no verifica automáticamente la operación bancaria ni procesa pagos con QR o tarjeta."}</p>
+            <p className="text-xs text-muted-foreground">{method === "enzona" ? "El pago se verificará directamente con EnZona antes de registrar la venta." : method === "qr" ? "Registra manualmente un cobro recibido mediante el QR de EnZona; no verifica la operación. Para validación automática, usa EnZona integrado." : "El método registra cómo se recibió el pago; no verifica automáticamente la operación ni procesa pagos con tarjeta."}</p>
 
             <section className={cn("space-y-2.5 rounded-xl border border-[var(--g-hairline)] p-3 md:hidden", enzonaIntent && "hidden")}>
               <div className="flex items-center justify-between gap-2">
