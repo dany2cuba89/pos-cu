@@ -4,13 +4,13 @@ import { QRCodeSVG } from "qrcode.react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { formatCurrency } from "@/lib/format";
-import { Banknote, CreditCard, Smartphone, Loader2, Heart, Tag, ChevronDown, Wallet } from "lucide-react";
+import { Banknote, CreditCard, Smartphone, QrCode, Loader2, Heart, Tag, ChevronDown, Wallet } from "lucide-react";
 import { NumPad } from "./NumPad";
 import { cn } from "@/lib/utils";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 
-export type PayMethod = "cash" | "card" | "transfer" | "enzona";
+export type PayMethod = "cash" | "card" | "transfer" | "qr" | "enzona";
 export interface PaymentLine { method: PayMethod; amount: number; reference: string | null }
 
 interface PaymentDialogProps {
@@ -30,6 +30,7 @@ const METHODS = [
   { id: "cash" as const, label: "Efectivo", icon: Banknote },
   { id: "card" as const, label: "Tarjeta", icon: CreditCard },
   { id: "transfer" as const, label: "Transferencia", icon: Smartphone },
+  { id: "qr" as const, label: "QR", icon: QrCode },
   { id: "enzona" as const, label: "EnZona", icon: Wallet },
 ];
 
@@ -326,7 +327,7 @@ export function PaymentDialog({ open, onOpenChange, total, tenantId, branchId, s
             )}
             <section className={cn("space-y-2.5", enzonaIntent && "hidden")}>
               <div className="h-label uppercase tracking-widest">Método de pago</div>
-              <div className={cn("grid grid-cols-2 gap-2", enzonaEnabled ? "sm:grid-cols-5" : "sm:grid-cols-4")}>
+              <div className={cn("grid grid-cols-2 gap-2", enzonaEnabled ? "sm:grid-cols-6" : "sm:grid-cols-5")}>
                 {METHODS.filter(m => m.id !== "enzona" || enzonaEnabled).map(m => {
                   const active = !mixed && method === m.id;
                   return (
