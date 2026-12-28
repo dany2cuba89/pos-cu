@@ -101,13 +101,13 @@ export default function Reports() {
           .gte(dateColumn, from).lt(dateColumn, to).order(dateColumn).range(a, b));
       const [sales, items, payments, returns, sessions, stocks, movements, expenses, employees, audit] = await Promise.all([
         inBranches("sales", "id,tenant_id,branch_id,session_id,user_id,ticket_number,subtotal,tax_total,discount_total,total,tip_amount,status,channel,created_at,branches(name)", "created_at"),
-        fetchAll((a,b) => (supabase.from("sale_items") as any).select("id,sale_id,product_id,product_name,quantity,unit_price,discount,line_total,tax_rate,sales!inner(branch_id,created_at,status)").in("sales.branch_id", branchIds).gte("sales.created_at", from).lt("sales.created_at", to).order("created_at").range(a,b)),
-        fetchAll((a,b) => (supabase.from("payments") as any).select("id,sale_id,method,amount,reference,created_at,sales!inner(branch_id,created_at,status)").in("sales.branch_id", branchIds).gte("sales.created_at", from).lt("sales.created_at", to).order("created_at").range(a,b)),
+        fetchAll((a,b) => (supabase.from("sale_items") as any).select("id,sale_id,product_id,product_name,quantity,unit_price,discount,line_total,tax_rate,products(name,sku,categories(name)),sales!inner(branch_id,created_at,status)").in("sales.branch_id", branchIds).gte("sales.created_at", from).lt("sales.created_at", to).order("created_at").range(a,b)),
+        fetchAll((a,b) => (supabase.from("payments") as any).select("id,sale_id,method,amount,reference,created_at,sales!inner(branch_id,created_at,status,ticket_number)").in("sales.branch_id", branchIds).gte("sales.created_at", from).lt("sales.created_at", to).order("created_at").range(a,b)),
         inBranches("sale_returns", "id,branch_id,original_sale_id,reason,amount,refund_method,status,user_id,supervisor_user_id,created_at", "created_at"),
         fetchAll((a,b) => (supabase.from("cash_sessions") as any).select("id,branch_id,register_id,user_id,status,opening_amount,closing_amount,expected_amount,counted_cash,counted_card,counted_transfer,counted_qr,difference,total_cash,total_card,total_transfer,total_qr,total_in,total_out,opened_at,closed_at,notes").in("branch_id", branchIds).lt("opened_at", to).or("closed_at.is.null,closed_at.gte." + from).order("opened_at").range(a,b)),
         fetchAll((a,b) => (supabase.from("inventory_stocks") as any).select("id,branch_id,product_id,quantity,inventory_center_id,products(name,sku,cost,price,min_stock,status,unit_code),inventory_centers(name)").in("branch_id", branchIds).range(a,b)),
         inBranches("inventory_movements", "id,branch_id,product_id,movement_type,quantity,reason,reference_type,reference_id,user_id,created_at,adjustment_category,affects_business_results,business_impact_amount,products(name,sku)", "created_at"),
-        inBranches("expenses", "id,branch_id,category_id,amount,payment_method,description,expense_date,session_id,user_id,created_at,expense_categories(name)", "expense_date"),
+        fetchAll((a,b) => (supabase.from("expenses") as any).select("id,branch_id,category_id,amount,payment_method,description,expense_date,session_id,user_id,created_at,expense_categories(name)").in("branch_id", branchIds).gte("expense_date", dateFrom).lte("expense_date", dateTo).order("expense_date").range(a,b)),
         fetchAll((a,b) => (supabase.from("employees") as any).select("id,user_id,branch_id,full_name,role,status").in("branch_id", branchIds).range(a,b)),
         fetchAll((a,b) => (supabase.from("audit_logs") as any).select("id,user_id,action,entity,entity_id,metadata,created_at").eq("tenant_id", tenantId).gte("created_at", from).lt("created_at", to).order("created_at", { ascending: false }).range(a,b)),
       ]);
@@ -125,9 +125,10 @@ export default function Reports() {
   const report = useMemo(() => {
     if (!data) return null;
     const validSales = data.sales.filter(s => ["completed","partially_refunded","refunded"].includes(s.status));
+    const saleItems = data.items.filter(it => ["completed","partially_refunded","refunded"].includes(it.sales?.status));
     const completed = validSales.filter(s => s.status === "completed");
     const refunds = data.returns.filter(r => r.status === "completed");
-    const gross = sum(validSales, "subtotal") + sum(validSales, "tax_total") + sum(data.items, "discount");
+    const gross = sum(validSales, "subtotal") + sum(validSales, "tax_total") + sum(saleItems, "discount");
     const itemDiscount = sum(data.items, "discount");
     const couponDiscount = sum(validSales, "discount_total");
     const discountTotal = itemDiscount + couponDiscount;
@@ -152,9 +153,9 @@ export default function Reports() {
     });
     refunds.forEach(r => { if (branchMap[r.branch_id]) branchMap[r.branch_id].refunds += n(r.amount); });
     const byProduct: Record<string, Row> = {};
-    data.items.forEach(it => {
+    saleItems.forEach(it => {
       const key = it.product_id || it.product_name;
-      if (!byProduct[key]) byProduct[key] = { id: key, name: it.product_name, sku: "", category: "—", units: 0, gross: 0, discount: 0, revenue: 0 };
+      if (!byProduct[key]) byProduct[key] = { id: key, name: it.product_name, sku: it.products?.sku ?? "", category: it.products?.categories?.name ?? "—", units: 0, gross: 0, discount: 0, revenue: 0 };
       byProduct[key].units += n(it.quantity);
       byProduct[key].gross += n(it.unit_price) * n(it.quantity);
       byProduct[key].discount += n(it.discount);
@@ -184,8 +185,8 @@ export default function Reports() {
       id: s.id, branch: branchMap[s.branch_id]?.name ?? "—", opened: s.opened_at, closed: s.closed_at,
       status: s.status === "open" ? "Abierta" : "Cerrada", opening: n(s.opening_amount), expected: n(s.expected_amount),
       countedCash: n(s.counted_cash), countedCard: n(s.counted_card), countedTransfer: n(s.counted_transfer),
-      countedEnZona: n(s.counted_qr), difference: n(s.difference), cash: n(s.total_cash), card: n(s.total_card),
-      transfer: n(s.total_transfer), enzona: n(s.total_qr), cashIn: n(s.total_in), cashOut: n(s.total_out),
+      countedQrLegacy: n(s.counted_qr), difference: n(s.difference), cash: n(s.total_cash), card: n(s.total_card),
+      transfer: n(s.total_transfer), qrLegacy: n(s.total_qr), cashIn: n(s.total_in), cashOut: n(s.total_out),
     }));
     const stockRows = data.stocks.map(s => ({
       branch: branchMap[s.branch_id]?.name ?? "—", center: s.inventory_centers?.name ?? "—",
@@ -225,6 +226,7 @@ export default function Reports() {
       date: p.created_at, ticket: p.sales?.ticket_number ?? p.sale_id, method: METHOD_LABEL[p.method] ?? p.method,
       amount: n(p.amount), reference: p.reference ?? "", branch: branchMap[p.sales?.branch_id]?.name ?? "—",
     }));
+    const cashMovementRows = data.cashMovements.map(m => ({ date: m.created_at, type: m.type, amount: n(m.amount), reason: m.reason ?? "", userId: m.user_id ?? "", sessionId: m.session_id }));
     const auditRows = data.audit.map(a => ({
       date: a.created_at, userId: a.user_id ?? "", action: a.action, entity: a.entity,
       entityId: a.entity_id ?? "", details: JSON.stringify(a.metadata ?? {}),
@@ -239,7 +241,7 @@ export default function Reports() {
       byMethod: Object.values(byMethod).sort((a,b) => b.amount-a.amount),
       byBranch: Object.values(branchMap), byProduct: productRows, daily, byChannel: Object.values(byChannel),
       byEmployee: Object.values(byEmployee).sort((a,b) => b.sales-a.sales), cashRows, stockRows, stockLow,
-      movementRows, transferRows, expenseRows, returnRows, saleRows, paymentRows, auditRows,
+      movementRows, transferRows, expenseRows, returnRows, saleRows, paymentRows, cashMovementRows, auditRows,
       inventoryValue: sum(stockRows,"stockValue"), inventoryLoss: sum(lossRows,"businessImpact"),
       inventoryLossCount: lossRows.length, cashVariance, sessionsOpen: cashRows.filter(r => r.status === "Abierta").length,
       noMovement: stockRows.filter(s => s.quantity > 0).length,
@@ -248,7 +250,7 @@ export default function Reports() {
 
   const exportRows: Record<string, Row[]> = {
     ventas: report?.saleRows ?? [], productos: report?.byProduct ?? [], pagos: report?.paymentRows ?? [],
-    caja: report?.cashRows ?? [], inventario: report?.stockRows ?? [], movimientos: report?.movementRows ?? [],
+    caja: report?.cashRows ?? [], movimientos_caja: report?.cashMovementRows ?? [], inventario: report?.stockRows ?? [], movimientos: report?.movementRows ?? [],
     transferencias: report?.transferRows ?? [], devoluciones: report?.returnRows ?? [], gastos: report?.expenseRows ?? [],
     auditoria: report?.auditRows ?? [],
   };
@@ -267,9 +269,10 @@ export default function Reports() {
   const selectedBranches = report?.byBranch ?? [];
   const columns = {
     sales: [{key:"date",label:"Fecha",date:true},{key:"ticket",label:"Ticket"},{key:"branch",label:"Sucursal"},{key:"employee",label:"Empleado"},{key:"status",label:"Estado"},{key:"channel",label:"Canal"},{key:"subtotal",label:"Subtotal",money:true},{key:"tax",label:"Impuestos",money:true},{key:"discount",label:"Descuento",money:true},{key:"tip",label:"Propina",money:true},{key:"total",label:"Venta neta",money:true}],
-    products: [{key:"name",label:"Producto"},{key:"sku",label:"SKU"},{key:"units",label:"Unidades"},{key:"gross",label:"Importe antes de descuento",money:true},{key:"discount",label:"Descuentos",money:true},{key:"revenue",label:"Importe vendido",money:true}],
+    products: [{key:"name",label:"Producto"},{key:"sku",label:"SKU"},{key:"category",label:"Categoría"},{key:"units",label:"Unidades"},{key:"gross",label:"Importe antes de descuento",money:true},{key:"discount",label:"Descuentos",money:true},{key:"revenue",label:"Importe vendido",money:true}],
+    cashMovements: [{key:"date",label:"Fecha",date:true},{key:"type",label:"Tipo"},{key:"amount",label:"Importe",money:true},{key:"reason",label:"Motivo"},{key:"userId",label:"Usuario"},{key:"sessionId",label:"Turno"}],
     payments: [{key:"date",label:"Fecha",date:true},{key:"ticket",label:"Ticket"},{key:"branch",label:"Sucursal"},{key:"method",label:"Medio de pago"},{key:"amount",label:"Importe",money:true},{key:"reference",label:"Referencia"}],
-    cash: [{key:"branch",label:"Sucursal"},{key:"opened",label:"Apertura",date:true},{key:"closed",label:"Cierre",date:true},{key:"status",label:"Estado"},{key:"opening",label:"Fondo inicial",money:true},{key:"expected",label:"Esperado",money:true},{key:"countedCash",label:"Efectivo contado",money:true},{key:"countedTransfer",label:"Transferencia contada",money:true},{key:"countedEnZona",label:"EnZona contado",money:true},{key:"difference",label:"Diferencia",money:true}],
+    cash: [{key:"branch",label:"Sucursal"},{key:"opened",label:"Apertura",date:true},{key:"closed",label:"Cierre",date:true},{key:"status",label:"Estado"},{key:"opening",label:"Fondo inicial",money:true},{key:"expected",label:"Esperado",money:true},{key:"countedCash",label:"Efectivo contado",money:true},{key:"countedTransfer",label:"Transferencia contada",money:true},{key:"countedQrLegacy",label:"QR histórico contado",money:true},{key:"difference",label:"Diferencia",money:true}],
     inventory: [{key:"branch",label:"Sucursal"},{key:"center",label:"Centro"},{key:"product",label:"Producto"},{key:"sku",label:"SKU"},{key:"quantity",label:"Existencia"},{key:"unit",label:"Unidad"},{key:"cost",label:"Costo unitario",money:true},{key:"stockValue",label:"Valor al costo",money:true},{key:"minStock",label:"Mínimo"},{key:"status",label:"Estado"}],
     movements: [{key:"date",label:"Fecha",date:true},{key:"branch",label:"Sucursal"},{key:"product",label:"Producto"},{key:"sku",label:"SKU"},{key:"type",label:"Movimiento"},{key:"quantity",label:"Cantidad"},{key:"category",label:"Categoría"},{key:"reason",label:"Motivo"},{key:"affectsResults",label:"Afecta resultados"},{key:"businessImpact",label:"Impacto económico",money:true}],
     returns: [{key:"date",label:"Fecha",date:true},{key:"branch",label:"Sucursal"},{key:"amount",label:"Importe",money:true},{key:"reason",label:"Motivo"},{key:"refundMethod",label:"Método de devolución"},{key:"userId",label:"Empleado"},{key:"supervisor",label:"Supervisor"},{key:"saleId",label:"Venta original"}],
@@ -346,6 +349,7 @@ export default function Reports() {
             <Kpi label="Diferencia acumulada" value={formatCurrency(report.cashVariance)}/><Kpi label="Entradas / salidas" value={formatCurrency(sum(report.cashRows,"cashIn")-sum(report.cashRows,"cashOut"))}/>
           </div>
           <div className="glass rounded-2xl p-4"><div className="font-semibold mb-3">Arqueos y turnos de caja</div><Table rows={report.cashRows} columns={columns.cash}/></div>
+          <div className="glass rounded-2xl p-4"><div className="font-semibold mb-3">Movimientos de caja</div><Table rows={report.cashMovementRows} columns={columns.cashMovements}/></div>
           <div className="glass rounded-2xl p-4"><div className="font-semibold mb-3">Pagos y referencias</div><Table rows={report.paymentRows} columns={columns.payments}/><p className="mt-3 text-xs text-muted-foreground">EnZona identifica exclusivamente los pagos procesados por la API. Transferencia es un medio independiente y conserva la referencia registrada. Los registros históricos con método QR se mantienen identificados como históricos, sin reclasificarlos como EnZona.</p></div>
           <div className="glass rounded-2xl p-4"><div className="font-semibold mb-3">Gastos registrados</div><Table rows={report.expenseRows} columns={columns.expenses}/></div>
         </TabsContent>
