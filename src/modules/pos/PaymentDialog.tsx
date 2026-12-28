@@ -148,7 +148,7 @@ export function PaymentDialog({ open, onOpenChange, total, tenantId, branchId, s
       }
     };
     void check();
-    const timer = window.setInterval(check, 2500);
+    const timer = window.setInterval(check, enzonaIntent.status === "reconciliation_required" ? 10000 : 3000);
     return () => { active = false; window.clearInterval(timer); };
   }, [open, enzonaIntent?.id, enzonaIntent?.status, enzonaIntent?.transaction_uuid, enzonaIntent?.amount]);
 
