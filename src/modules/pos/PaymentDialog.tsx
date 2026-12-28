@@ -30,7 +30,7 @@ const METHODS = [
   { id: "cash" as const, label: "Efectivo", icon: Banknote },
   { id: "card" as const, label: "Tarjeta", icon: CreditCard },
   { id: "transfer" as const, label: "Transferencia", icon: Smartphone },
-  { id: "enzona" as const, label: "EnZona integrado", icon: Wallet },
+  { id: "enzona" as const, label: "EnZona", icon: Wallet },
 ];
 
 const TIP_SUGGESTIONS = [
