@@ -35,9 +35,8 @@ Deno.serve(async (req) => {
     const tenantId = String(body.tenant_id ?? "");
     const action = String(body.action ?? "");
     if (!tenantId) return json({ error: "Falta tenant_id" }, 400);
-    const { data: membership } = await admin.from("user_roles").select("role, branch_id").eq("tenant_id", tenantId).eq("user_id", appUserId).in("role", ["owner","admin"]).limit(1).maybeSingle();
-    const { data: superRole } = await admin.from("user_roles").select("role").eq("user_id", appUserId).eq("role","super_admin").limit(1).maybeSingle();
-    if (!membership && !superRole) return json({ error: "Solo el dueño o un administrador puede configurar EnZona" }, 403);
+    const { data: ownerRole } = await admin.from("user_roles").select("id").eq("tenant_id", tenantId).eq("user_id", appUserId).eq("role", "owner").limit(1).maybeSingle();
+    if (!ownerRole) return json({ error: "Solo el dueño de la empresa puede gestionar las credenciales y la activación de EnZona." }, 403);
 
     if (action === "configure") {
       const merchant = String(body.merchant_uuid ?? "").trim();
