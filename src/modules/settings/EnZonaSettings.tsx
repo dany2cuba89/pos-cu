@@ -7,7 +7,7 @@ import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { toast } from "sonner";
-import { ShieldCheck, KeyRound, Loader2, FlaskConical, Power, RefreshCw } from "lucide-react";
+import { KeyRound, Loader2, FlaskConical, Power } from "lucide-react";
 
 type Environment = "sandbox" | "production";
 
@@ -110,11 +110,6 @@ export default function EnZonaSettings() {
             : <Badge variant="secondary">{config ? "Configurado · inactivo" : "Sin configurar"}</Badge>}
         </div>
 
-        <div className="rounded-xl border border-[var(--g-hairline)] p-3 text-sm">
-          <div className="flex items-center gap-2 font-semibold"><ShieldCheck className="h-4 w-4" /> Protección de credenciales</div>
-          <p className="mt-1 text-muted-foreground">Las claves se envían directamente al backend y se guardan en Supabase Vault. Nunca se guardan en el navegador ni se vuelven a mostrar.</p>
-        </div>
-
         <div className="grid gap-4 sm:grid-cols-2">
           <div className="space-y-1.5">
             <Label>Entorno</Label>
@@ -157,11 +152,6 @@ export default function EnZonaSettings() {
           </Button>}
         </div>}
         {!canEdit && <p className="h-meta">Solo el dueño de la empresa puede gestionar las credenciales y la activación de EnZona.</p>}
-      </div>
-
-      <div className="rounded-xl border border-amber-500/30 bg-amber-500/5 p-4 text-sm space-y-1">
-        <p className="font-semibold flex items-center gap-2"><FlaskConical className="h-4 w-4" /> Estado de la integración</p>
-        <p className="text-muted-foreground">Esta entrega incorpora la configuración segura y la prueba de autenticación. El cobro en el POS y la confirmación de ventas requieren completar y probar el ciclo de pago con credenciales sandbox; no se habilitan cobros hasta superar esa validación.</p>
       </div>
     </div>
   );
