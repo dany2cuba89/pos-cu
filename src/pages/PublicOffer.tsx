@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useParams } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
-import { Loader2, Search, Store, ImageOff, RefreshCw, MapPin, Package } from "lucide-react";
+import { Loader2, Search, Store, ImageOff, RefreshCw, MapPin, Package, X, ZoomIn } from "lucide-react";
 import { formatCurrency, formatTime } from "@/lib/format";
 
 type OfferProduct = { id: string; name: string; description?: string | null; price: number; image_url?: string | null; stock: number; unit_code?: string | null };
@@ -16,6 +16,7 @@ export default function PublicOffer() {
   const [activeCategory, setActiveCategory] = useState("all");
   const [search, setSearch] = useState("");
   const [updatedAt, setUpdatedAt] = useState<Date | null>(null);
+  const [selectedProduct, setSelectedProduct] = useState<(OfferProduct & { category: string }) | null>(null);
 
   useEffect(() => {
     if (!branchId) return;
@@ -37,6 +38,15 @@ export default function PublicOffer() {
       .subscribe();
     return () => { active = false; clearInterval(timer); void supabase.removeChannel(channel); };
   }, [branchId]);
+
+  useEffect(() => {
+    if (!selectedProduct) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setSelectedProduct(null);
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [selectedProduct]);
 
   const categories = offer?.categories ?? [];
   const visibleProducts = useMemo(() => categories
@@ -95,7 +105,7 @@ export default function PublicOffer() {
           ? <div className="rounded-2xl border border-dashed bg-card/60 px-5 py-12 text-center text-muted-foreground sm:rounded-3xl sm:py-16"><Store className="mx-auto mb-3 h-8 w-8 opacity-60" /><p className="font-semibold">{search ? "No hay coincidencias" : "No hay productos publicados"}</p><p className="mt-1 text-sm">{search ? "Prueba con otro término o categoría." : "La oferta aparecerá aquí cuando se publiquen productos con existencias."}</p></div>
           : <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-4 xl:grid-cols-5">
             {visibleProducts.map(p => (
-              <article key={p.id} className="group min-w-0 overflow-hidden rounded-xl border bg-card shadow-sm transition-shadow hover:shadow-md sm:rounded-2xl">
+              <button key={p.id} type="button" onClick={() => setSelectedProduct(p)} aria-label={`Ver detalles de ${p.name}`} className="group min-w-0 overflow-hidden rounded-xl border bg-card text-left shadow-sm transition-all duration-200 hover:-translate-y-1 hover:shadow-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 sm:rounded-2xl">
                 <div className="relative aspect-[4/3] overflow-hidden" style={{ backgroundColor: "#ffffff" }}>
                   {p.image_url ? <img src={p.image_url} alt={p.name} loading="lazy" className="h-full w-full object-contain p-1.5 sm:p-2" /> : <div className="grid h-full place-items-center text-muted-foreground/60"><ImageOff className="h-7 w-7 sm:h-8 sm:w-8" /></div>}
                 </div>
@@ -108,13 +118,91 @@ export default function PublicOffer() {
                     <span className={`rounded-full px-2 py-1 text-[9px] font-bold sm:text-[10px] ${Number(p.stock) > 0 ? "bg-emerald-500/10 text-emerald-600" : "bg-muted text-muted-foreground"}`}>{Number(p.stock) > 0 ? "Disponible" : "Agotado"}</span>
                   </div>
                 </div>
-              </article>
+              </button>
             ))}
           </div>}
         <footer className="mt-7 flex flex-col items-center gap-1 border-t pt-4 text-center text-[10px] text-muted-foreground sm:text-xs">
           {updatedAt && <span>Disponibilidad actualizada {formatTime(updatedAt)}</span>}
         </footer>
       </section>
+
+      {selectedProduct && (
+        <div
+          className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-950/70 p-3 backdrop-blur-sm animate-in fade-in duration-200 sm:p-6"
+          onMouseDown={event => { if (event.target === event.currentTarget) setSelectedProduct(null); }}
+        >
+          <section
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="offer-product-title"
+            aria-describedby="offer-product-description"
+            className="relative grid max-h-[ min(92dvh, 900px)] w-full max-w-4xl overflow-hidden rounded-3xl border border-white/20 bg-white text-slate-900 shadow-2xl animate-in zoom-in-95 duration-200 sm:grid-cols-[1.08fr_0.92fr]"
+          >
+            <button
+              type="button"
+              onClick={() => setSelectedProduct(null)}
+              aria-label="Cerrar detalles del producto"
+              className="absolute right-3 top-3 z-20 grid h-10 w-10 place-items-center rounded-full border border-black/5 bg-white/95 text-slate-700 shadow-lg transition hover:rotate-90 hover:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+            >
+              <X className="h-5 w-5" />
+            </button>
+
+            <div className="relative flex min-h-[260px] items-center justify-center overflow-hidden bg-gradient-to-br from-slate-50 via-white to-slate-100 p-5 sm:min-h-[500px] sm:p-8">
+              <div className="pointer-events-none absolute inset-0 opacity-40" style={{ background: `radial-gradient(circle at 50% 45%, ${brand}24, transparent 65%)` }} />
+              {selectedProduct.image_url ? (
+                <img
+                  src={selectedProduct.image_url}
+                  alt={selectedProduct.name}
+                  className="relative z-10 max-h-[42dvh] w-full object-contain drop-shadow-xl transition-transform duration-500 sm:max-h-[68dvh] sm:hover:scale-105"
+                />
+              ) : (
+                <div className="relative z-10 flex flex-col items-center gap-3 text-slate-400">
+                  <ImageOff className="h-16 w-16" />
+                  <span className="text-sm font-medium">Imagen no disponible</span>
+                </div>
+              )}
+              <span className="absolute bottom-4 left-4 inline-flex items-center gap-1.5 rounded-full border border-white/80 bg-white/85 px-3 py-1.5 text-[11px] font-semibold text-slate-600 shadow-sm backdrop-blur">
+                <ZoomIn className="h-3.5 w-3.5" /> Vista ampliada
+              </span>
+            </div>
+
+            <div className="flex min-h-0 flex-col overflow-y-auto p-5 sm:justify-center sm:p-8 lg:p-10">
+              <span className="mb-3 w-fit rounded-full px-3 py-1 text-[10px] font-bold uppercase tracking-[.16em]" style={{ backgroundColor: `${brand}16`, color: brand }}>
+                {selectedProduct.category}
+              </span>
+              <h2 id="offer-product-title" className="pr-10 text-2xl font-black leading-tight tracking-tight sm:text-3xl">
+                {selectedProduct.name}
+              </h2>
+              <p id="offer-product-description" className="mt-3 whitespace-pre-line text-sm leading-relaxed text-slate-600 sm:text-base">
+                {selectedProduct.description || "Consulta la disponibilidad de este producto en nuestra sucursal."}
+              </p>
+
+              <div className="mt-7 rounded-2xl border border-slate-100 bg-slate-50 p-4 sm:p-5">
+                <p className="text-[10px] font-bold uppercase tracking-[.14em] text-slate-500">Precio</p>
+                <p className="mt-1 text-3xl font-black tracking-tight sm:text-4xl" style={{ color: brand }}>
+                  {formatCurrency(Number(selectedProduct.price))}
+                </p>
+                <div className="mt-4 flex items-center justify-between gap-3 border-t border-slate-200 pt-3">
+                  <span className="text-xs font-medium text-slate-500">Disponibilidad</span>
+                  <span className={`inline-flex items-center gap-2 rounded-full px-3 py-1.5 text-xs font-bold ${Number(selectedProduct.stock) > 0 ? "bg-emerald-100 text-emerald-700" : "bg-slate-200 text-slate-600"}`}>
+                    <span className={`h-2 w-2 rounded-full ${Number(selectedProduct.stock) > 0 ? "bg-emerald-500" : "bg-slate-400"}`} />
+                    {Number(selectedProduct.stock) > 0 ? "Disponible" : "Agotado"}
+                  </span>
+                </div>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => setSelectedProduct(null)}
+                className="mt-5 min-h-11 w-full rounded-xl px-5 py-3 text-sm font-bold text-white shadow-md transition hover:brightness-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2"
+                style={{ backgroundColor: brand }}
+              >
+                Volver al catálogo
+              </button>
+            </div>
+          </section>
+        </div>
+      )}
     </main>
   );
 }
