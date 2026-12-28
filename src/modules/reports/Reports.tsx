@@ -170,6 +170,9 @@ function Kpi({ label, value, hint }: { label: string; value: string; hint?: stri
 }
 const METHOD_LABEL: Record<string, string> = { cash: "Efectivo", card: "Tarjeta", transfer: "Transferencia", enzona: "EnZona", qr: "QR (registro histórico)" };
 const CHANNEL_LABEL: Record<string, string> = { pos: "Punto de venta", tables: "Mesas", delivery: "Domicilio", qr: "QR", whatsapp: "WhatsApp", rappi: "Rappi", didi: "DiDi", uber: "Uber" };
+const MOVEMENT_LABEL: Record<string, string> = { purchase: "Compra / entrada", sale: "Venta", production: "Producción", waste: "Merma", adjustment: "Ajuste", transfer: "Transferencia", return: "Devolución", consumption: "Consumo" };
+const ADJUSTMENT_LABEL: Record<string, string> = { data_entry_error: "Error de digitación", opening_balance: "Inventario inicial", count_surplus: "Sobrante de conteo", waste: "Merma", expired: "Vencimiento", damage: "Rotura o deterioro", theft: "Robo o extravío", internal_consumption: "Consumo interno" };
+const SALE_STATUS_LABEL: Record<string, string> = { completed: "Completada", cancelled: "Anulada", refunded: "Devuelta", partially_refunded: "Parcialmente devuelta" };
 
 export default function Reports() {
   const { tenantId, branches, memberships } = useTenantContext();
@@ -223,8 +226,7 @@ export default function Reports() {
     if (!data) return null;
     const validSales = data.sales.filter(s => ["completed","partially_refunded","refunded"].includes(s.status));
     const saleItems = data.items.filter(it => ["completed","partially_refunded","refunded"].includes(it.sales?.status));
-    const completed = validSales.filter(s => s.status === "completed");
-    const cancelledSales = data.sales.filter(s => s.status === "cancelled");
+        const cancelledSales = data.sales.filter(s => s.status === "cancelled");
     const previousValidSales = data.previousSales.filter(s => ["completed","partially_refunded","refunded"].includes(s.status));
     const previousSalesTotal = sum(previousValidSales,"total") - sum(previousValidSales,"tip_amount");
     const salesChange = previousSalesTotal ? ((sum(validSales,"total") - sum(validSales,"tip_amount") - previousSalesTotal) / previousSalesTotal) * 100 : null;
@@ -302,7 +304,7 @@ export default function Reports() {
     }));
     const movementRows = data.movements.map(m => ({
       date: m.created_at, branch: branchMap[m.branch_id]?.name ?? "—", product: m.products?.name ?? "—",
-      sku: m.products?.sku ?? "", type: m.movement_type, quantity: n(m.quantity), category: m.adjustment_category ?? "—",
+      sku: m.products?.sku ?? "", type: MOVEMENT_LABEL[m.movement_type] ?? m.movement_type, quantity: n(m.quantity), category: m.adjustment_category ? (ADJUSTMENT_LABEL[m.adjustment_category] ?? m.adjustment_category) : "—",
       reason: m.reason ?? "", affectsResults: m.affects_business_results ? "Sí" : "No",
       businessImpact: n(m.business_impact_amount), userId: m.user_id ?? "",
     }));
@@ -323,7 +325,7 @@ export default function Reports() {
     }));
     const saleRows = validSales.map(s => ({
       date: s.created_at, ticket: s.ticket_number ?? s.id, branch: branchMap[s.branch_id]?.name ?? "—",
-      employee: employeeMap.get(s.user_id) || "Usuario sin ficha", status: s.status,
+      employee: employeeMap.get(s.user_id) || "Usuario sin ficha", status: SALE_STATUS_LABEL[s.status] ?? s.status,
       channel: CHANNEL_LABEL[s.channel] ?? s.channel, subtotal: n(s.subtotal), tax: n(s.tax_total),
       discount: n(s.discount_total), tip: n(s.tip_amount), total: n(s.total)-n(s.tip_amount),
     }));
@@ -332,7 +334,7 @@ export default function Reports() {
       date: p.created_at, ticket: p.sales?.ticket_number ?? p.sale_id, method: METHOD_LABEL[p.method] ?? p.method,
       amount: n(p.amount), reference: p.reference ?? "", branch: branchMap[p.sales?.branch_id]?.name ?? "—",
     }));
-    const cashMovementRows = data.cashMovements.map(m => ({ date: m.created_at, type: m.type, amount: n(m.amount), reason: m.reason ?? "", userId: m.user_id ?? "", sessionId: m.session_id }));
+    const cashMovementRows = data.cashMovements.map(m => ({ date: m.created_at, type: m.type === "in" ? "Entrada" : m.type === "out" ? "Salida" : m.type, amount: n(m.amount), reason: m.reason ?? "", userId: m.user_id ?? "", sessionId: m.session_id }));
     const auditRows = data.audit.map(a => ({
       date: a.created_at, userId: a.user_id ?? "", action: a.action, entity: a.entity,
       entityId: a.entity_id ?? "", details: JSON.stringify(a.metadata ?? {}),
