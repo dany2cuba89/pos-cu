@@ -1,5 +1,6 @@
 import { useState } from "react";
 import BusinessSettings from "./BusinessSettings";
+import EnZonaSettings from "./EnZonaSettings";
 import BranchesSettings from "./BranchesSettings";
 import UsersSettings from "./UsersSettings";
 import TablesSettings from "./TablesSettings";
@@ -13,7 +14,7 @@ import Categories from "@/modules/products/Categories";
 import { cn } from "@/lib/utils";
 import {
   Building2, GitBranch, UtensilsCrossed, Users, Globe,
-  Receipt, Palette, Database, Wrench,
+  Receipt, Palette, Database, Wrench, WalletCards,
   ChevronRight, Ruler, Tags,
 } from "lucide-react";
 
@@ -29,6 +30,7 @@ const TABS = [
   { id: "datos",      label: "Datos",             icon: Database },
   { id: "units",      label: "Unidades de medida", icon: Ruler },
   { id: "ops",        label: "Operaciones",       icon: Wrench },
+  { id: "enzona",     label: "EnZona",             icon: WalletCards },
 ] as const;
 
 type TabId = (typeof TABS)[number]["id"];
@@ -75,6 +77,7 @@ export default function Settings() {
         {active === "datos"      && <DataManagement />}
         {active === "units"      && <UnitsSettings />}
         {active === "ops"        && <SystemMaintenance />}
+        {active === "enzona"     && <EnZonaSettings />}
       </div>
     </div>
   );
