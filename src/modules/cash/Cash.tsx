@@ -345,7 +345,7 @@ export default function Cash() {
                   <div className="text-[10px] flex items-center gap-1"><Wallet className="h-3 w-3" /> EnZona · API</div>
                   <Input type="number" value={counts.enzona} onChange={(e) => setCounts({ ...counts, enzona: e.target.value })} className="h-8 text-sm" />
                 </div>
-                {Number(session.total_qr) > 0 && <div className="space-y-1">
+                {Number(session?.total_qr ?? 0) > 0 && <div className="space-y-1">
                   <div className="text-[10px] flex items-center gap-1"><QrCode className="h-3 w-3" /> QR histórico (solo este turno)</div>
                   <Input type="number" value={counts.qr} onChange={(e) => setCounts({ ...counts, qr: e.target.value })} className="h-8 text-sm" />
                 </div>}
