@@ -65,15 +65,11 @@ SET search_path = public
 AS $$
 DECLARE
   v_intent public.enzona_payment_intents%ROWTYPE;
-  v_user_id uuid := public.current_app_user_id();
+  v_user_id uuid;
   v_sale_id uuid;
   v_sale_session_id uuid;
   v_payload jsonb;
 BEGIN
-  IF v_user_id IS NULL THEN
-    RAISE EXCEPTION 'Not authenticated';
-  END IF;
-
   SELECT * INTO v_intent
     FROM public.enzona_payment_intents
    WHERE id = _intent_id
@@ -82,6 +78,20 @@ BEGIN
   IF NOT FOUND THEN
     RAISE EXCEPTION 'Intento EnZona no encontrado';
   END IF;
+
+  v_user_id := v_intent.initiated_by;
+  IF v_user_id IS NULL OR NOT EXISTS (
+    SELECT 1 FROM public.app_users WHERE id = v_user_id AND status = 'active'
+  ) THEN
+    RAISE EXCEPTION 'El cajero que inició el pago ya no está activo';
+  END IF;
+
+  -- This SECURITY DEFINER RPC is service_role-only. Set the original cashier
+  -- as the transaction actor so checkout_sale can run safely even after the
+  -- browser session expires or a background reconciler resumes the intent.
+  PERFORM set_config('request.jwt.claim.sub', v_user_id::text, true);
+  PERFORM set_config('request.jwt.claims',
+    jsonb_build_object('sub', v_user_id, 'role', 'authenticated')::text, true);
 
   IF v_intent.status = 'completed' AND v_intent.sale_id IS NOT NULL THEN
     RETURN v_intent.sale_id;
