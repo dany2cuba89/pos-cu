@@ -114,7 +114,7 @@ export function PaymentDialog({ open, onOpenChange, total, tenantId, branchId, s
   callbacksRef.current = { onEnZonaStatus, onEnZonaCancel, onConfirm, grandTotal, tip, coupon, couponDiscount };
 
   useEffect(() => {
-    if (!open || !enzonaIntent || ["cancelled", "failed", "expired"].includes(enzonaIntent.status)) return;
+    if (!open || !enzonaIntent || ["completed", "cancelled", "failed", "expired"].includes(enzonaIntent.status)) return;
     let active = true;
     let checking = false;
     let completedHandled = false;
