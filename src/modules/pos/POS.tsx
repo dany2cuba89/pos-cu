@@ -379,7 +379,41 @@ export default function POS() {
     }
   });
 
-  const startEnZona = async ({ idempotencyKey, tip, couponCode, discount }: { idempotencyKey: string; tip: number; couponCode?: string; discount: number }) => {\n    if (!tenantId || !branchId) throw new Error("No hay empresa o sucursal activa.");\n    const checkout = {\n      items: lines.map((line) => ({\n        product_id: line.product.id, quantity: line.quantity, unit_price: Number(line.product.price),\n        tax_rate: 0, discount: line.discount || 0, modifiers: line.product._modifiers ?? [],\n      })),\n      discount_total: discount, customer_id: customerId, channel, tip_amount: tip, coupon_code: couponCode ?? null,\n    };\n    const { data, error } = await supabase.functions.invoke("enzona-payment", {\n      body: { action: "create", tenant_id: tenantId, branch_id: branchId, idempotency_key: idempotencyKey, checkout },\n    });\n    if (error || data?.error) throw new Error(data?.error ?? error?.message ?? "No se pudo iniciar el pago EnZona.");\n    if (!data?.intent?.id) throw new Error("EnZona no devolvió una intención de pago válida.");\n    return data.intent;\n  };\n\n  const checkEnZona = async (intentId: string) => {\n    if (!tenantId || !branchId) throw new Error("No hay empresa o sucursal activa.");\n    const { data, error } = await supabase.functions.invoke("enzona-payment", {\n      body: { action: "status", tenant_id: tenantId, branch_id: branchId, intent_id: intentId },\n    });\n    if (error || data?.error) throw new Error(data?.error ?? error?.message ?? "No se pudo consultar EnZona.");\n    return data;\n  };\n\n  const cancelEnZona = async (intentId: string) => {\n    if (!tenantId || !branchId) throw new Error("No hay empresa o sucursal activa.");\n    const { data, error } = await supabase.functions.invoke("enzona-payment", {\n      body: { action: "cancel", tenant_id: tenantId, branch_id: branchId, intent_id: intentId },\n    });\n    if (error || data?.error) throw new Error(data?.error ?? error?.message ?? "No se pudo cancelar el pago.");\n  };\n\n  const finalize = async (payments: PaymentLine[], cashReceived: number, tipAmount: number, couponCode?: string, discountAmount = 0, precreatedSaleId?: string) => {
+  const startEnZona = async ({ idempotencyKey, tip, couponCode, discount }: { idempotencyKey: string; tip: number; couponCode?: string; discount: number }) => {
+    if (!tenantId || !branchId) throw new Error("No hay empresa o sucursal activa.");
+    const checkout = {
+      items: lines.map((line) => ({
+        product_id: line.product.id, quantity: line.quantity, unit_price: Number(line.product.price),
+        tax_rate: 0, discount: line.discount || 0, modifiers: line.product._modifiers ?? [],
+      })),
+      discount_total: discount, customer_id: customerId, channel, tip_amount: tip, coupon_code: couponCode ?? null,
+    };
+    const { data, error } = await supabase.functions.invoke("enzona-payment", {
+      body: { action: "create", tenant_id: tenantId, branch_id: branchId, idempotency_key: idempotencyKey, checkout },
+    });
+    if (error || data?.error) throw new Error(data?.error ?? error?.message ?? "No se pudo iniciar el pago EnZona.");
+    if (!data?.intent?.id) throw new Error("EnZona no devolvió una intención de pago válida.");
+    return data.intent;
+  };
+
+  const checkEnZona = async (intentId: string) => {
+    if (!tenantId || !branchId) throw new Error("No hay empresa o sucursal activa.");
+    const { data, error } = await supabase.functions.invoke("enzona-payment", {
+      body: { action: "status", tenant_id: tenantId, branch_id: branchId, intent_id: intentId },
+    });
+    if (error || data?.error) throw new Error(data?.error ?? error?.message ?? "No se pudo consultar EnZona.");
+    return data;
+  };
+
+  const cancelEnZona = async (intentId: string) => {
+    if (!tenantId || !branchId) throw new Error("No hay empresa o sucursal activa.");
+    const { data, error } = await supabase.functions.invoke("enzona-payment", {
+      body: { action: "cancel", tenant_id: tenantId, branch_id: branchId, intent_id: intentId },
+    });
+    if (error || data?.error) throw new Error(data?.error ?? error?.message ?? "No se pudo cancelar el pago.");
+  };
+
+  const finalize = async (payments: PaymentLine[], cashReceived: number, tipAmount: number, couponCode?: string, discountAmount = 0, precreatedSaleId?: string) => {
     if (!tenantId || !branchId) return;
     if (lines.length === 0) return toast.error("Agrega productos al ticket");
     if (isPos && !openSession) return toast.error("Debes abrir caja antes de vender en presencial");
