@@ -20,7 +20,7 @@ interface PaymentDialogProps {
   tenantId?: string | null;
   submitting: boolean;
   branchId?: string | null;
-  onEnZonaStart: (args: { idempotencyKey: string; tip: number; couponCode?: string; discount: number }) => Promise<{ id: string; transaction_uuid: string; confirmation_url: string | null; status: string }>;
+  onEnZonaStart: (args: { idempotencyKey: string; tip: number; couponCode?: string; discount: number }) => Promise<{ id: string; transaction_uuid: string; confirmation_url: string | null; status: string; amount: number }>;
   onEnZonaStatus: (intentId: string) => Promise<{ status: string; sale_id?: string; message?: string }>;
   onEnZonaCancel: (intentId: string) => Promise<void>;
   onConfirm: (payments: PaymentLine[], cashReceived: number, tip: number, couponCode?: string, discount?: number, precreatedSaleId?: string) => Promise<void> | void;
@@ -54,7 +54,7 @@ export function PaymentDialog({ open, onOpenChange, total, tenantId, branchId, s
   const [coupon, setCoupon] = useState("");
   const [couponDiscount, setCouponDiscount] = useState(0);
   const [validatingCoupon, setValidatingCoupon] = useState(false);
-  const [enzonaIntent, setEnzonaIntent] = useState<{ id: string; transaction_uuid: string; confirmation_url: string | null; status: string; message?: string } | null>(null);
+  const [enzonaIntent, setEnzonaIntent] = useState<{ id: string; transaction_uuid: string; confirmation_url: string | null; status: string; amount: number; message?: string } | null>(null);
   const [enzonaBusy, setEnzonaBusy] = useState(false);
   const [enzonaIdempotencyKey, setEnzonaIdempotencyKey] = useState(() => String(Date.now() * 1000 + Math.floor(Math.random() * 1000)));
   const callbacksRef = useRef({ onEnZonaStatus, onEnZonaCancel, onConfirm, grandTotal: 0, tip: 0, coupon: "", couponDiscount: 0 });
@@ -129,7 +129,7 @@ export function PaymentDialog({ open, onOpenChange, total, tenantId, branchId, s
           completedHandled = true;
           setEnzonaBusy(true);
           await callbacksRef.current.onConfirm(
-            [{ method: "enzona", amount: callbacksRef.current.grandTotal, reference: `ENZONA:${enzonaIntent.transaction_uuid}` }],
+            [{ method: "enzona", amount: enzonaIntent.amount, reference: `ENZONA:${enzonaIntent.transaction_uuid}` }],
             0, callbacksRef.current.tip,
             callbacksRef.current.couponDiscount > 0 ? callbacksRef.current.coupon.trim().toUpperCase() : undefined,
             callbacksRef.current.couponDiscount, result.sale_id
@@ -142,7 +142,7 @@ export function PaymentDialog({ open, onOpenChange, total, tenantId, branchId, s
     void check();
     const timer = window.setInterval(check, 2500);
     return () => { active = false; window.clearInterval(timer); };
-  }, [open, enzonaIntent?.id, enzonaIntent?.status]);
+  }, [open, enzonaIntent?.id, enzonaIntent?.status, enzonaIntent?.transaction_uuid, enzonaIntent?.amount]);
 
   callbacksRef.current = { onEnZonaStatus, onEnZonaCancel, onConfirm, grandTotal, tip, coupon, couponDiscount };
 
@@ -185,6 +185,9 @@ export function PaymentDialog({ open, onOpenChange, total, tenantId, branchId, s
     return () => { active = false; window.clearInterval(timer); };
   }, [open, enzonaIntent?.id, enzonaIntent?.status]);
 
+  const activeIntentId = enzonaIntent?.id;
+  const activeIntentStatus = enzonaIntent?.status;
+  const activeIntentTransactionUuid = enzonaIntent?.transaction_uuid;
   const handleTipPercent = (p: number) => setTip(Math.round(discountedTotal * p));
 
   const toggleMixed = (enabled: boolean) => {
@@ -260,7 +263,7 @@ export function PaymentDialog({ open, onOpenChange, total, tenantId, branchId, s
             <span className="h-display text-lg sm:text-xl">Cobrar venta</span>
             <div className="shrink-0 text-right">
               <div className="h-meta">Total a pagar</div>
-              <div className="h-num text-2xl text-brand-600 sm:text-3xl">{formatCurrency(grandTotal)}</div>
+              <div className="h-num text-2xl text-brand-600 sm:text-3xl">{formatCurrency(enzonaIntent?.amount ?? grandTotal)}</div>
             </div>
           </DialogTitle>
         </DialogHeader>
