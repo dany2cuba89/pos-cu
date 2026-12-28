@@ -49,8 +49,7 @@ on public.enzona_configurations for select to authenticated
 using (
   public.has_branch_role(public.current_app_user_id(), tenant_id, null, array['owner']::public.app_role[])
   or exists (
-    select 1
-    from public.user_roles ur
+    select 1 from public.user_roles ur
     where ur.user_id = public.current_app_user_id()
       and ur.role = 'super_admin'::public.app_role
   )
