@@ -203,7 +203,7 @@ export default function Reports() {
     const salesChange = previousSalesTotal ? ((sum(validSales,"total") - sum(validSales,"tip_amount") - previousSalesTotal) / previousSalesTotal) * 100 : null;
     const refunds = data.returns.filter(r => r.status === "completed");
     const gross = sum(validSales, "subtotal") + sum(validSales, "tax_total") + sum(saleItems, "discount");
-    const itemDiscount = sum(data.items, "discount");
+    const itemDiscount = sum(saleItems, "discount");
     const couponDiscount = sum(validSales, "discount_total");
     const discountTotal = itemDiscount + couponDiscount;
     const refundTotal = sum(refunds, "amount");
@@ -262,9 +262,9 @@ export default function Reports() {
     const cashRows = data.sessions.map(s => ({
       id: s.id, branch: branchMap[s.branch_id]?.name ?? "—", opened: s.opened_at, closed: s.closed_at,
       status: s.status === "open" ? "Abierta" : "Cerrada", opening: n(s.opening_amount), expected: n(s.expected_amount),
-      countedCash: n(s.counted_cash), countedCard: n(s.counted_card), countedTransfer: n(s.counted_transfer),
-      countedQrLegacy: n(s.counted_qr), difference: n(s.difference), cash: n(s.total_cash), card: n(s.total_card),
-      transfer: n(s.total_transfer), qrLegacy: n(s.total_qr), cashIn: n(s.total_in), cashOut: n(s.total_out),
+      cashier: employeeMap.get(s.user_id) || "Usuario sin ficha", countedCash: n(s.counted_cash), countedCard: n(s.counted_card), countedTransfer: n(s.counted_transfer),
+      difference: n(s.difference), cash: n(s.total_cash), card: n(s.total_card),
+      transfer: n(s.total_transfer), cashIn: n(s.total_in), cashOut: n(s.total_out),
     }));
     const stockRows = data.stocks.map(s => ({
       branch: branchMap[s.branch_id]?.name ?? "—", center: s.inventory_centers?.name ?? "—",
@@ -312,23 +312,25 @@ export default function Reports() {
     }));
     const daily = Object.values(byDay).sort((a,b) => a.date.localeCompare(b.date));
     const stockLow = stockRows.filter(s => s.status !== "Normal");
+    const soldProductIds = new Set(saleItems.map(it => it.product_id).filter(Boolean));
+    const noSalesRows = stockRows.filter(s => s.quantity > 0 && !soldProductIds.has(s.product_id));
     const lossRows = movementRows.filter(m => m.affectsResults === "Sí");
     const cashVariance = sum(cashRows.filter(r => r.status === "Cerrada"), "difference");
     return {
       validSales, completed, tickets, gross, itemDiscount, couponDiscount, discountTotal, refundTotal, previousSalesTotal, salesChange, byCategory: Object.values(byCategory).sort((a,b)=>b.revenue-a.revenue), cancelledRows,
       salesBeforeReturns, netSales, tips, taxes: sum(validSales, "tax_total"), average: tickets ? netSales/tickets : 0,
       byMethod: Object.values(byMethod).sort((a,b) => b.amount-a.amount),
-      byBranch: Object.values(branchMap), byProduct: productRows, daily, byChannel: Object.values(byChannel),
+      byBranch: Object.values(branchMap), byProduct: productRows, daily, byChannel: Object.values(byChannel), noSalesRows,
       byEmployee: Object.values(byEmployee).sort((a,b) => b.sales-a.sales), cashRows, stockRows, stockLow,
       movementRows, transferRows, expenseRows, returnRows, saleRows, paymentRows, cashMovementRows, auditRows,
       inventoryValue: sum(stockRows,"stockValue"), inventoryLoss: sum(lossRows,"businessImpact"),
       inventoryLossCount: lossRows.length, cashVariance, sessionsOpen: cashRows.filter(r => r.status === "Abierta").length,
-      noMovement: stockRows.filter(s => s.quantity > 0).length,
+      noMovement: noSalesRows.length,
     };
   }, [data]);
 
   const exportRows: Record<string, Row[]> = {
-    ventas: report?.saleRows ?? [], resumen: report ? [{ desde: dateFrom, hasta: dateTo, sucursal: reportBranchId === "all" ? "Todas las sucursales" : accessibleBranches.find(b=>b.id===reportBranchId)?.name ?? "Sucursal", ventasNetasAntesDeDevoluciones: report.salesBeforeReturns, devoluciones: report.refundTotal, ventasNetas: report.netSales, tickets: report.tickets, ticketPromedio: report.average, descuentos: report.discountTotal, impuestos: report.taxes, propinas: report.tips, variacionVsPeriodoAnteriorPct: report.salesChange }] : [], ventas_por_dia: report?.daily ?? [], ventas_por_sucursal: report?.byBranch ?? [], ventas_por_canal: report?.byChannel ?? [], ventas_por_empleado: report?.byEmployee ?? [], ventas_por_categoria: report?.byCategory ?? [], anulaciones: report?.cancelledRows ?? [], productos: report?.byProduct ?? [], pagos: report?.paymentRows ?? [],
+    ventas: report?.saleRows ?? [], resumen: report ? [{ desde: dateFrom, hasta: dateTo, sucursal: reportBranchId === "all" ? "Todas las sucursales" : accessibleBranches.find(b=>b.id===reportBranchId)?.name ?? "Sucursal", ventasNetasAntesDeDevoluciones: report.salesBeforeReturns, devoluciones: report.refundTotal, ventasNetas: report.netSales, tickets: report.tickets, ticketPromedio: report.average, descuentos: report.discountTotal, impuestos: report.taxes, propinas: report.tips, variacionVsPeriodoAnteriorPct: report.salesChange }] : [], ventas_por_dia: report?.daily ?? [], ventas_por_sucursal: report?.byBranch ?? [], ventas_por_canal: report?.byChannel ?? [], ventas_por_empleado: report?.byEmployee ?? [], ventas_por_categoria: report?.byCategory ?? [], anulaciones: report?.cancelledRows ?? [], productos: report?.byProduct ?? [], productos_sin_ventas: report?.noSalesRows ?? [], pagos: report?.paymentRows ?? [],
     caja: report?.cashRows ?? [], movimientos_caja: report?.cashMovementRows ?? [], inventario: report?.stockRows ?? [], movimientos: report?.movementRows ?? [],
     transferencias: report?.transferRows ?? [], devoluciones: report?.returnRows ?? [], gastos: report?.expenseRows ?? [],
     auditoria: report?.auditRows ?? [],
@@ -338,7 +340,7 @@ export default function Reports() {
     downloadXlsx("BARYKA_Informe_" + dateFrom + "_a_" + dateTo, Object.entries(exportRows).map(([name, rows]) => ({ name, rows })));
   };
   const exportCurrent = () => {
-    const key: Record<string,string> = { overview:"ventas", sales:"ventas", products:"productos", cash:"caja", inventory:"inventario", operations:"movimientos", audit:"auditoria" };
+    const key: Record<string,string> = { overview:"resumen", sales:"ventas", products:"productos", cash:"caja", inventory:"inventario", operations:"movimientos", audit:"auditoria" };
     const name = key[tab] ?? "ventas";
     downloadCSV("BARYKA_" + name + "_" + dateFrom + "_a_" + dateTo, exportRows[name] ?? []);
   };
@@ -351,7 +353,7 @@ export default function Reports() {
     products: [{key:"name",label:"Producto"},{key:"sku",label:"SKU"},{key:"category",label:"Categoría"},{key:"units",label:"Unidades"},{key:"gross",label:"Importe antes de descuento",money:true},{key:"discount",label:"Descuentos",money:true},{key:"revenue",label:"Importe vendido",money:true}],
     cashMovements: [{key:"date",label:"Fecha",date:true},{key:"type",label:"Tipo"},{key:"amount",label:"Importe",money:true},{key:"reason",label:"Motivo"},{key:"userId",label:"Usuario"},{key:"sessionId",label:"Turno"}],
     payments: [{key:"date",label:"Fecha",date:true},{key:"ticket",label:"Ticket"},{key:"branch",label:"Sucursal"},{key:"method",label:"Medio de pago"},{key:"amount",label:"Importe",money:true},{key:"reference",label:"Referencia"}],
-    cash: [{key:"branch",label:"Sucursal"},{key:"opened",label:"Apertura",date:true},{key:"closed",label:"Cierre",date:true},{key:"status",label:"Estado"},{key:"opening",label:"Fondo inicial",money:true},{key:"expected",label:"Esperado",money:true},{key:"countedCash",label:"Efectivo contado",money:true},{key:"countedTransfer",label:"Transferencia contada",money:true},{key:"countedQrLegacy",label:"QR histórico contado",money:true},{key:"difference",label:"Diferencia",money:true}],
+    cash: [{key:"branch",label:"Sucursal"},{key:"cashier",label:"Cajero"},{key:"opened",label:"Apertura",date:true},{key:"closed",label:"Cierre",date:true},{key:"status",label:"Estado"},{key:"opening",label:"Fondo inicial",money:true},{key:"expected",label:"Efectivo esperado",money:true},{key:"countedCash",label:"Efectivo contado",money:true},{key:"countedCard",label:"Tarjeta contada",money:true},{key:"countedTransfer",label:"Transferencia contada",money:true},{key:"difference",label:"Diferencia",money:true}],
     inventory: [{key:"branch",label:"Sucursal"},{key:"center",label:"Centro"},{key:"product",label:"Producto"},{key:"sku",label:"SKU"},{key:"quantity",label:"Existencia"},{key:"unit",label:"Unidad"},{key:"cost",label:"Costo unitario",money:true},{key:"stockValue",label:"Valor al costo",money:true},{key:"minStock",label:"Mínimo"},{key:"status",label:"Estado"}],
     movements: [{key:"date",label:"Fecha",date:true},{key:"branch",label:"Sucursal"},{key:"product",label:"Producto"},{key:"sku",label:"SKU"},{key:"type",label:"Movimiento"},{key:"quantity",label:"Cantidad"},{key:"category",label:"Categoría"},{key:"reason",label:"Motivo"},{key:"affectsResults",label:"Afecta resultados"},{key:"businessImpact",label:"Impacto económico",money:true}],
     returns: [{key:"date",label:"Fecha",date:true},{key:"branch",label:"Sucursal"},{key:"amount",label:"Importe",money:true},{key:"reason",label:"Motivo"},{key:"refundMethod",label:"Método de devolución"},{key:"userId",label:"Empleado"},{key:"supervisor",label:"Supervisor"},{key:"saleId",label:"Venta original"}],
@@ -443,6 +445,7 @@ export default function Reports() {
             <Kpi label="Movimientos con impacto" value={String(report.inventoryLossCount)}/>
           </div>
           <div className="glass rounded-2xl p-4"><div className="font-semibold mb-3">Existencias por sucursal y centro</div><Table rows={report.stockRows} columns={columns.inventory}/></div>
+          <div className="glass rounded-2xl p-4"><div className="font-semibold mb-3">Productos con existencia y sin ventas en el período</div><Table rows={report.noSalesRows} columns={columns.inventory}/></div>
           <div className="glass rounded-2xl p-4"><div className="font-semibold mb-3">Kardex · movimientos de inventario</div><Table rows={report.movementRows} columns={columns.movements}/></div>
           <div className="glass rounded-2xl p-4"><div className="font-semibold mb-3">Transferencias entre sucursales</div><Table rows={report.transferRows} columns={[{key:"date",label:"Fecha",date:true},{key:"from",label:"Origen"},{key:"to",label:"Destino"},{key:"product",label:"Producto"},{key:"sku",label:"SKU"},{key:"quantity",label:"Cantidad"},{key:"reason",label:"Motivo"}]}/></div>
         </TabsContent>
