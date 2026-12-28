@@ -231,7 +231,7 @@ export default function Reports() {
     const previousSalesTotal = sum(previousValidSales,"total") - sum(previousValidSales,"tip_amount");
     const salesChange = previousSalesTotal ? ((sum(validSales,"total") - sum(validSales,"tip_amount") - previousSalesTotal) / previousSalesTotal) * 100 : null;
     const refunds = data.returns.filter(r => r.status === "completed");
-    const gross = sum(validSales, "subtotal") + sum(validSales, "tax_total") + sum(saleItems, "discount") + sum(validSales, "discount_total");
+    const gross = saleItems.reduce((total, item) => total + n(item.quantity) * n(item.unit_price) * (1 + n(item.tax_rate) / 100), 0) + sum(validSales, "discount_total");
     const itemDiscount = sum(saleItems, "discount");
     const couponDiscount = sum(validSales, "discount_total");
     const discountTotal = itemDiscount + couponDiscount;
