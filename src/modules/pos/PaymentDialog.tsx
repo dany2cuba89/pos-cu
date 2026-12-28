@@ -71,7 +71,23 @@ export function PaymentDialog({ open, onOpenChange, total, tenantId, branchId, s
     setTip(0);
     setCoupon("");
     setCouponDiscount(0);
+    setEnzonaIntent(null);
+    setEnzonaBusy(false);
+    setEnzonaIdempotencyKey(String(Date.now() * 1000 + Math.floor(Math.random() * 1000)));
   }, [open, total]);
+
+  const { data: enzonaEnabled = false } = useQuery({
+    queryKey: ["enzona-pos-availability", tenantId, branchId],
+    enabled: open && !!tenantId && !!branchId,
+    staleTime: 30000,
+    queryFn: async () => {
+      const { data, error } = await supabase.functions.invoke("enzona-payment", {
+        body: { action: "availability", tenant_id: tenantId, branch_id: branchId },
+      });
+      if (error) return false;
+      return data?.enabled === true;
+    },
+  });
 
   const tenderedNum = Math.max(0, Number(tendered) || 0);
   const discountedTotal = Math.max(0, total - couponDiscount);
@@ -128,6 +144,43 @@ export function PaymentDialog({ open, onOpenChange, total, tenantId, branchId, s
     return () => { active = false; window.clearInterval(timer); };
   }, [open, enzonaIntent?.id, enzonaIntent?.status]);
 
+  callbacksRef.current = { onEnZonaStatus, onEnZonaCancel, onConfirm, grandTotal, tip, coupon, couponDiscount };
+
+  useEffect(() => {
+    if (!open || !enzonaIntent || ["cancelled", "failed", "expired"].includes(enzonaIntent.status)) return;
+    let active = true;
+    let checking = false;
+    let completedHandled = false;
+    const check = async () => {
+      if (!active || checking || completedHandled) return;
+      checking = true;
+      try {
+        const result = await callbacksRef.current.onEnZonaStatus(enzonaIntent.id);
+        if (!active) return;
+        setEnzonaIntent(current => current ? { ...current, status: result.status, message: result.message } : current);
+        if (result.status === "completed" && result.sale_id) {
+          completedHandled = true;
+          setEnzonaBusy(true);
+          await callbacksRef.current.onConfirm(
+            [{ method: "enzona", amount: callbacksRef.current.grandTotal, reference: `ENZONA:${enzonaIntent.transaction_uuid}` }],
+            0,
+            callbacksRef.current.tip,
+            callbacksRef.current.couponDiscount > 0 ? callbacksRef.current.coupon.trim().toUpperCase() : undefined,
+            callbacksRef.current.couponDiscount,
+            result.sale_id
+          );
+        }
+      } catch (error: any) {
+        if (active) setEnzonaIntent(current => current ? { ...current, message: error?.message ?? "No se pudo consultar el estado; se reintentará." } : current);
+      } finally {
+        checking = false;
+      }
+    };
+    void check();
+    const timer = window.setInterval(check, 2500);
+    return () => { active = false; window.clearInterval(timer); };
+  }, [open, enzonaIntent?.id, enzonaIntent?.status]);
+
   const handleTipPercent = (p: number) => setTip(Math.round(discountedTotal * p));
 
   const toggleMixed = (enabled: boolean) => {
@@ -167,14 +220,31 @@ export function PaymentDialog({ open, onOpenChange, total, tenantId, branchId, s
     } finally { setValidatingCoupon(false); }
   };
 
-  const confirmPayment = () => {
+  const confirmPayment = async () => {
+    if (method === "enzona") {
+      setEnzonaBusy(true);
+      try {
+        const intent = await onEnZonaStart({
+          idempotencyKey: enzonaIdempotencyKey,
+          tip,
+          couponCode: couponDiscount > 0 ? coupon.trim().toUpperCase() : undefined,
+          discount: couponDiscount,
+        });
+        setEnzonaIntent(intent);
+      } catch (error: any) {
+        toast.error(error?.message ?? "No se pudo iniciar el pago EnZona");
+      } finally {
+        setEnzonaBusy(false);
+      }
+      return;
+    }
     const payments: PaymentLine[] = mixed
       ? [
           ...(cashPartNum > 0 ? [{ method: "cash" as const, amount: cashPartNum, reference: null }] : []),
           ...(transferPartNum > 0 ? [{ method: "transfer" as const, amount: transferPartNum, reference: transferReference.trim() }] : []),
         ]
       : [{ method, amount: grandTotal, reference: method === "transfer" ? transferReference.trim() : null }];
-    onConfirm(payments, mixed ? cashReceivedNum : tenderedNum, tip,
+    void onConfirm(payments, mixed ? cashReceivedNum : tenderedNum, tip,
       couponDiscount > 0 ? coupon.trim().toUpperCase() : undefined, couponDiscount);
   };
 
@@ -193,7 +263,30 @@ export function PaymentDialog({ open, onOpenChange, total, tenantId, branchId, s
 
         <div className="grid min-h-0 flex-1 grid-cols-1 overflow-y-auto overscroll-contain md:grid-cols-[minmax(0,1fr)_300px] md:overflow-hidden">
           <div className="order-1 min-w-0 space-y-4 p-3 sm:space-y-5 sm:p-5 md:overflow-y-auto">
-            <section className="space-y-2.5">
+            {enzonaIntent && (
+              <section className="flex flex-col items-center gap-3 rounded-xl border border-[var(--brand-600)]/30 bg-[var(--brand-600)]/5 p-4 text-center">
+                <div className="flex items-center gap-2 font-bold"><Wallet className="h-5 w-5" /> Pago EnZona</div>
+                <div className="text-sm text-muted-foreground">
+                  {enzonaIntent.status === "completed" ? "Pago confirmado. Registrando la venta…"
+                    : enzonaIntent.status === "reconciliation_required" ? "El pago fue completado por EnZona. BARYKA está recuperando el registro de la venta. No vuelvas a cobrar."
+                    : enzonaIntent.status === "failed" ? "EnZona rechazó el pago."
+                    : enzonaIntent.status === "cancelled" ? "El pago fue cancelado."
+                    : "Esperando la confirmación del cliente en EnZona…"}
+                </div>
+                {enzonaIntent.confirmation_url && <QRCodeSVG value={enzonaIntent.confirmation_url} size={184} level="M" includeMargin />}
+                {enzonaIntent.confirmation_url && <button type="button" className="g-btn g-btn-primary" onClick={() => window.open(enzonaIntent.confirmation_url!, "_blank", "noopener,noreferrer")}>Abrir pago en EnZona</button>}
+                <div className="text-xs text-muted-foreground">Referencia: {enzonaIntent.transaction_uuid || enzonaIntent.id}</div>
+                {enzonaIntent.message && <div className="text-xs text-muted-foreground">{enzonaIntent.message}</div>}
+                {["pending", "confirmed", "processing", "reconciliation_required"].includes(enzonaIntent.status) && <div className="flex items-center gap-2 text-xs"><Loader2 className="h-4 w-4 animate-spin" /> Consultando estado automáticamente</div>}
+                {enzonaIntent.status === "pending" && <button type="button" className="g-btn g-btn-ghost" disabled={enzonaBusy} onClick={async () => {
+                  setEnzonaBusy(true);
+                  try { await onEnZonaCancel(enzonaIntent.id); setEnzonaIntent(current => current ? { ...current, status: "cancelled" } : current); }
+                  catch (e: any) { toast.error(e?.message ?? "No se pudo cancelar el pago"); }
+                  finally { setEnzonaBusy(false); }
+                }}>Cancelar intento</button>}
+              </section>
+            )}
+            <section className={cn("space-y-2.5", enzonaIntent && "hidden")}>
               <div className="h-label uppercase tracking-widest">Método de pago</div>
               <div className={cn("grid grid-cols-2 gap-2", enzonaEnabled ? "sm:grid-cols-5" : "sm:grid-cols-4")}>
                 {METHODS.map(m => {
@@ -338,10 +431,11 @@ export function PaymentDialog({ open, onOpenChange, total, tenantId, branchId, s
         </div>
 
         <div className="shrink-0 border-t border-[var(--g-hairline)] bg-background/95 p-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] backdrop-blur sm:px-5">
-          <button type="button" className="g-btn g-btn-primary g-btn-touch min-h-12 w-full text-base font-black shadow-lg sm:text-lg"
-            disabled={submitting || !canConfirm} onClick={confirmPayment}>
-            {submitting ? <Loader2 className="h-5 w-5 animate-spin" /> : <>PAGAR {formatCurrency(grandTotal)}</>}
-          </button>
+          {!enzonaIntent && <button type="button" className="g-btn g-btn-primary g-btn-touch min-h-12 w-full text-base font-black shadow-lg sm:text-lg"
+            disabled={submitting || enzonaBusy || !canConfirm} onClick={confirmPayment}>
+            {submitting || enzonaBusy ? <Loader2 className="h-5 w-5 animate-spin" /> : <>PAGAR {formatCurrency(grandTotal)}</>}
+          </button>}
+          {enzonaIntent && ["cancelled", "failed", "expired"].includes(enzonaIntent.status) && <button type="button" className="g-btn g-btn-ghost g-btn-touch min-h-12 w-full" onClick={() => setEnzonaIntent(null)}>Volver a los métodos de pago</button>}
         </div>
       </DialogContent>
     </Dialog>
