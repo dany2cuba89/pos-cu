@@ -18,7 +18,7 @@ type ReportData = {
 };
 const HEADER_LABELS: Record<string, string> = {
   id: "Identificador", date: "Fecha", created_at: "Fecha de registro", opened: "Apertura", closed: "Cierre",
-  ticket: "Ticket", branch: "Sucursal", employee: "Empleado", cashier: "Cajero", status: "Estado", channel: "Canal",
+  ticket: "Ticket", tickets: "Tickets", branch: "Sucursal", employee: "Empleado", cashier: "Cajero", status: "Estado", channel: "Canal",
   subtotal: "Subtotal", tax: "Impuestos", discount: "Descuento", tip: "Propina", total: "Total",
   name: "Producto", sku: "SKU", category: "Categoría", units: "Unidades", gross: "Importe antes de descuentos",
   revenue: "Importe vendido", method: "Medio de pago", operations: "Operaciones", amount: "Importe",
@@ -36,7 +36,6 @@ const HEADER_LABELS: Record<string, string> = {
   desde: "Desde", hasta: "Hasta", sucursal: "Sucursal", ventasNetasAntesDeDevoluciones: "Ventas netas antes de devoluciones",
   ventasNetas: "Ventas netas", ticketPromedio: "Ticket promedio", impuestos: "Impuestos", propinas: "Propinas",
   variacionVsPeriodoAnteriorPct: "Variación vs período anterior (%)", ventasBrutasAntesDeDescuentos: "Ventas brutas antes de descuentos",
-  employee: "Empleado", tickets: "Tickets", category: "Categoría", sales: "Ventas", refunds: "Devoluciones",
 };
 const PAGE_SIZE = 1000;
 async function fetchAll(build: (from: number, to: number) => any): Promise<Row[]> {
