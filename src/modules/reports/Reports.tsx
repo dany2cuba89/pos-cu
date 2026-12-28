@@ -58,7 +58,7 @@ const csvCell = (value: any) => {
 function downloadCSV(name: string, rows: Row[]) {
   if (!rows.length) return toast.info("No hay datos para exportar");
   const headers = Object.keys(rows[0]);
-  const csv = "\uFEFF" + headers.map(csvCell).join(";") + "\r\n" +
+  const csv = "\uFEFF" + headers.map(key => csvCell(HEADER_LABELS[key] ?? key)).join(";") + "\r\n" +
     rows.map(row => headers.map(key => csvCell(row[key])).join(";")).join("\r\n");
   const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
   const url = URL.createObjectURL(blob);
