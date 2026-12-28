@@ -120,7 +120,7 @@ function downloadXlsx(name: string, sheets: { name: string; rows: Row[] }[]) {
         const key = keys[colIndex] ?? "";
         if (rowIndex === 0) return '<c r="' + ref + '" s="1" t="inlineStr"><is><t>' + xml(value) + '</t></is></c>';
         if (typeof value === "number" && Number.isFinite(value)) {
-          const money = /(amount|total|sales|revenue|discount|tax|tip|gross|cost|price|difference|expected|counted|cash|card|transfer|stockValue|average|refund|expense|opening)/i.test(key);
+          const money = /(amount|total|sales|ventas|netas|promedio|descuentos|impuestos|propinas|devoluciones|revenue|discount|tax|tip|gross|cost|price|difference|expected|counted|cash|card|transfer|enzona|stockValue|inventoryValue|average|refund|expense|opening)/i.test(key);
           return '<c r="' + ref + '" s="' + (money ? "3" : "2") + '"><v>' + value + '</v></c>';
         }
         return '<c r="' + ref + '" t="inlineStr"><is><t xml:space="preserve">' + xml(value) + '</t></is></c>';
