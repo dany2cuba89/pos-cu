@@ -106,7 +106,7 @@ Las transiciones se validan en servidor y no se permiten retrocesos de estado.
 - El primer checkout realiza una comprobación previa de existencias y descuenta las reservas QR activas. Esta comprobación no bloquea stock durante los minutos que el cliente permanece en EnZona.
 - La salida definitiva vuelve a validar existencias mediante checkout_sale. Si el stock cambia mientras el pago está pendiente y la venta no puede registrarse, la intención pasa a reconciliation_required; no se debe volver a cobrar al cliente.
 - Una fase posterior puede incorporar reservas temporales atómicas para reducir esta ventana de concurrencia.
-- La reserva se libera al cancelar/expirar/fallar y se consume exactamente una vez al completar.
+- En esta primera entrega no existe reserva temporal de stock para las intenciones EnZona; se evita consumir inventario antes del pago y se revalida al registrar la venta.
 - No duplicar ni interferir con reservas existentes de pedidos QR/mesas.
 
 ## 7. Seguridad y credenciales
