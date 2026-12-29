@@ -4,8 +4,8 @@ import { supabase } from "@/integrations/supabase/client";
 import { Loader2, Search, Store, ImageOff, RefreshCw, MapPin, Package, X } from "lucide-react";
 import { formatCurrency, formatTime } from "@/lib/format";
 
-type OfferRelatedProduct = { id: string; name: string; description?: string | null; price: number; image_url?: string | null; stock: number; unit_code?: string | null; category: string };
-type OfferProduct = { id: string; name: string; description?: string | null; price: number; image_url?: string | null; stock: number; unit_code?: string | null; related_products?: OfferRelatedProduct[] };
+type OfferRelatedProduct = { id: string; name: string; description?: string | null; price: number; original_price?: number; price_currency?: string; rate_missing?: boolean; image_url?: string | null; stock: number; unit_code?: string | null; category: string };
+type OfferProduct = { id: string; name: string; description?: string | null; price: number; original_price?: number; price_currency?: string; rate_missing?: boolean; image_url?: string | null; stock: number; unit_code?: string | null; related_products?: OfferRelatedProduct[] };
 type OfferCategory = { id: string; name: string; color?: string | null; products: OfferProduct[] };
 type OfferData = { branch: { id: string; name: string; address?: string | null; tenant_name: string; tenant_logo?: string | null; tenant_color?: string | null }; categories: OfferCategory[] };
 type OfferVisitStats = { total_visits: number; visits_last_24h: number };
@@ -162,7 +162,16 @@ export default function PublicOffer() {
                   <h2 className="line-clamp-2 min-h-9 text-xs font-bold leading-snug sm:min-h-10 sm:text-sm">{p.name}</h2>
                   {p.description && <p className="mt-1 line-clamp-2 text-[11px] leading-snug text-muted-foreground sm:text-xs">{p.description}</p>}
                   <div className="mt-3 flex flex-wrap items-end justify-between gap-1.5">
-                    <span className="text-base font-black leading-none sm:text-lg" style={{ color: brand }}>{formatCurrency(Number(p.price))}</span>
+                    <div className="min-w-0">
+                      <span className="text-base font-black leading-none sm:text-lg" style={{ color: brand }}>
+                        {p.rate_missing ? "Precio no disponible" : formatCurrency(Number(p.price), "CUP")}
+                      </span>
+                      {p.price_currency && p.price_currency !== "CUP" && !p.rate_missing && (
+                        <span className="mt-1 block text-[10px] text-muted-foreground">
+                          {formatCurrency(Number(p.original_price), p.price_currency)} · elTOQUE
+                        </span>
+                      )}
+                    </div>
                     <span className={`rounded-full px-2 py-1 text-[9px] font-bold sm:text-[10px] ${Number(p.stock) > 0 ? "bg-emerald-500/10 text-emerald-600" : "bg-muted text-muted-foreground"}`}>{Number(p.stock) > 0 ? "Disponible" : "Agotado"}</span>
                   </div>
                 </div>
