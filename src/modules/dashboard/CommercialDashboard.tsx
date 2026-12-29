@@ -113,11 +113,11 @@ export default function CommercialDashboard() {
       for (const item of items) {
         const p = item.product_id ? productMap.get(item.product_id) : undefined;
         const key = item.product_id ?? item.product_name;
-        const row = productStats.get(key) ?? { name: item.product_name, qty: 0, revenue: 0, cost: 0 };
+        const row = productStats.get(key) ?? { name: item.product_name, qty: 0, revenue: 0, cost: 0, costKnown: true, costKnownRevenue: 0 };
         const qty = n(item.quantity);
         row.qty += qty;
         row.revenue += n(item.line_total);
-        row.cost += p?.cost == null ? 0 : n(p.cost) * qty;
+        if (p?.cost == null) row.costKnown = false;\n        else { row.cost += n(p.cost) * qty; row.costKnownRevenue += n(item.line_total); }
         productStats.set(key, row);
       }
       const productsSold = [...productStats.values()];
@@ -126,7 +126,7 @@ export default function CommercialDashboard() {
       const estimatedGrossProfit = totalRevenueItems - estimatedCost;
       const grossMarginPct = totalRevenueItems > 0 ? estimatedGrossProfit / totalRevenueItems * 100 : 0;
       const bestSellers = [...productsSold].sort((a, b) => b.qty - a.qty).slice(0, 7);
-      const bestProfit = [...productsSold].sort((a, b) => (b.revenue - b.cost) - (a.revenue - a.cost)).slice(0, 7);
+      const bestProfit = productsSold.filter((p) => p.costKnown).sort((a, b) => (b.revenue - b.cost) - (a.revenue - a.cost)).slice(0, 7);
 
       const stockMap = new Map<string, { name: string; qty: number; cost: number; min: number }>();
       for (const row of (stockResult.data ?? []) as unknown as Stock[]) {
@@ -146,7 +146,7 @@ export default function CommercialDashboard() {
 
       const byDay = new Map<string, number>();
       for (const sale of currentSales) {
-        const key = new Intl.DateTimeFormat("es-CU", { day: "2-digit", month: "short" }).format(new Date(sale.created_at));
+        const key = new Intl.DateTimeFormat("es-CU", { day: "2-digit", month: "short", timeZone: "America/Havana" }).format(new Date(sale.created_at));
         byDay.set(key, (byDay.get(key) ?? 0) + n(sale.total));
       }
       const daily = [...byDay.entries()];
@@ -188,9 +188,9 @@ export default function CommercialDashboard() {
     {isLoading && <div className="glass rounded-xl p-8 text-center text-sm text-muted-foreground">Calculando indicadores del negocio…</div>}
     {data && <>
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <Metric title="Ventas netas completadas" value={money(data.currentRevenue)} hint={`${data.currentCount} operaciones · ${periodLabel}`} icon={Wallet} />
+        <Metric title="Ventas completadas" value={money(data.currentRevenue)} hint={`${data.currentCount} operaciones · ${periodLabel}`} icon={Wallet} />
         <Metric title="Ticket promedio" value={money(data.currentAverage)} hint={`Anterior: ${money(data.previousAverage)}`} icon={ShoppingBag} />
-        <Metric title="Margen bruto estimado" value={money(data.estimatedGrossProfit)} hint={`${numberFmt.format(data.grossMarginPct)}% sobre las líneas vendidas`} icon={TrendingUp} />
+        <Metric title="Margen bruto estimado" value={money(data.estimatedGrossProfit)} hint={`${numberFmt.format(data.grossMarginPct)}% sobre ${money(data.costCoverage)} con costo conocido`} icon={TrendingUp} />
         <Metric title="Valor del inventario" value={money(data.inventoryValue)} hint={`${data.stockCount} productos con existencia`} icon={Package} />
       </div>
 
@@ -216,9 +216,9 @@ export default function CommercialDashboard() {
 
       <div className="grid gap-4 xl:grid-cols-2">
         <section className="glass min-w-0 rounded-2xl p-4 sm:p-5">
-          <h2 className="mb-1 font-semibold">Mayor contribución bruta estimada</h2><p className="mb-4 text-xs text-muted-foreground">Ingresos menos costo actual del producto; no es utilidad neta.</p>
+          <h2 className="mb-1 font-semibold">Mayor contribución bruta estimada</h2><p className="mb-4 text-xs text-muted-foreground">Ingresos menos costo actual, solo en productos con costo registrado; no es utilidad neta.</p>
           {data.bestProfit.length ? <div className="space-y-3">{data.bestProfit.map((p) => <div key={p.name} className="flex items-center justify-between gap-3 border-b pb-2 last:border-0"><div className="min-w-0"><p className="truncate text-sm font-medium">{p.name}</p><p className="text-xs text-muted-foreground">Venta: {money(p.revenue)} · Costo estimado: {money(p.cost)}</p></div><strong className="shrink-0 text-sm tabular-nums">{money(p.revenue - p.cost)}</strong></div>)}</div> : <p className="py-6 text-center text-sm text-muted-foreground">Sin datos de costo para calcular.</p>}
-          <div className="mt-4 rounded-lg bg-muted/50 p-3 text-xs text-muted-foreground">Costo calculado con el costo maestro actual, no con el costo histórico de cada compra. No incluye salarios, impuestos, alquiler ni otros gastos.</div>
+          <div className="mt-4 rounded-lg bg-muted/50 p-3 text-xs text-muted-foreground">Costo calculado con el costo maestro actual, no con el costo histórico de cada compra. Las líneas sin costo configurado se excluyen de este margen. No incluye salarios, impuestos, alquiler ni otros gastos.</div>
         </section>
         <section className="glass min-w-0 rounded-2xl p-4 sm:p-5">
           <h2 className="mb-1 font-semibold">Reposición y productos sin venta</h2><p className="mb-4 text-xs text-muted-foreground">Inventario positivo que no aparece en ventas del período.</p>
