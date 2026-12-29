@@ -4,7 +4,8 @@ import { supabase } from "@/integrations/supabase/client";
 import { Loader2, Search, Store, ImageOff, RefreshCw, MapPin, Package, X } from "lucide-react";
 import { formatCurrency, formatTime } from "@/lib/format";
 
-type OfferProduct = { id: string; name: string; description?: string | null; price: number; image_url?: string | null; stock: number; unit_code?: string | null };
+type OfferRelatedProduct = { id: string; name: string; description?: string | null; price: number; image_url?: string | null; stock: number; unit_code?: string | null; category: string };
+type OfferProduct = { id: string; name: string; description?: string | null; price: number; image_url?: string | null; stock: number; unit_code?: string | null; related_products?: OfferRelatedProduct[] };
 type OfferCategory = { id: string; name: string; color?: string | null; products: OfferProduct[] };
 type OfferData = { branch: { id: string; name: string; address?: string | null; tenant_name: string; tenant_logo?: string | null; tenant_color?: string | null }; categories: OfferCategory[] };
 
@@ -188,6 +189,37 @@ export default function PublicOffer() {
                   </span>
                 </div>
               </div>
+
+              {selectedProduct.related_products && selectedProduct.related_products.length > 0 && (
+                <section className="mt-5 border-t border-slate-200 pt-4" aria-label="Productos relacionados">
+                  <h3 className="text-sm font-bold tracking-tight text-slate-900">También puede interesarte</h3>
+                  <div className="mt-3 grid gap-2">
+                    {selectedProduct.related_products.map(product => (
+                      <button
+                        key={product.id}
+                        type="button"
+                        onClick={() => setSelectedProduct({ ...product, category: product.category })}
+                        aria-label={"Ver detalles de " + product.name}
+                        className="flex min-w-0 items-center gap-3 rounded-xl border border-slate-200 bg-white p-2.5 text-left transition hover:border-slate-300 hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                      >
+                        <div className="h-16 w-16 shrink-0 overflow-hidden rounded-lg bg-slate-50">
+                          {product.image_url ? (
+                            <img src={product.image_url} alt="" loading="lazy" className="h-full w-full object-contain p-1" />
+                          ) : (
+                            <div className="grid h-full place-items-center text-slate-400"><ImageOff className="h-5 w-5" /></div>
+                          )}
+                        </div>
+                        <div className="min-w-0 flex-1">
+                          <p className="line-clamp-2 text-xs font-semibold leading-snug text-slate-900">{product.name}</p>
+                          <p className="mt-1 text-sm font-black" style={{ color: brand }}>{formatCurrency(Number(product.price))}</p>
+                          <p className="mt-0.5 text-[10px] font-medium text-emerald-700">Disponible</p>
+                        </div>
+                        <span className="shrink-0 text-xs font-semibold text-slate-500">Ver</span>
+                      </button>
+                    ))}
+                  </div>
+                </section>
+              )}
 
               </div>
 
