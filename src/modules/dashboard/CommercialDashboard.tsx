@@ -130,11 +130,11 @@ export default function CommercialDashboard() {
       const bestSellers = [...productsSold].sort((a, b) => b.qty - a.qty).slice(0, 7);
       const bestProfit = productsSold.filter((p) => p.costKnown).sort((a, b) => (b.revenue - b.cost) - (a.revenue - a.cost)).slice(0, 7);
 
-      const stockMap = new Map<string, { name: string; qty: number; cost: number; min: number }>();
+      const stockMap = new Map<string, { id: string; name: string; qty: number; cost: number; min: number }>();
       for (const row of (stockResult.data ?? []) as unknown as Stock[]) {
         const p = row.products;
         if (!p || p.status !== "active") continue;
-        const current = stockMap.get(row.product_id) ?? { name: p.name, qty: 0, cost: n(p.cost), min: n(p.min_stock) };
+        const current = stockMap.get(row.product_id) ?? { id: row.product_id, name: p.name, qty: 0, cost: n(p.cost), min: n(p.min_stock) };
         current.qty += n(row.quantity);
         stockMap.set(row.product_id, current);
       }
