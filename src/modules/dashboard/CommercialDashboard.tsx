@@ -117,7 +117,8 @@ export default function CommercialDashboard() {
         const qty = n(item.quantity);
         row.qty += qty;
         row.revenue += n(item.line_total);
-        if (p?.cost == null) row.costKnown = false;\n        else { row.cost += n(p.cost) * qty; row.costKnownRevenue += n(item.line_total); }
+        if (p?.cost == null) row.costKnown = false;
+        else { row.cost += n(p.cost) * qty; row.costKnownRevenue += n(item.line_total); }
         productStats.set(key, row);
       }
       const productsSold = [...productStats.values()];
