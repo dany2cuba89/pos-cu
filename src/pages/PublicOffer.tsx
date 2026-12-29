@@ -8,6 +8,7 @@ type OfferRelatedProduct = { id: string; name: string; description?: string | nu
 type OfferProduct = { id: string; name: string; description?: string | null; price: number; image_url?: string | null; stock: number; unit_code?: string | null; related_products?: OfferRelatedProduct[] };
 type OfferCategory = { id: string; name: string; color?: string | null; products: OfferProduct[] };
 type OfferData = { branch: { id: string; name: string; address?: string | null; tenant_name: string; tenant_logo?: string | null; tenant_color?: string | null }; categories: OfferCategory[] };
+type OfferVisitStats = { total_visits: number; visits_last_24h: number };
 
 export default function PublicOffer() {
   const { branchId } = useParams<{ branchId: string }>();
@@ -18,6 +19,7 @@ export default function PublicOffer() {
   const [search, setSearch] = useState("");
   const [updatedAt, setUpdatedAt] = useState<Date | null>(null);
   const [selectedProduct, setSelectedProduct] = useState<(OfferProduct & { category: string }) | null>(null);
+  const [visitStats, setVisitStats] = useState<OfferVisitStats | null>(null);
 
   useEffect(() => {
     if (!branchId) return;
@@ -38,6 +40,40 @@ export default function PublicOffer() {
       .on("broadcast", { event: "stock_changed" }, () => { void refresh(); })
       .subscribe();
     return () => { active = false; clearInterval(timer); void supabase.removeChannel(channel); };
+  }, [branchId]);
+
+  useEffect(() => {
+    if (!branchId) return;
+    let active = true;
+
+    // One count per browser tab session; the UUID makes registration idempotent
+    // under React StrictMode and page refreshes.
+    let visitId: string;
+    try {
+      const storageKey = "public-offer-visit:" + branchId;
+      const stored = window.sessionStorage.getItem(storageKey);
+      visitId = stored || window.crypto.randomUUID();
+      if (!stored) window.sessionStorage.setItem(storageKey, visitId);
+    } catch {
+      visitId = window.crypto.randomUUID();
+    }
+    void supabase.rpc("record_public_offer_visit", {
+      _branch_id: branchId,
+      _visit_id: visitId,
+    } as any);
+
+    const loadPrivateStats = async () => {
+      const { data: { session } } = await supabase.auth.getSession();
+      if (!session || !active) return;
+      const { data, error } = await supabase.rpc("get_public_offer_visit_stats", {
+        _branch_id: branchId,
+      } as any);
+      if (!active || error || !data) return;
+      setVisitStats(data as OfferVisitStats);
+    };
+    void loadPrivateStats();
+
+    return () => { active = false; };
   }, [branchId]);
 
   useEffect(() => {
@@ -81,6 +117,17 @@ export default function PublicOffer() {
               )}
             </div>
           </div>
+          {visitStats && (
+            <div
+              className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-2 rounded-xl border px-3.5 py-3 text-xs shadow-sm sm:rounded-2xl sm:px-4"
+              style={{ borderColor: (offer.branch.tenant_color || "#f97316") + "55", backgroundColor: (offer.branch.tenant_color || "#f97316") + "0c" }}
+              aria-label="Estadísticas privadas de visitas"
+            >
+              <span className="font-bold uppercase tracking-wide text-muted-foreground">Estadísticas · Superadmin</span>
+              <span><strong className="text-base tabular-nums">{visitStats.total_visits.toLocaleString("es-CU")}</strong> <span className="text-muted-foreground">visitas totales</span></span>
+              <span><strong className="text-base tabular-nums">{visitStats.visits_last_24h.toLocaleString("es-CU")}</strong> <span className="text-muted-foreground">últimas 24 h</span></span>
+            </div>
+          )}
           <div className="mt-5 flex items-center gap-2 rounded-xl border bg-background/90 px-3.5 py-3 shadow-sm sm:mt-6 sm:rounded-2xl sm:px-4">
             <Search className="h-4 w-4 shrink-0 text-muted-foreground sm:h-5 sm:w-5" />
             <input value={search} onChange={e => setSearch(e.target.value)} placeholder="Buscar productos..." aria-label="Buscar productos" className="min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-muted-foreground/75" />
