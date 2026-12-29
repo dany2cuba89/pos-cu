@@ -3,7 +3,7 @@ import { formatCurrency } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import type { Database } from "@/integrations/supabase/types";
 
-type Product = Database["public"]["Tables"]["products"]["Row"];
+type Product = Database["public"]["Tables"]["products"]["Row"] & { _originalPrice?: number; _priceCurrency?: string; _currencyRateMissing?: boolean };
 
 const ROW_HEIGHT = 200;
 const ROW_GAP = 12;
@@ -152,7 +152,14 @@ export function ProductGrid({
               <div className="px-3 py-2.5">
                 <div className="tile-name">{p.name}</div>
                 <div className="flex items-baseline justify-between mt-1.5 gap-1">
-                  <span className="tile-price">{formatCurrency(Number(p.price))}</span>
+                  <div className="min-w-0">
+                    <span className="tile-price">{formatCurrency(Number(p.price), "CUP")}</span>
+                    {p._priceCurrency && p._priceCurrency !== "CUP" && (
+                      <div className="text-[10px] text-muted-foreground leading-tight">
+                        {p._currencyRateMissing ? "Tasa no disponible" : `${formatCurrency(Number(p._originalPrice), p._priceCurrency)} · elTOQUE`}
+                      </div>
+                    )}
+                  </div>
                   {typeof stock === "number" && (
                     <span className="tile-stock">{Math.round(stock)} {p.unit_code ?? ""}</span>
                   )}
