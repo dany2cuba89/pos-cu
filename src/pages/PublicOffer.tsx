@@ -198,7 +198,7 @@ export default function PublicOffer() {
                       <button
                         key={product.id}
                         type="button"
-                        onClick={() => setSelectedProduct({ ...product, category: product.category })}
+                        onClick={() => { const nextProduct = offer?.categories.flatMap(category => category.products.map(item => ({ ...item, category: category.name }))).find(item => item.id === product.id); if (nextProduct) setSelectedProduct(nextProduct); }}
                         aria-label={"Ver detalles de " + product.name}
                         className="flex min-w-0 items-center gap-3 rounded-xl border border-slate-200 bg-white p-2.5 text-left transition hover:border-slate-300 hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
                       >
