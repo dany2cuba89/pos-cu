@@ -7,15 +7,17 @@ import TablesSettings from "./TablesSettings";
 import SalesChannelsSettings from "./SalesChannelsSettings";
 import ReceiptSettings from "./ReceiptSettings";
 import AppearanceSettings from "./AppearanceSettings";
+import PublicOfferStats from "./PublicOfferStats";
 import { DataManagement } from "./DataManagement";
 import { SystemMaintenance } from "./SystemMaintenance";
 import UnitsSettings from "./UnitsSettings";
 import Categories from "@/modules/products/Categories";
+import { useTenantContext } from "@/hooks/useTenantContext";
 import { cn } from "@/lib/utils";
 import {
   Building2, GitBranch, UtensilsCrossed, Users, Globe,
   Receipt, Palette, Database, Wrench, WalletCards,
-  ChevronRight, Ruler, Tags,
+  ChevronRight, Ruler, Tags, Eye,
 } from "lucide-react";
 
 const TABS = [
@@ -31,19 +33,22 @@ const TABS = [
   { id: "units",      label: "Unidades de medida", icon: Ruler },
   { id: "ops",        label: "Operaciones",       icon: Wrench },
   { id: "enzona",     label: "EnZona",             icon: WalletCards },
+  { id: "public-offers", label: "Ofertas públicas", icon: Eye },
 ] as const;
 
 type TabId = (typeof TABS)[number]["id"];
 
 export default function Settings() {
   const [active, setActive] = useState<TabId>("business");
+  const { hasRole } = useTenantContext();
+  const isSuperAdmin = hasRole("super_admin");
+  const visibleTabs = TABS.filter((tab) => tab.id !== "public-offers" || isSuperAdmin);
 
   return (
     <div className="g-cfg-stage">
-      {/* Left nav */}
       <div className="glass g-cfg-nav-panel">
         <div className="h-display g-cfg-nav-title">Configuración</div>
-        {TABS.map((t) => {
+        {visibleTabs.map((t) => {
           const Icon = t.icon;
           const isActive = active === t.id;
           return (
@@ -64,20 +69,20 @@ export default function Settings() {
         </div>
       </div>
 
-      {/* Content */}
       <div className="g-cfg-content">
-        {active === "business"   && <BusinessSettings />}
-        {active === "branches"   && <BranchesSettings />}
-        {active === "tables"     && <TablesSettings />}
-        {active === "users"      && <UsersSettings />}
-        {active === "canales"    && <SalesChannelsSettings />}
-        {active === "categories" && <Categories />}
-        {active === "receipt"    && <ReceiptSettings />}
-        {active === "apariencia" && <AppearanceSettings />}
-        {active === "datos"      && <DataManagement />}
-        {active === "units"      && <UnitsSettings />}
-        {active === "ops"        && <SystemMaintenance />}
-        {active === "enzona"     && <EnZonaSettings />}
+        {active === "business"       && <BusinessSettings />}
+        {active === "branches"       && <BranchesSettings />}
+        {active === "tables"         && <TablesSettings />}
+        {active === "users"          && <UsersSettings />}
+        {active === "canales"        && <SalesChannelsSettings />}
+        {active === "categories"     && <Categories />}
+        {active === "receipt"        && <ReceiptSettings />}
+        {active === "apariencia"     && <AppearanceSettings />}
+        {active === "datos"          && <DataManagement />}
+        {active === "units"          && <UnitsSettings />}
+        {active === "ops"            && <SystemMaintenance />}
+        {active === "enzona"         && <EnZonaSettings />}
+        {active === "public-offers" && isSuperAdmin && <PublicOfferStats />}
       </div>
     </div>
   );
