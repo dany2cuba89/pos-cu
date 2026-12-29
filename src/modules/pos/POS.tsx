@@ -134,6 +134,34 @@ export default function POS() {
 
   const { data: products } = useProducts(tenantId);
 
+  const { data: exchangeRates = [], isLoading: ratesLoading } = useQuery({
+    queryKey: ["exchange-rates", tenantId],
+    enabled: !!tenantId,
+    staleTime: 60_000,
+    refetchInterval: 60_000,
+    queryFn: async () => {
+      // The Edge Function refreshes the shared cache from elTOQUE at most once per minute.
+      const { error } = await supabase.functions.invoke("exchange-rates");
+      if (error) console.warn("[exchange-rates] refresh:", error.message);
+      const { data, error: readError } = await supabase
+        .from("exchange_rates")
+        .select("quote_currency, rate, source_date, source_time, fetched_at")
+        .eq("base_currency", "CUP")
+        .eq("source", "elTOQUE")
+        .order("fetched_at", { ascending: false })
+        .limit(20);
+      if (readError) throw readError;
+      return data ?? [];
+    },
+  });
+  const exchangeRateMap = useMemo(() => {
+    const map: Record<string, number> = {};
+    for (const row of exchangeRates) {
+      if (!map[row.quote_currency]) map[row.quote_currency] = Number(row.rate);
+    }
+    return map;
+  }, [exchangeRates]);
+
   const { data: stocks } = useQuery({
     queryKey: ["pos-stocks", branchId],
     enabled: !!branchId,
@@ -259,18 +287,27 @@ export default function POS() {
     return list
       .filter((p) => branchAvailability[p.id] !== false) // hidden only if explicitly disabled
       .filter((p) => (stockMap[p.id] ?? 0) > 0) // do not offer products with no branch inventory
-      .map((p) => ({
-        ...p,
-        price: resolvePrice(
+      .map((p) => {
+        const listedPrice = resolvePrice(
           p.id,
           Number(p.price),
           branchId,
           channel,
           channelPrices ?? [],
           branchProducts ?? []
-        ),
-      }));
-  }, [products, branchAvailability, branchProducts, channelPrices, branchId, channel, stockMap]);
+        );
+        const currency = (p as any).price_currency ?? "CUP";
+        const rate = currency === "CUP" ? 1 : exchangeRateMap[currency];
+        return {
+          ...p,
+          price: rate ? Math.round(listedPrice * rate * 100) / 100 : 0,
+          _originalPrice: listedPrice,
+          _priceCurrency: currency,
+          _exchangeRate: rate ?? null,
+          _currencyRateMissing: !rate,
+        };
+      });
+  }, [products, branchAvailability, branchProducts, channelPrices, branchId, channel, stockMap, exchangeRateMap]);
 
   // La lista de categorías se limita a las que tienen productos vendibles en la sucursal activa.
   const branchCategories = useMemo(() => {
@@ -298,6 +335,7 @@ export default function POS() {
   }, [priced, activeCat, search]);
 
   const handleAddProduct = useCallback(async (product: any) => {
+    if (product._currencyRateMissing) return toast.error(`No hay tasa elTOQUE disponible para ${product._priceCurrency}. No se puede vender este producto todavía.`);
     const { data: groups } = await supabase
       .from("modifier_groups")
       .select("*, modifier_options(*)")
