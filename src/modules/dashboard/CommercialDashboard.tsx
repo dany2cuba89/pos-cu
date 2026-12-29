@@ -109,7 +109,7 @@ export default function CommercialDashboard() {
       }
 
       const productMap = new Map(products.map((p) => [p.id, p]));
-      const productStats = new Map<string, { name: string; qty: number; revenue: number; cost: number }>();
+      const productStats = new Map<string, { name: string; qty: number; revenue: number; cost: number; costKnown: boolean; costKnownRevenue: number }>();
       for (const item of items) {
         const p = item.product_id ? productMap.get(item.product_id) : undefined;
         const key = item.product_id ?? item.product_name;
@@ -122,8 +122,9 @@ export default function CommercialDashboard() {
         productStats.set(key, row);
       }
       const productsSold = [...productStats.values()];
-      const totalRevenueItems = productsSold.reduce((sum, p) => sum + p.revenue, 0);
-      const estimatedCost = productsSold.reduce((sum, p) => sum + p.cost, 0);
+      const costCovered = productsSold.filter((p) => p.costKnown);
+      const totalRevenueItems = costCovered.reduce((sum, p) => sum + p.costKnownRevenue, 0);
+      const estimatedCost = costCovered.reduce((sum, p) => sum + p.cost, 0);
       const estimatedGrossProfit = totalRevenueItems - estimatedCost;
       const grossMarginPct = totalRevenueItems > 0 ? estimatedGrossProfit / totalRevenueItems * 100 : 0;
       const bestSellers = [...productsSold].sort((a, b) => b.qty - a.qty).slice(0, 7);
@@ -158,7 +159,7 @@ export default function CommercialDashboard() {
 
       return {
         currentRevenue, previousRevenue, currentCount: currentSales.length, previousCount: previousSales.length,
-        currentAverage, previousAverage, estimatedCost, estimatedGrossProfit, grossMarginPct,
+        currentAverage, previousAverage, estimatedCost, estimatedGrossProfit, grossMarginPct, costCoverage: totalRevenueItems,
         bestSellers, bestProfit, daily, maxDaily, inventoryValue, stockCount: stockRows.length,
         noSalesStock, reorder, noMin, visits: visitsResult.data?.length ?? 0,
         digitalCount: digital.length, digitalCompleted, digitalRevenue,
