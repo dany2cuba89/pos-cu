@@ -3,7 +3,7 @@ import { NavLink, useLocation, useNavigate } from "react-router-dom";
 import {
   LayoutDashboard, ShoppingCart, Package, Boxes, ChefHat, Factory,
   Wallet, Receipt, Users, Calendar, BarChart3, Settings, Store,
-  Bike, UtensilsCrossed, UserRound, Truck,
+  Bike, UtensilsCrossed, UserRound, Truck, TrendingUp,
   LogOut,
 } from "lucide-react";
 import {
@@ -66,6 +66,7 @@ const sections: Section[] = [
     items: [
       { title: "Empleados",     url: "/employees", icon: Users,      roles: ["owner","admin","manager"] },
       { title: "Horarios",      url: "/shifts",    icon: Calendar,   roles: ["owner","admin","manager"] },
+      { title: "Rendimiento comercial", url: "/commercial-dashboard", icon: TrendingUp, roles: ["owner"] },
       { title: "Reportes",      url: "/reports",   icon: BarChart3,  roles: ["owner","admin","manager"] },
       { title: "Configuración", url: "/settings",  icon: Settings,   roles: ["owner","admin"] },
     ],
