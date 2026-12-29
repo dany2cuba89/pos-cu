@@ -28,7 +28,7 @@ export default function ExchangeRatesSettings() {
   });
 
   const refresh = async () => {
-    const { data, error } = await supabase.functions.invoke("exchange-rates?refresh=1");
+    const { data, error } = await supabase.functions.invoke("exchange-rates", { body: { refresh: true } });
     if (error || data?.error) {
       toast.error(data?.error ?? error?.message ?? "No se pudo actualizar la tasa.");
       return;
