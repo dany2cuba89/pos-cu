@@ -374,7 +374,8 @@ export default function POS() {
     if (!modifierProduct) return;
     const validationError = validateModifiers(modifierGroups, pendingModifiers);
     if (validationError) return toast.error(validationError);
-    const extraPrice = pendingModifiers.reduce((s, m) => s + m.price_delta, 0);
+    const modifierRate = Number(modifierProduct._exchangeRate ?? 1);
+    const extraPrice = pendingModifiers.reduce((s, m) => s + m.price_delta, 0) * modifierRate;
     add({ ...modifierProduct, price: Number(modifierProduct.price) + extraPrice, _modifiers: pendingModifiers });
     setModifierProduct(null);
     setPendingModifiers([]);
