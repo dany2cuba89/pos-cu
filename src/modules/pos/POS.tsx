@@ -134,7 +134,7 @@ export default function POS() {
 
   const { data: products } = useProducts(tenantId);
 
-  const { data: exchangeRates = [], isLoading: ratesLoading } = useQuery({
+  const { data: exchangeRates = [] } = useQuery({
     queryKey: ["exchange-rates", tenantId],
     enabled: !!tenantId,
     staleTime: 60_000,
