@@ -24,6 +24,7 @@ import NotFound from "./pages/NotFound";
 import Forbidden from "./pages/Forbidden";
 
 const Dashboard = lazy(() => import("./modules/dashboard/Dashboard"));
+const CommercialDashboard = lazy(() => import("./modules/dashboard/CommercialDashboard"));
 const POS = lazy(() => import("./modules/pos/POS"));
 const Products = lazy(() => import("./modules/products/Products"));
 const Categories = lazy(() => import("./modules/products/Categories"));
@@ -107,6 +108,7 @@ const App = () => {
                     <Route path="/waiter" element={<WaiterDashboard />} />
                     <Route path="/courier" element={<CourierDashboard />} />
                     <Route path="/dashboard" element={<Dashboard />} />
+                    <Route path="/commercial-dashboard" element={<CommercialDashboard />} />
                     <Route path="/products" element={<Products />} />
                     <Route path="/categories" element={<Categories />} />
                     <Route path="/recipes" element={<Recipes />} />
