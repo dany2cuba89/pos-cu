@@ -235,7 +235,12 @@ export default function PublicOffer() {
               <div className="mt-5 shrink-0 rounded-2xl border border-slate-100 bg-slate-50 p-4 sm:mt-7 sm:p-5">
                 <p className="text-[10px] font-bold uppercase tracking-[.14em] text-slate-500">Precio</p>
                 <p className="mt-1 text-3xl font-black tracking-tight sm:text-4xl" style={{ color: brand }}>
-                  {formatCurrency(Number(selectedProduct.price))}
+                  {selectedProduct.rate_missing ? "Precio no disponible" : formatCurrency(Number(selectedProduct.price), "CUP")}
+                  {selectedProduct.price_currency && selectedProduct.price_currency !== "CUP" && !selectedProduct.rate_missing && (
+                    <span className="mt-1 block text-sm font-semibold text-slate-500">
+                      {formatCurrency(Number(selectedProduct.original_price), selectedProduct.price_currency)} · tasa elTOQUE
+                    </span>
+                  )}
                 </p>
                 <div className="mt-4 flex items-center justify-between gap-3 border-t border-slate-200 pt-3">
                   <span className="text-xs font-medium text-slate-500">Disponibilidad</span>
@@ -267,7 +272,12 @@ export default function PublicOffer() {
                         </div>
                         <div className="min-w-0 flex-1">
                           <p className="line-clamp-2 text-xs font-semibold leading-snug text-slate-900">{product.name}</p>
-                          <p className="mt-1 text-sm font-black" style={{ color: brand }}>{formatCurrency(Number(product.price))}</p>
+                          <p className="mt-1 text-sm font-black" style={{ color: brand }}>{product.rate_missing ? "Precio no disponible" : formatCurrency(Number(product.price), "CUP")}
+                            {product.price_currency && product.price_currency !== "CUP" && !product.rate_missing && (
+                              <span className="block text-[10px] font-medium text-slate-500">
+                                {formatCurrency(Number(product.original_price), product.price_currency)}
+                              </span>
+                            )}</p>
                           <p className="mt-0.5 text-[10px] font-medium text-emerald-700">Disponible</p>
                         </div>
                         <span className="shrink-0 text-xs font-semibold text-slate-500">Ver</span>
