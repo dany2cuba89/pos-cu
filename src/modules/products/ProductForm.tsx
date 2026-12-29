@@ -228,9 +228,11 @@ function ComplementariesEditor({ tenantId, productId }: { tenantId: string; prod
 
   const addComp = async (compId: string) => {
     if (linked.some((l: any) => l.id === compId)) return;
-    await supabase.from("product_complementaries").insert({ product_id: productId, complementary_id: compId, sort_order: linked.length });
+    const { error } = await supabase.from("product_complementaries").insert({ tenant_id: tenantId, product_id: productId, complementary_id: compId, sort_order: linked.length });
+    if (error) return toast.error(error.message);
     qc.invalidateQueries({ queryKey: ["complementaries", productId] });
     setSearch("");
+    toast.success("Producto complementario agregado");
   };
 
   const removeComp = async (compId: string) => {
