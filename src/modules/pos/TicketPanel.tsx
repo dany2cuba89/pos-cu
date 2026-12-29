@@ -64,7 +64,12 @@ export function TicketPanel({ canCharge, onCharge, onSendToTable, reasonDisabled
                         ))}
                       </div>
                     )}
-                    <div className="text-xs text-muted-foreground tabular-nums mt-0.5">{formatCurrency(Number(l.product.price))} c/u</div>
+                    <div className="text-xs text-muted-foreground tabular-nums mt-0.5">{formatCurrency(Number(l.product.price), "CUP")} c/u
+                      {(l.product as any)._priceCurrency && (l.product as any)._priceCurrency !== "CUP" && (
+                        <span className="block text-[10px] text-muted-foreground">
+                          {formatCurrency(Number((l.product as any)._originalPrice), (l.product as any)._priceCurrency)} · elTOQUE
+                        </span>
+                      )}</div>
                   </div>
                   <button
                     onClick={() => remove(l.id)}
@@ -83,7 +88,14 @@ export function TicketPanel({ canCharge, onCharge, onSendToTable, reasonDisabled
                     onChange={(quantity) => setQty(l.id, quantity)}
                     label={`Cantidad de ${l.product.name}`}
                   />
-                  <div className="font-bold tabular-nums">{formatCurrency(Number(l.product.price) * l.quantity)}</div>
+                  <div className="text-right">
+                    <div className="font-bold tabular-nums">{formatCurrency(Number(l.product.price) * l.quantity, "CUP")}</div>
+                    {(l.product as any)._priceCurrency && (l.product as any)._priceCurrency !== "CUP" && (
+                      <div className="text-[10px] text-muted-foreground">
+                        {formatCurrency(Number((l.product as any)._originalPrice) * l.quantity, (l.product as any)._priceCurrency)}
+                      </div>
+                    )}
+                  </div>
                 </div>
               </li>
             ))}
