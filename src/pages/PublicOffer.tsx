@@ -46,21 +46,46 @@ export default function PublicOffer() {
     if (!branchId) return;
     let active = true;
 
-    // One count per browser tab session; the UUID makes registration idempotent
-    // under React StrictMode and page refreshes.
+    // Count at most once per browser and branch per local calendar day.
+    // Reuse the same UUID for retries so the database primary key makes the
+    // operation idempotent, including React StrictMode remounts.
+    const day = new Date().toLocaleDateString("en-CA");
+    const storageKey = `public-offer-visit:${branchId}:${day}`;
     let visitId: string;
+    let persistentStorage = true;
     try {
-      const storageKey = "public-offer-visit:" + branchId;
-      const stored = window.sessionStorage.getItem(storageKey);
-      visitId = stored || window.crypto.randomUUID();
-      if (!stored) window.sessionStorage.setItem(storageKey, visitId);
+      visitId = window.localStorage.getItem(storageKey) || window.crypto.randomUUID();
     } catch {
+      persistentStorage = false;
       visitId = window.crypto.randomUUID();
     }
-    void supabase.rpc("record_public_offer_visit", {
-      _branch_id: branchId,
-      _visit_id: visitId,
-    } as any);
+
+    const registerVisit = async () => {
+      let lastError: unknown;
+      for (let attempt = 0; attempt < 3 && active; attempt += 1) {
+        const { data, error } = await supabase.rpc("record_public_offer_visit", {
+          _branch_id: branchId,
+          _visit_id: visitId,
+        } as any);
+        if (!error && data === true) {
+          if (persistentStorage) {
+            try { window.localStorage.setItem(storageKey, visitId); } catch { /* Storage can be disabled. */ }
+          }
+          return;
+        }
+        if (!error) {
+          // false means the server deliberately skipped this visit (invalid
+          // branch or superadmin session), so retrying cannot help.
+          return;
+        }
+        lastError = error;
+        if (attempt < 2) {
+          await new Promise(resolve => window.setTimeout(resolve, 500 * (attempt + 1)));
+        }
+      }
+      if (active) console.warn("[PublicOffer] No se pudo registrar la visita después de 3 intentos:", lastError);
+    };
+    void registerVisit();
 
     const loadPrivateStats = async () => {
       const { data: { session } } = await supabase.auth.getSession();
