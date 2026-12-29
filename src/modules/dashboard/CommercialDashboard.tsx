@@ -140,8 +140,8 @@ export default function CommercialDashboard() {
       }
       const stockRows = [...stockMap.values()].filter((p) => p.qty > 0);
       const inventoryValue = stockRows.reduce((sum, p) => sum + p.qty * p.cost, 0);
-      const soldKeys = new Set(productsSold.map((p) => p.name.toLocaleLowerCase("es")));
-      const noSalesStock = stockRows.filter((p) => !soldKeys.has(p.name.toLocaleLowerCase("es")))
+      const soldKeys = new Set(items.map((item) => item.product_id).filter(Boolean));
+      const noSalesStock = stockRows.filter((p) => !soldKeys.has(p.id))
         .sort((a, b) => b.qty * b.cost - a.qty * a.cost).slice(0, 8);
       const reorder = stockRows.filter((p) => p.min > 0 && p.qty <= p.min).sort((a, b) => a.qty - a.min - (b.qty - b.min));
       const noMin = stockRows.filter((p) => p.min <= 0).length;
