@@ -288,7 +288,7 @@ function ComplementariesEditor({ tenantId, productId }: { tenantId: string; prod
 
 export function ProductForm({ tenantId, categories, editing, onClose }: Props) {
   const [form, setForm] = useState<any>(
-    editing ?? { name: "", product_type: "simple", price: 0, cost: 0, tax_rate: 0, min_stock: 0, status: "active", category_id: null, sku: "", barcode: "", color: "#c2410c", station: null, description: "", sort_order: 0, image_url: null, requires_detail: false, unit_id: null, unit_code: "unit" }
+    editing ?? { name: "", product_type: "simple", price: 0, price_currency: "CUP", cost: 0, tax_rate: 0, min_stock: 0, status: "active", category_id: null, sku: "", barcode: "", color: "#c2410c", station: null, description: "", sort_order: 0, image_url: null, requires_detail: false, unit_id: null, unit_code: "unit" }
   );
   const [saving, setSaving] = useState(false);
   const [scanning, setScanning] = useState(false);
@@ -487,9 +487,23 @@ export function ProductForm({ tenantId, categories, editing, onClose }: Props) {
                 </Select>
               </div>
             </div>
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
               <div className="space-y-1.5"><Label>Precio de venta</Label>
-                <Input type="number" value={form.price} onChange={(e) => setForm({ ...form, price: e.target.value })} />
+                <Input type="number" min="0" step="0.01" value={form.price} onChange={(e) => setForm({ ...form, price: e.target.value })} />
+              </div>
+              <div className="space-y-1.5"><Label>Moneda del precio</Label>
+                <Select value={form.price_currency ?? "CUP"} onValueChange={(v) => setForm({ ...form, price_currency: v })}>
+                  <SelectTrigger><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="CUP">CUP · Peso cubano</SelectItem>
+                    <SelectItem value="USD">USD · Dólar estadounidense</SelectItem>
+                    <SelectItem value="EUR">EUR · Euro</SelectItem>
+                    <SelectItem value="CAD">CAD · Dólar canadiense</SelectItem>
+                    <SelectItem value="MXN">MXN · Peso mexicano</SelectItem>
+                    <SelectItem value="ZELLE">Zelle</SelectItem>
+                    <SelectItem value="CLA">Clásica</SelectItem>
+                  </SelectContent>
+                </Select>
               </div>
               <div className="space-y-1.5"><Label>Costo</Label>
                 <Input type="number" value={form.cost} onChange={(e) => setForm({ ...form, cost: e.target.value })} />
