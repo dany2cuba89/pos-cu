@@ -175,6 +175,62 @@ const MOVEMENT_LABEL: Record<string, string> = { purchase: "Compra / entrada", s
 const ADJUSTMENT_LABEL: Record<string, string> = { data_entry_error: "Error de digitación", opening_balance: "Inventario inicial", count_surplus: "Sobrante de conteo", waste: "Merma", expired: "Vencimiento", damage: "Rotura o deterioro", theft: "Robo o extravío", internal_consumption: "Consumo interno" };
 const SALE_STATUS_LABEL: Record<string, string> = { completed: "Completada", cancelled: "Anulada", refunded: "Devuelta", partially_refunded: "Parcialmente devuelta" };
 
+const AUDIT_ACTION_LABEL: Record<string, string> = {
+  "cash_session.closed": "Cierre de turno de caja",
+  "cash_session.reconciled": "Rectificación del arqueo de caja",
+  "sale.returned": "Devolución de venta",
+};
+const AUDIT_ENTITY_LABEL: Record<string, string> = {
+  cash_sessions: "Turno de caja",
+  sale_returns: "Devolución",
+  sales: "Venta",
+  expenses: "Gasto",
+  inventory_movements: "Movimiento de inventario",
+  inventory_transfers: "Transferencia de inventario",
+  products: "Producto",
+  employees: "Empleado",
+  app_users: "Cuenta de usuario",
+};
+const AUDIT_DETAIL_LABEL: Record<string, string> = {
+  amount: "Importe",
+  counted_total: "Total contado",
+  expected_total: "Total esperado",
+  counted_enzona: "EnZona contado",
+  balanced_by_payment_method: "Cuadre por medio de pago",
+  reason: "Motivo",
+  previous_counted_qr: "QR contado anteriormente",
+  corrected_counted_qr: "QR corregido",
+  previous_difference: "Diferencia anterior",
+  corrected_difference: "Diferencia corregida",
+  previous_counted_cash: "Efectivo contado anteriormente",
+  corrected_counted_cash: "Efectivo corregido",
+  previous_closing_amount: "Cierre anterior",
+  corrected_closing_amount: "Cierre corregido",
+};
+const humanizeAuditCode = (value: string) => value
+  .replace(/[._-]+/g, " ")
+  .replace(/\s+/g, " ")
+  .trim()
+  .replace(/\b\p{L}/gu, letter => letter.toLocaleUpperCase("es"));
+function formatAuditDetails(action: string, metadata: Row) {
+  const hiddenKeys = new Set(["sale_id", "supervisor_user_id", "evidence_url", "user_id", "entity_id", "session_id"]);
+  const entries = Object.entries(metadata ?? {}).filter(([key, value]) =>
+    !hiddenKeys.has(key) && value !== null && value !== undefined && value !== ""
+  );
+  if (!entries.length) {
+    if (action === "sale.returned") return "Se registró una devolución.";
+    return "Sin detalles adicionales.";
+  }
+  return entries.map(([key, value]) => {
+    const label = AUDIT_DETAIL_LABEL[key] ?? humanizeAuditCode(key);
+    let rendered = String(value);
+    if (typeof value === "number") rendered = formatCurrency(value);
+    else if (typeof value === "boolean") rendered = value ? "Sí" : "No";
+    return label + ": " + rendered;
+  }).join(" · ");
+}
+
+
 export default function Reports() {
   const { tenantId, branches, memberships, roles } = useTenantContext();
   const canViewCommercial = roles.includes("owner") || roles.includes("super_admin");
@@ -210,6 +266,11 @@ export default function Reports() {
         fetchAll((a,b) => (supabase.from("employees") as any).select("id,user_id,branch_id,full_name,role,status").in("branch_id", branchIds).order("full_name").order("id").range(a,b)),
         canViewTenantAudit ? fetchAll((a,b) => (supabase.from("audit_logs") as any).select("id,user_id,action,entity,entity_id,metadata,created_at").eq("tenant_id", tenantId).gte("created_at", from).lt("created_at", to).order("created_at", { ascending: false }).order("id").range(a,b)) : Promise.resolve([]),
       ]);
+      const auditUserIds = [...new Set(audit.map((event: Row) => event.user_id).filter(Boolean))] as string[];
+      const auditEmployees = auditUserIds.length ? await fetchAll((a,b) =>
+        (supabase.from("employees") as any).select("id,user_id,branch_id,full_name,role,status")
+          .eq("tenant_id", tenantId).in("user_id", auditUserIds).order("full_name").range(a,b)
+      ) : [];
       const periodDays = Math.max(1, Math.round((Date.parse(dateTo + "T00:00:00Z") - Date.parse(dateFrom + "T00:00:00Z")) / 86400000) + 1);
       const salesUserIds = [...new Set(sales.map((sale: Row) => sale.user_id).filter(Boolean))] as string[];
       const { data: appUserNames, error: appUserNamesError } = await supabase.rpc("get_sales_user_names", {
@@ -227,7 +288,7 @@ export default function Reports() {
       const cashIds = sessions.map((s: Row) => s.id);
       const cashMovements = cashIds.length ? await fetchAll((a,b) => (supabase.from("cash_movements") as any).select("id,session_id,user_id,type,amount,reason,created_at").in("session_id", cashIds).gte("created_at", from).lt("created_at", to).order("created_at").order("id").range(a,b)) : [];
       const transferMap = new Map([...outTransfers, ...inTransfers].map((t: Row) => [t.id, t]));
-      return { sales, previousSales, items, payments, returns, sessions, cashMovements, stocks, movements, transfers: [...transferMap.values()], expenses, employees, appUserNames: appUserNames ?? [], audit, branches: accessibleBranches };
+      return { sales, previousSales, items, payments, returns, sessions, cashMovements, stocks, movements, transfers: [...transferMap.values()], expenses, employees: [...employees, ...auditEmployees], appUserNames: appUserNames ?? [], audit, branches: accessibleBranches };
     },
   });
 
@@ -348,8 +409,11 @@ export default function Reports() {
     }));
     const cashMovementRows = data.cashMovements.map(m => ({ date: m.created_at, type: m.type === "in" ? "Entrada" : m.type === "out" ? "Salida" : m.type, amount: n(m.amount), reason: m.reason ?? "", userId: m.user_id ?? "", sessionId: m.session_id }));
     const auditRows = data.audit.map(a => ({
-      date: a.created_at, userId: a.user_id ?? "", action: a.action, entity: a.entity,
-      entityId: a.entity_id ?? "", details: JSON.stringify(a.metadata ?? {}),
+      date: a.created_at,
+      userId: employeeMap.get(a.user_id) || "Usuario no identificado",
+      action: AUDIT_ACTION_LABEL[a.action] ?? humanizeAuditCode(a.action),
+      entity: AUDIT_ENTITY_LABEL[a.entity] ?? humanizeAuditCode(a.entity),
+      details: formatAuditDetails(a.action, a.metadata ?? {}),
     }));
     const daily = Object.values(byDay).sort((a,b) => a.date.localeCompare(b.date));
     const stockLow = stockRows.filter(s => s.status !== "Normal");
@@ -399,7 +463,7 @@ export default function Reports() {
     movements: [{key:"date",label:"Fecha",date:true},{key:"branch",label:"Sucursal"},{key:"product",label:"Producto"},{key:"sku",label:"SKU"},{key:"type",label:"Movimiento"},{key:"quantity",label:"Cantidad"},{key:"category",label:"Categoría"},{key:"reason",label:"Motivo"},{key:"affectsResults",label:"Afecta resultados"},{key:"businessImpact",label:"Impacto económico",money:true}],
     returns: [{key:"date",label:"Fecha",date:true},{key:"branch",label:"Sucursal"},{key:"amount",label:"Importe",money:true},{key:"reason",label:"Motivo"},{key:"refundMethod",label:"Método de devolución"},{key:"userId",label:"Empleado"},{key:"supervisor",label:"Supervisor"},{key:"saleId",label:"Venta original"}],
     expenses: [{key:"date",label:"Fecha"},{key:"branch",label:"Sucursal"},{key:"category",label:"Categoría"},{key:"description",label:"Descripción"},{key:"method",label:"Método"},{key:"amount",label:"Importe",money:true},{key:"userId",label:"Usuario"}],
-    audit: [{key:"date",label:"Fecha",date:true},{key:"userId",label:"Usuario"},{key:"action",label:"Acción"},{key:"entity",label:"Entidad"},{key:"entityId",label:"ID"},{key:"details",label:"Detalles"}],
+    audit: [{key:"date",label:"Fecha",date:true},{key:"userId",label:"Usuario"},{key:"action",label:"Acción"},{key:"entity",label:"Elemento"},{key:"details",label:"Detalles"}],
   };
 
   return <div className="flex flex-col gap-5">
