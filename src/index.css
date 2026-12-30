@@ -3113,3 +3113,67 @@
   .g-date-range input { width: 100%; min-width: 0; padding-inline: 2px; font-size: 12px; }
   .g-dialog-mobile { padding: 1rem; border-radius: 1rem; }
 }
+
+
+/* Mobile audit round 4: constrain report controls and table scroll containers. */
+@media (max-width: 639px) {
+  .g-report-actions {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    width: 100%;
+    min-width: 0;
+  }
+  .g-report-actions > * { width: 100%; max-width: 100%; min-width: 0; }
+  .g-date-range {
+    display: grid;
+    grid-template-columns: 1fr;
+    align-items: start;
+    gap: 8px;
+    box-sizing: border-box;
+  }
+  .g-date-range > svg { display: none; }
+  .g-date-field {
+    display: grid;
+    grid-template-columns: 3.5rem minmax(0, 1fr);
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+    width: 100%;
+  }
+  .g-date-field > span { font-size: 12px; color: var(--ink-500); }
+  .g-date-field input {
+    display: block;
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+    box-sizing: border-box;
+    font-size: 16px;
+  }
+  .g-report-actions .g-btn { width: 100%; min-width: 0; justify-content: center; }
+  .g-responsive-table {
+    display: block;
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+    overflow-x: auto !important;
+    overflow-y: hidden;
+    touch-action: pan-x pan-y;
+    -webkit-overflow-scrolling: touch;
+    overscroll-behavior-x: contain;
+  }
+  .g-responsive-table table {
+    display: table;
+    width: max-content !important;
+    min-width: 100%;
+    table-layout: auto;
+  }
+  .g-content .g-responsive-table th,
+  .g-content .g-responsive-table td { white-space: nowrap; }
+  .g-prod-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .g-prod-stats > div { min-width: 0; padding: 12px; }
+  .g-prod-stats .h-label,
+  .g-prod-stats .h-meta { overflow-wrap: anywhere; }
+}
+/* All application dialogs follow BARYKA's square-corner visual language. */
+[data-slot="dialog-content"] { border-radius: 0 !important; }
