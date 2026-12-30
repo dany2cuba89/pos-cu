@@ -8,7 +8,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Switch } from "@/components/ui/switch";
 import { toast } from "sonner";
 import { formatCurrency } from "@/lib/format";
-import { Layout, Save, Eye, Upload } from "lucide-react";
+import { Layout, Save, Eye } from "lucide-react";
 
 export default function ReceiptSettings() {
   const { tenantId, branchId, branches } = useTenantContext();
