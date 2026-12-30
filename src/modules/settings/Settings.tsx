@@ -6,7 +6,6 @@ import UsersSettings from "./UsersSettings";
 import TablesSettings from "./TablesSettings";
 import SalesChannelsSettings from "./SalesChannelsSettings";
 import ReceiptSettings from "./ReceiptSettings";
-import AppearanceSettings from "./AppearanceSettings";
 import PublicOfferStats from "./PublicOfferStats";
 import ExchangeRatesSettings from "./ExchangeRatesSettings";
 import { DataManagement } from "./DataManagement";
@@ -17,7 +16,7 @@ import { useTenantContext } from "@/hooks/useTenantContext";
 import { cn } from "@/lib/utils";
 import {
   Building2, GitBranch, UtensilsCrossed, Users, Globe,
-  Receipt, Palette, Database, Wrench, WalletCards,
+  Receipt, Database, Wrench, WalletCards,
   ChevronRight, Ruler, Tags, Eye, TrendingUp,
 } from "lucide-react";
 
@@ -29,7 +28,6 @@ const TABS = [
   { id: "canales",    label: "Canales de venta",  icon: Globe },
   { id: "categories", label: "Categorías de productos", icon: Tags },
   { id: "receipt",    label: "Recibo",            icon: Receipt },
-  { id: "apariencia", label: "Apariencia",        icon: Palette },
   { id: "datos",      label: "Datos",             icon: Database },
   { id: "units",      label: "Unidades de medida", icon: Ruler },
   { id: "ops",        label: "Operaciones",       icon: Wrench },
@@ -79,7 +77,6 @@ export default function Settings() {
         {active === "canales"        && <SalesChannelsSettings />}
         {active === "categories"     && <Categories />}
         {active === "receipt"        && <ReceiptSettings />}
-        {active === "apariencia"     && <AppearanceSettings />}
         {active === "datos"          && <DataManagement />}
         {active === "units"          && <UnitsSettings />}
         {active === "ops"            && <SystemMaintenance />}
