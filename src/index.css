@@ -3074,3 +3074,25 @@
 .glass-strong {
   border-color: rgba(105, 137, 190, 0.34);
 }
+
+
+/* Shared mobile dialog ergonomics: keep every modal inside the dynamic viewport. */
+@media (max-width: 640px) {
+  [data-radix-dialog-content] {
+    width: calc(100vw - 1rem) !important;
+    max-width: calc(100vw - 1rem) !important;
+    max-height: calc(100dvh - 1rem);
+    overflow-x: hidden;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding: 1rem;
+  }
+  [data-radix-dialog-content] [data-slot="dialog-footer"] {
+    display: flex;
+    flex-direction: column-reverse;
+    gap: .5rem;
+  }
+  [data-radix-dialog-content] [data-slot="dialog-footer"] > * {
+    width: 100%;
+  }
+}
