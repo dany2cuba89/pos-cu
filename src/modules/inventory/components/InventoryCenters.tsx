@@ -10,6 +10,13 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Plus, Settings2, Warehouse } from "lucide-react";
 import { useInventoryCenters, InventoryCenter } from "@/hooks/useInventoryCenters";
 
+const CENTER_TYPE_LABELS: Record<string, string> = {
+  warehouse: "Almacén",
+  point_of_sale: "Punto de venta",
+  bar: "Barra",
+  kitchen: "Cocina",
+};
+
 export function InventoryCenters() {
   const { centers, isLoading, createCenter, updateCenter } = useInventoryCenters();
   const [open, setOpen] = useState(false);
@@ -90,7 +97,7 @@ export function InventoryCenters() {
                   <Warehouse className="h-4 w-4 text-muted-foreground" />
                   {center.name}
                 </TableCell>
-                <TableCell className="capitalize">{center.type.replace("_", " ")}</TableCell>
+                <TableCell className="capitalize">{CENTER_TYPE_LABELS[center.type] ?? center.type.replace(/_/g, " ")}</TableCell>
                 <TableCell>
                   <Badge variant={center.status === "active" ? "default" : "secondary"} className={center.status === "active" ? "bg-success text-success-foreground" : ""}>
                     {center.status === "active" ? "Activo" : "Inactivo"}

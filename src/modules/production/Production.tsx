@@ -89,17 +89,17 @@ export default function Production() {
       </div>
 
       {/* Stats */}
-      <div className="grid grid-cols-4 gap-3">
+      <div className="g-prod-stats grid grid-cols-2 sm:grid-cols-4 gap-2 sm:gap-3">
         {[
           { l: "Órdenes hoy", v: String(stats.total), s: `${stats.running} en curso · ${stats.draft} en cola` },
           { l: "Completadas",  v: String(stats.completed), s: "Hoy" },
           { l: "En curso",     v: String(stats.running),   s: "activas ahora" },
           { l: "Borradores",   v: String(stats.draft),     s: "pendientes de inicio" },
         ].map((s, i) => (
-          <div key={i} className="glass flex flex-col gap-1.5 p-4 rounded-2xl">
-            <div className="h-label">{s.l}</div>
+          <div key={i} className="glass flex min-w-0 flex-col gap-1.5 p-3 sm:p-4 rounded-2xl">
+            <div className="h-label min-w-0">{s.l}</div>
             <div className="h-num g-stat-val">{s.v}</div>
-            <div className="h-meta">{s.s}</div>
+            <div className="h-meta min-w-0">{s.s}</div>
           </div>
         ))}
       </div>
