@@ -22,6 +22,7 @@ import { EanImportDialog } from "./components/EanImportDialog";
 import "./inventory.css";
 
 const MOVE_TYPES = ["purchase", "adjustment", "waste", "return"] as const;
+const HISTORY_TYPE_LABELS: Record<string, string> = { purchase: "Compra", sale: "Venta", adjustment: "Ajuste", waste: "Merma", return: "Devolución", production: "Producción", transfer: "Transferencia", consumption: "Consumo" };
 
 const MOVE_TYPE_LABELS: Record<typeof MOVE_TYPES[number], string> = {
   purchase:   "Compra / Entrada",
@@ -629,11 +630,11 @@ export default function Inventory() {
                   {m.inventory_centers?.name || "—"}
                 </span>
                 <span className="g-pill g-pill-brand inv-text-10 inv-capitalize">
-                  {m.adjustment_category ? "Ajuste · " + (ADJUSTMENT_CATEGORY_LABELS[m.adjustment_category] || m.adjustment_category) : m.movement_type}
+                  {m.adjustment_category ? "Ajuste · " + (ADJUSTMENT_CATEGORY_LABELS[m.adjustment_category] || m.adjustment_category) : (HISTORY_TYPE_LABELS[m.movement_type] || m.movement_type)}
                 </span>
                 <span className="g-num-14">{Number(m.quantity).toFixed(2)}</span>
                 <span className="h-meta truncate">{m.reason ?? "—"}{m.suppliers?.name ? " · " + m.suppliers.name : ""}</span>
-                <span className="h-meta inv-text-11">{m.reference_type ?? "—"}</span>
+                <span className="h-meta inv-text-11">{m.reference_type ? ({ sale: "Venta", purchase: "Compra", purchase_order: "Orden de compra", ai_ocr: "Factura", return: "Devolución" } as Record<string, string>)[m.reference_type] ?? m.reference_type : "—"}</span>
               </div>
             ))
           )}
