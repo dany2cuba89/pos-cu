@@ -113,3 +113,14 @@
 | 2026-12-30 | Configuración / recibo | Apariencia retirada; logo por carga a Supabase implementado | Pendiente de prueba end-to-end |
 | 2026-12-30 | Reportes | Textos redundantes retirados; contención responsive inicial | Pendiente de prueba con tablas largas |
 | 2026-12-30 | Turnos / diálogos | Ajustes responsive iniciales | Pendiente de prueba en Android |
+
+
+## Ronda 3 — consistencia UX móvil
+
+- [x] Centralizar primitivas responsive compartidas para acciones de página, diálogos, rangos de fecha y tablas desplazables en `src/index.css`.
+- [x] Proveedores: acciones compactas en dos columnas en móvil; conservar el formulario de proveedor existente.
+- [x] Orden de compra: diálogo limitado al viewport, con scroll interno y campos reorganizados para pantallas estrechas.
+- [x] Reportes: selector de fechas contenido en el ancho disponible.
+- [x] Reportes: tablas con ancho mínimo y contenedor de scroll horizontal; tarjetas de medios de pago y ventas por empleado con `min-w-0`.
+- [ ] Validación visual manual en Android/iOS (360–430 px), incluidos selector de fecha nativo, scroll táctil de tablas y teclado virtual dentro del modal.
+- [ ] Revisar los demás módulos para migrar gradualmente sus controles a estas primitivas compartidas; esta ronda establece la base, no certifica que todas las páginas ya estén migradas.
