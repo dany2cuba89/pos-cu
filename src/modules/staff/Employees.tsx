@@ -26,7 +26,7 @@ export default function Employees() {
 
   return (
     <div className="flex flex-col gap-5">
-      <div className="flex items-center justify-between gap-4">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div className="flex items-center gap-3">
           <div className="orb"><Users className="h-5 w-5" /></div>
           <div>
@@ -50,12 +50,12 @@ export default function Employees() {
           <p className="h-meta g-page-subtitle text-ink-500 mt-1">Agrega miembros del equipo y entrégales sus credenciales de acceso.</p>
         </div>
       ) : (
-        <div className="glass rounded-2xl overflow-hidden">
-          <div className="grid grid-cols-[2fr_2fr_1fr_120px_90px] gap-3 px-4 py-3 text-xs font-semibold uppercase tracking-wide text-ink-400 border-b border-white/10">
+        <div className="glass rounded-2xl overflow-x-auto">
+          <div className="grid min-w-[720px] grid-cols-[2fr_2fr_1fr_120px_90px] gap-3 px-4 py-3 text-xs font-semibold uppercase tracking-wide text-ink-400 border-b border-white/10">
             <span>Nombre</span><span>Acceso</span><span>Teléfono</span><span>Rol</span><span>Estado</span>
           </div>
           {list.map((employee: any, index: number) => (
-            <div key={employee.id} className={`grid grid-cols-[2fr_2fr_1fr_120px_90px] gap-3 px-4 py-3 items-center hover:bg-white/5 transition-colors${index < list.length - 1 ? " border-b border-white/10" : ""}`}>
+            <div key={employee.id} className={`grid min-w-[720px] grid-cols-[2fr_2fr_1fr_120px_90px] gap-3 px-4 py-3 items-center hover:bg-white/5 transition-colors${index < list.length - 1 ? " border-b border-white/10" : ""}`}>
               <span className="font-medium text-sm text-ink-900">{employee.full_name}</span>
               <span className="text-sm text-ink-700">{employee.user_id ? employee.email ?? "Cuenta interna" : "Sin acceso"}</span>
               <span className="text-sm text-ink-700">{employee.phone ?? "—"}</span>

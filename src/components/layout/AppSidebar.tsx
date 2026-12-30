@@ -156,10 +156,14 @@ export function AppSidebar() {
                           key={item.url}
                           to={item.url}
                           title={collapsed ? item.title : undefined}
-                          onClick={() => {
-                            // Close the mobile drawer before changing routes.
-                            // POS is a full-screen route outside AppShell.
-                            if (isMobile) setOpenMobile(false);
+                          onClick={(event) => {
+                            // On mobile, perform the destination explicitly before dismissing
+                            // the drawer; this avoids stale overlay click targets routing elsewhere.
+                            if (isMobile) {
+                              event.preventDefault();
+                              navigate(item.url);
+                              setOpenMobile(false);
+                            }
                           }}
                           className={cn(
                             "g-sb-nav-item",

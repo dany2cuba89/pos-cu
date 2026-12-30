@@ -157,9 +157,9 @@ export default function Shifts() {
             </div>
           </div>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex w-full flex-col sm:w-auto sm:flex-row items-stretch sm:items-center gap-2">
           <Select value={scopeBranch} onValueChange={setScopeBranch}>
-            <SelectTrigger className="w-[200px]"><SelectValue /></SelectTrigger>
+            <SelectTrigger className="w-full sm:w-[200px]"><SelectValue /></SelectTrigger>
             <SelectContent>
               <SelectItem value="__all__">Todas las sucursales</SelectItem>
               {branches.map((b) => <SelectItem key={b.id} value={b.id}>{b.name}</SelectItem>)}
@@ -184,7 +184,7 @@ export default function Shifts() {
       </div>
 
       {/* Tab switcher */}
-      <div className="flex gap-1 p-1 glass-thin rounded-xl w-fit">
+      <div className="flex w-full sm:w-fit flex-wrap gap-1 p-1 glass-thin rounded-xl">
         {(["week", "list", "attendance"] as ShiftTab[]).map((t) => (
           <button
             key={t}
@@ -200,8 +200,8 @@ export default function Shifts() {
       {/* Week view */}
       {tab === "week" && (
         <div className="space-y-4">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="flex flex-wrap items-center gap-2">
               <button type="button" className="g-btn g-btn-ghost g-btn-sm" onClick={() => navWeek(-1)}>← Anterior</button>
               <button type="button" className="g-btn g-btn-ghost g-btn-sm" onClick={() => setWeekStart(startOfWeek())}>Hoy</button>
               <button type="button" className="g-btn g-btn-ghost g-btn-sm" onClick={() => navWeek(1)}>Siguiente →</button>
@@ -212,14 +212,14 @@ export default function Shifts() {
             </div>
           </div>
 
-          <div className="grid grid-cols-7 gap-2">
+          <div className="grid grid-cols-2 min-[420px]:grid-cols-3 sm:grid-cols-4 lg:grid-cols-7 gap-2">
             {days.map((d) => {
               const list = shiftsByDay(d);
               const isToday = d.toISOString().slice(0, 10) === todayISO();
               return (
                 <div
                   key={d.toISOString()}
-                  className={`glass${isToday ? "-strong" : ""} rounded-xl p-2 min-h-[180px]`}
+                  className={`glass${isToday ? "-strong" : ""} rounded-xl p-2 min-h-[140px] min-w-0`}
                 >
                   <div className="text-xs font-semibold uppercase tracking-wider text-ink-400 mb-2">
                     {formatDateOnly(d, { weekday: "short" })}
@@ -256,7 +256,7 @@ export default function Shifts() {
             <p className="h-meta g-page-subtitle text-ink-500 mt-1">Crea el primer turno de la semana.</p>
           </div>
         ) : (
-          <div className="glass rounded-2xl overflow-hidden">
+          <div className="glass rounded-2xl overflow-x-auto">
             <div className="grid grid-cols-[2fr_1.5fr_1.5fr_1fr_1fr_100px_120px] gap-3 px-4 py-3 text-xs font-semibold uppercase tracking-wide text-ink-400 border-b border-white/10">
               <span>Empleado</span>
               <span>Inicio</span>

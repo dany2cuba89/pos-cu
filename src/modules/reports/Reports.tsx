@@ -493,7 +493,7 @@ export default function Reports() {
     <PageHeader eyebrow="BARYKA · INTELIGENCIA DE NEGOCIO" title="Centro de reportes" description="Análisis de ventas, caja, inventario y operaciones con trazabilidad." actions={
       <div className="flex flex-wrap items-center gap-2">
         {accessibleBranches.length > 1 && <select aria-label="Sucursal del informe" value={reportBranchId} onChange={e=>setReportBranchId(e.target.value)} className="h-9 rounded-xl border border-[var(--hairline)] bg-background px-3 text-sm"><option value="all">Todas las sucursales</option>{accessibleBranches.map(b=><option key={b.id} value={b.id}>{b.name}</option>)}</select>}
-        <div className="flex items-center gap-2 glass rounded-xl px-3 py-1.5"><Calendar className="h-4 w-4 text-muted-foreground"/><Input type="date" value={dateFrom} max={dateTo} onChange={e=>setDateFrom(e.target.value)} className="h-8 w-32 border-0 bg-transparent focus-visible:ring-0 text-sm"/><span>—</span><Input type="date" value={dateTo} min={dateFrom} onChange={e=>setDateTo(e.target.value)} className="h-8 w-32 border-0 bg-transparent focus-visible:ring-0 text-sm"/></div>
+        <div className="flex min-w-0 flex-wrap items-center gap-2 glass rounded-xl px-3 py-1.5"><Calendar className="h-4 w-4 text-muted-foreground"/><Input type="date" value={dateFrom} max={dateTo} onChange={e=>setDateFrom(e.target.value)} className="h-8 w-32 border-0 bg-transparent focus-visible:ring-0 text-sm"/><span>—</span><Input type="date" value={dateTo} min={dateFrom} onChange={e=>setDateTo(e.target.value)} className="h-8 w-32 border-0 bg-transparent focus-visible:ring-0 text-sm"/></div>
         <button type="button" onClick={()=>void refetch()} className="g-btn g-btn-ghost" disabled={isFetching}><RefreshCw size={14} className={isFetching?"animate-spin":""}/> Actualizar</button>
         <button type="button" onClick={exportAll} disabled={!report} className="g-btn g-btn-primary"><FileSpreadsheet size={14}/> Exportar Excel</button>
       </div>
@@ -547,12 +547,12 @@ export default function Reports() {
             <p className="mt-3 text-xs text-muted-foreground">Las visitas y los pedidos se muestran por separado: todavía no se atribuye una venta a una visita concreta ni se calcula una tasa de conversión fiable.</p>
           </section>}
           <div className="grid lg:grid-cols-2 gap-4">
-            <div className="glass rounded-2xl p-4"><div className="font-semibold mb-3">Rendimiento por sucursal</div><Table rows={selectedBranches} columns={[{key:"name",label:"Sucursal"},{key:"tickets",label:"Tickets"},{key:"sales",label:"Ventas",money:true},{key:"refunds",label:"Devoluciones",money:true}]}/></div>
+            <div className="glass min-w-0 rounded-2xl p-4"><div className="font-semibold mb-3">Rendimiento por sucursal</div><Table rows={selectedBranches} columns={[{key:"name",label:"Sucursal"},{key:"tickets",label:"Tickets"},{key:"sales",label:"Ventas",money:true},{key:"refunds",label:"Devoluciones",money:true}]}/></div>
             <div className="glass rounded-2xl p-4"><div className="font-semibold mb-3">Canales de venta</div><Table rows={report.byChannel} columns={[{key:"channel",label:"Canal"},{key:"tickets",label:"Tickets"},{key:"sales",label:"Ventas",money:true}]}/></div>
           </div>
         </TabsContent>
         <TabsContent value="sales" className="space-y-4">
-          <div className="grid md:grid-cols-2 gap-4">
+          <div className="grid min-w-0 md:grid-cols-2 gap-4">
             <div className="glass rounded-2xl p-4"><div className="font-semibold mb-3">Medios de pago</div><Table rows={methodRows} columns={[{key:"method",label:"Medio"},{key:"operations",label:"Operaciones"},{key:"amount",label:"Importe",money:true},{key:"references",label:"Con referencia"}]}/></div>
             <div className="glass rounded-2xl p-4"><div className="font-semibold mb-3">Ventas por empleado</div><Table rows={report.byEmployee} columns={[{key:"employee",label:"Empleado"},{key:"tickets",label:"Tickets"},{key:"sales",label:"Ventas",money:true},{key:"discounts",label:"Descuentos",money:true}]}/></div>
           </div>
@@ -562,7 +562,7 @@ export default function Reports() {
         <TabsContent value="products" className="space-y-4">
           <div className="glass rounded-2xl p-4"><div className="font-semibold mb-3">Ventas por categoría</div><Table rows={report.byCategory} columns={[{key:"category",label:"Categoría"},{key:"units",label:"Unidades"},{key:"revenue",label:"Importe",money:true}]}/></div>
           <div className="glass rounded-2xl p-4"><div className="font-semibold mb-3">Productos vendidos · catálogo completo del período</div><Table rows={report.byProduct} columns={columns.products}/></div>
-          <div className="text-xs text-muted-foreground">El margen no se calcula aquí: el costo actual del catálogo no representa necesariamente el costo histórico de cada venta. No se presenta una rentabilidad ficticia.</div>
+          
         </TabsContent>
         <TabsContent value="cash" className="space-y-4">
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
@@ -592,10 +592,10 @@ export default function Reports() {
             <div className="glass rounded-2xl p-4"><div className="font-semibold mb-3">Ventas anuladas</div><Table rows={report.cancelledRows} columns={[{key:"date",label:"Fecha",date:true},{key:"ticket",label:"Ticket"},{key:"branch",label:"Sucursal"},{key:"employee",label:"Empleado"},{key:"total",label:"Importe",money:true},{key:"notes",label:"Motivo / notas"}]}/></div>
             <div className="glass rounded-2xl p-4"><div className="font-semibold mb-3">Descuentos y devoluciones</div><Kpi label="Descuentos concedidos" value={formatCurrency(report.discountTotal)}/><div className="mt-3"><Kpi label="Devoluciones completadas" value={formatCurrency(report.refundTotal)}/></div></div>
           </div>
-          <div className="glass rounded-2xl p-4"><div className="font-semibold mb-3">Actividad operativa · movimientos de inventario</div><Table rows={report.movementRows} columns={columns.movements}/></div>
+          <div className="glass rounded-2xl p-4"><div className="font-semibold mb-3">Movimientos de inventario</div><Table rows={report.movementRows} columns={columns.movements}/></div>
         </TabsContent>
         <TabsContent value="audit" className="space-y-4">
-          <div className="glass rounded-2xl p-4"><div className="font-semibold mb-3">Registro de auditoría del período</div><Table rows={report.auditRows} columns={columns.audit}/><p className="mt-3 text-xs text-muted-foreground">La auditoría muestra los eventos persistidos en audit_logs. No sustituye el historial transaccional de ventas, caja ni inventario, que se consulta en sus secciones respectivas.</p></div>
+          <div className="glass rounded-2xl p-4"><div className="font-semibold mb-3">Registro de auditoría del período</div><Table rows={report.auditRows} columns={columns.audit}/></div>
         </TabsContent>
       </Tabs>
     </>}

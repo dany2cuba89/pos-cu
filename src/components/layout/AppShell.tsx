@@ -1,5 +1,5 @@
 import { Suspense, useEffect, useState, type CSSProperties } from "react";
-import { Outlet } from "react-router-dom";
+import { Outlet, useLocation } from "react-router-dom";
 import { SidebarProvider, useSidebar } from "@/components/ui/sidebar";
 import { AppSidebar } from "./AppSidebar";
 import { FlaskConical, Menu, X, Search, Store } from "lucide-react";
@@ -12,9 +12,24 @@ import { QROrderAlerts } from "@/components/shared/QROrderAlerts";
 
 function Shell() {
   const [searchOpen, setSearchOpen] = useState(false);
+  const { pathname } = useLocation();
   const { branchId, setBranch, branches } = useTenantContext();
   const { devMode } = useDevMode();
   const { toggleSidebar, isMobile, openMobile } = useSidebar();
+
+  useEffect(() => {
+    const pageTitles: Record<string, string> = {
+      "/dashboard": "Inicio", "/pos": "Punto de venta", "/tables": "Mesas", "/waiter": "Mesero",
+      "/courier": "Mensajeros", "/delivery": "Domicilios", "/cash": "Caja", "/sales": "Ventas",
+      "/customers": "Clientes", "/products": "Productos", "/categories": "Categorías", "/recipes": "Recetas",
+      "/catalog": "Catálogo", "/channel-prices": "Precios por canal", "/inventory": "Inventario",
+      "/production": "Producción", "/kds": "Cocina", "/digital-orders": "Pedidos digitales",
+      "/branches": "Sucursales", "/employees": "Empleados", "/shifts": "Turnos", "/reports": "Reportes",
+      "/suppliers": "Proveedores", "/expenses": "Gastos", "/settings": "Configuración",
+    };
+    const route = Object.keys(pageTitles).sort((a, b) => b.length - a.length).find((key) => pathname === key || pathname.startsWith(key + "/"));
+    document.title = route ? `${pageTitles[route]} | BARYKA` : "BARYKA";
+  }, [pathname]);
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
