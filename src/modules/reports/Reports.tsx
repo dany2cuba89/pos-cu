@@ -153,8 +153,8 @@ function downloadXlsx(name: string, sheets: { name: string; rows: Row[] }[]) {
 }
 
 function Table({ rows, columns, empty = "No hay datos para este período" }: { rows: Row[]; columns: { key: string; label: string; money?: boolean; date?: boolean }[]; empty?: string }) {
-  return <div className="g-responsive-table overflow-x-auto rounded-xl border border-[var(--hairline)]">
-    <table className="min-w-[480px] w-full text-sm">
+  return <div className="g-responsive-table overflow-x-auto rounded-xl border border-[var(--hairline)]" role="region" aria-label="Tabla desplazable horizontalmente" tabIndex={0}>
+    <table className="w-max min-w-full text-sm">
       <thead className="bg-[var(--surface-secondary)]"><tr>{columns.map(c => <th key={c.key} className="px-3 py-3 text-left text-xs font-semibold uppercase tracking-wide whitespace-nowrap">{c.label}</th>)}</tr></thead>
       <tbody className="divide-y divide-[var(--hairline)]">
         {rows.map((row, i) => <tr key={row.id ?? row.key ?? i} className="hover:bg-[var(--surface-secondary)]/50">
@@ -491,9 +491,13 @@ export default function Reports() {
 
   return <div className="flex flex-col gap-5">
     <PageHeader eyebrow="BARYKA · INTELIGENCIA DE NEGOCIO" title="Centro de reportes" description="Análisis de ventas, caja, inventario y operaciones con trazabilidad." actions={
-      <div className="flex flex-wrap items-center gap-2">
-        {accessibleBranches.length > 1 && <select aria-label="Sucursal del informe" value={reportBranchId} onChange={e=>setReportBranchId(e.target.value)} className="h-9 rounded-xl border border-[var(--hairline)] bg-background px-3 text-sm"><option value="all">Todas las sucursales</option>{accessibleBranches.map(b=><option key={b.id} value={b.id}>{b.name}</option>)}</select>}
-        <div className="g-date-range flex min-w-0 flex-wrap items-center gap-2 glass rounded-xl px-3 py-1.5"><Calendar className="h-4 w-4 shrink-0 text-muted-foreground"/><Input type="date" value={dateFrom} max={dateTo} onChange={e=>setDateFrom(e.target.value)} className="h-8 min-w-0 flex-1 w-32 border-0 bg-transparent focus-visible:ring-0 text-sm"/><span className="shrink-0">—</span><Input type="date" value={dateTo} min={dateFrom} onChange={e=>setDateTo(e.target.value)} className="h-8 min-w-0 flex-1 w-32 border-0 bg-transparent focus-visible:ring-0 text-sm"/></div>
+      <div className="g-report-actions flex min-w-0 flex-wrap items-center gap-2">
+        {accessibleBranches.length > 1 && <select aria-label="Sucursal del informe" value={reportBranchId} onChange={e=>setReportBranchId(e.target.value)} className="h-9 min-w-0 max-w-full rounded-xl border border-[var(--hairline)] bg-background px-3 text-sm"><option value="all">Todas las sucursales</option>{accessibleBranches.map(b=><option key={b.id} value={b.id}>{b.name}</option>)}</select>}
+        <div className="g-date-range glass min-w-0 rounded-xl px-3 py-2">
+          <Calendar className="h-4 w-4 shrink-0 text-muted-foreground"/>
+          <label className="g-date-field"><span>Desde</span><Input aria-label="Fecha desde" type="date" value={dateFrom} max={dateTo} onChange={e=>setDateFrom(e.target.value)} className="h-9 w-full min-w-0 border-0 bg-transparent px-1 focus-visible:ring-0 text-sm"/></label>
+          <label className="g-date-field"><span>Hasta</span><Input aria-label="Fecha hasta" type="date" value={dateTo} min={dateFrom} onChange={e=>setDateTo(e.target.value)} className="h-9 w-full min-w-0 border-0 bg-transparent px-1 focus-visible:ring-0 text-sm"/></label>
+        </div>
         <button type="button" onClick={()=>void refetch()} className="g-btn g-btn-ghost" disabled={isFetching}><RefreshCw size={14} className={isFetching?"animate-spin":""}/> Actualizar</button>
         <button type="button" onClick={exportAll} disabled={!report} className="g-btn g-btn-primary"><FileSpreadsheet size={14}/> Exportar Excel</button>
       </div>
@@ -587,9 +591,9 @@ export default function Reports() {
           <div className="glass rounded-2xl p-4"><div className="font-semibold mb-3">Transferencias entre sucursales</div><Table rows={report.transferRows} columns={[{key:"date",label:"Fecha",date:true},{key:"from",label:"Origen"},{key:"to",label:"Destino"},{key:"product",label:"Producto"},{key:"sku",label:"SKU"},{key:"quantity",label:"Cantidad"},{key:"reason",label:"Motivo"}]}/></div>
         </TabsContent>
         <TabsContent value="operations" className="space-y-4">
-          <div className="grid md:grid-cols-2 gap-4">
-            <div className="glass rounded-2xl p-4"><div className="font-semibold mb-3">Gastos por categoría</div><Table rows={report.expenseRows} columns={columns.expenses}/></div>
-            <div className="glass rounded-2xl p-4"><div className="font-semibold mb-3">Ventas anuladas</div><Table rows={report.cancelledRows} columns={[{key:"date",label:"Fecha",date:true},{key:"ticket",label:"Ticket"},{key:"branch",label:"Sucursal"},{key:"employee",label:"Empleado"},{key:"total",label:"Importe",money:true},{key:"notes",label:"Motivo / notas"}]}/></div>
+          <div className="grid min-w-0 grid-cols-1 md:grid-cols-2 gap-4">
+            <div className="glass min-w-0 rounded-2xl p-4"><div className="font-semibold mb-3">Gastos por categoría</div><Table rows={report.expenseRows} columns={columns.expenses}/></div>
+            <div className="glass min-w-0 rounded-2xl p-4"><div className="font-semibold mb-3">Ventas anuladas</div><Table rows={report.cancelledRows} columns={[{key:"date",label:"Fecha",date:true},{key:"ticket",label:"Ticket"},{key:"branch",label:"Sucursal"},{key:"employee",label:"Empleado"},{key:"total",label:"Importe",money:true},{key:"notes",label:"Motivo / notas"}]}/></div>
             <div className="glass rounded-2xl p-4"><div className="font-semibold mb-3">Descuentos y devoluciones</div><Kpi label="Descuentos concedidos" value={formatCurrency(report.discountTotal)}/><div className="mt-3"><Kpi label="Devoluciones completadas" value={formatCurrency(report.refundTotal)}/></div></div>
           </div>
           <div className="glass rounded-2xl p-4"><div className="font-semibold mb-3">Movimientos de inventario</div><Table rows={report.movementRows} columns={columns.movements}/></div>
