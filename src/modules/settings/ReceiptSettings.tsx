@@ -8,12 +8,13 @@ import { Textarea } from "@/components/ui/textarea";
 import { Switch } from "@/components/ui/switch";
 import { toast } from "sonner";
 import { formatCurrency } from "@/lib/format";
-import { Image, Layout, Save, Eye } from "lucide-react";
+import { Layout, Save, Eye, Upload } from "lucide-react";
 
 export default function ReceiptSettings() {
   const { tenantId, branchId, branches } = useTenantContext();
   const activeBranch = branches.find((branch) => branch.id === branchId);
   const qc = useQueryClient();
+  const [uploadingLogo, setUploadingLogo] = useState(false);
   const [config, setConfig] = useState({
     header_text: "",
     footer_text: "",
@@ -38,6 +39,27 @@ export default function ReceiptSettings() {
       setConfig({ header_text: "", footer_text: "", show_logo: true, show_tax_details: true, show_customer_info: true, font_size: "small", logo_url: "", ...(tenant.receipt_config as any) });
     }
   }, [tenant]);
+
+
+  const uploadLogo = async (file: File | undefined) => {
+    if (!file || !tenantId) return;
+    if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) return toast.error("Usa una imagen JPG, PNG o WebP");
+    if (file.size > 5 * 1024 * 1024) return toast.error("La imagen no puede superar 5 MB");
+    setUploadingLogo(true);
+    try {
+      const extension = file.type === "image/png" ? "png" : file.type === "image/webp" ? "webp" : "jpg";
+      const path = tenantId + "/receipt-logo." + extension;
+      const { error } = await supabase.storage.from("product-images").upload(path, file, { upsert: true, contentType: file.type, cacheControl: "3600" });
+      if (error) throw error;
+      const { data } = supabase.storage.from("product-images").getPublicUrl(path);
+      setConfig((current) => ({ ...current, logo_url: data.publicUrl }));
+      toast.success("Logo cargado. Guarda los cambios para aplicarlo al recibo.");
+    } catch (error: any) {
+      toast.error(error.message ?? "No se pudo cargar el logo");
+    } finally {
+      setUploadingLogo(false);
+    }
+  };
 
   const save = useMutation({
     mutationFn: async () => {
@@ -64,14 +86,10 @@ export default function ReceiptSettings() {
 
           <div className="space-y-5">
             <div className="space-y-2">
-              <Label>URL del logo</Label>
-              <Input
-                type="url"
-                placeholder="https://.../logo.png"
-                value={config.logo_url ?? ""}
-                onChange={(e) => setConfig({ ...config, logo_url: e.target.value })}
-              />
-              <p className="h-meta">Imagen opcional que se incluirá en el comprobante web y en el PDF descargado si está activada la opción Mostrar Logo.</p>
+              <Label>Logo del recibo</Label>
+              <Input type="file" accept="image/png,image/jpeg,image/webp" disabled={uploadingLogo} onChange={(e) => { void uploadLogo(e.target.files?.[0]); e.currentTarget.value = ""; }} className="min-w-0" />
+              {config.logo_url && <img src={config.logo_url} alt="Logo cargado" className="max-h-16 max-w-32 rounded border bg-white p-1 object-contain" />}
+              <p className="h-meta">Sube una imagen JPG, PNG o WebP de hasta 5 MB. Se guarda en Supabase y se usa en el comprobante cuando está activado Mostrar Logo.</p>
             </div>
 
             <div className="space-y-2">
