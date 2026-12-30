@@ -9,6 +9,7 @@ import { Download, Calendar, TrendingUp, Receipt, ShoppingBag, Wallet, Boxes, Us
 import { toast } from "sonner";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Bar, BarChart, CartesianGrid, Legend, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import CommercialDashboard from "@/modules/dashboard/CommercialDashboard";
 
 type Row = Record<string, any>;
 type ReportData = {
@@ -175,7 +176,8 @@ const ADJUSTMENT_LABEL: Record<string, string> = { data_entry_error: "Error de d
 const SALE_STATUS_LABEL: Record<string, string> = { completed: "Completada", cancelled: "Anulada", refunded: "Devuelta", partially_refunded: "Parcialmente devuelta" };
 
 export default function Reports() {
-  const { tenantId, branches, memberships } = useTenantContext();
+  const { tenantId, branches, memberships, roles } = useTenantContext();
+  const canViewCommercial = roles.includes("owner") || roles.includes("super_admin");
   const [reportBranchId, setReportBranchId] = useState("all");
   const [dateFrom, setDateFrom] = useState(addCalendarDays(todayISO(), -7));
   const [dateTo, setDateTo] = useState(todayISO());
@@ -432,6 +434,7 @@ export default function Reports() {
             <TabsTrigger value="inventory"><Boxes size={14} className="mr-1.5"/>Inventario</TabsTrigger>
             <TabsTrigger value="operations"><Users size={14} className="mr-1.5"/>Operaciones</TabsTrigger>
             <TabsTrigger value="audit"><ClipboardList size={14} className="mr-1.5"/>Auditoría</TabsTrigger>
+            {canViewCommercial && <TabsTrigger value="performance"><TrendingUp size={14} className="mr-1.5"/>Rendimiento comercial</TabsTrigger>}
           </TabsList>
           <button type="button" onClick={exportCurrent} className="g-btn g-btn-ghost g-btn-sm"><Download size={13}/> Exportar sección CSV</button>
         </div>
@@ -496,6 +499,9 @@ export default function Reports() {
           </div>
           <div className="glass rounded-2xl p-4"><div className="font-semibold mb-3">Actividad operativa · movimientos de inventario</div><Table rows={report.movementRows} columns={columns.movements}/></div>
         </TabsContent>
+        {canViewCommercial && <TabsContent value="performance" className="space-y-4">
+          <CommercialDashboard embedded reportDateFrom={dateFrom} reportDateTo={dateTo} reportBranchIds={branchIds} />
+        </TabsContent>}
         <TabsContent value="audit" className="space-y-4">
           <div className="glass rounded-2xl p-4"><div className="font-semibold mb-3">Registro de auditoría del período</div><Table rows={report.auditRows} columns={columns.audit}/><p className="mt-3 text-xs text-muted-foreground">La auditoría muestra los eventos persistidos en audit_logs. No sustituye el historial transaccional de ventas, caja ni inventario, que se consulta en sus secciones respectivas.</p></div>
         </TabsContent>
