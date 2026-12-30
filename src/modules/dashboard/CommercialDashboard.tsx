@@ -67,20 +67,29 @@ export default function CommercialDashboard() {
         .eq("tenant_id", tenantId!).gte("created_at", isoCurrent).lt("created_at", isoEnd);
       if (branchId !== "all") digitalQuery = digitalQuery.eq("branch_id", branchId);
 
-      let visitsQuery = supabase.from("public_offer_visits")
-        .select("visit_id,created_at,branches!inner(tenant_id)")
-        .eq("branches.tenant_id", tenantId!).gte("created_at", isoCurrent).lt("created_at", isoEnd);
-      if (branchId !== "all") visitsQuery = visitsQuery.eq("branch_id", branchId);
+      const visitBranches = branchId === "all"
+        ? branchOptions
+        : branchOptions.filter((branch) => branch.id === branchId);
 
-      const [salesResult, stockResult, digitalResult, visitsResult] = await Promise.all([
+      const [salesResult, stockResult, digitalResult] = await Promise.all([
         salesQuery.order("created_at", { ascending: true }),
         stockQuery,
         digitalQuery,
-        visitsQuery,
       ]);
-      for (const result of [salesResult, stockResult, digitalResult, visitsResult]) {
+      for (const result of [salesResult, stockResult, digitalResult]) {
         if (result.error) throw result.error;
       }
+
+      const visitStats = await Promise.all(visitBranches.map(async (branch) => {
+        const result = await supabase.rpc("get_public_offer_visit_stats_for_period", {
+          _branch_id: branch.id,
+          _from: isoCurrent,
+          _to: isoEnd,
+        });
+        if (result.error) throw result.error;
+        return result.data as { total_visits?: number } | null;
+      }));
+      const publicOfferVisits = visitStats.reduce((total, stats) => total + n(stats?.total_visits), 0);
 
       const sales = (salesResult.data ?? []) as Sale[];
       const currentSales = sales.filter((s) => s.created_at >= isoCurrent);
@@ -161,7 +170,7 @@ export default function CommercialDashboard() {
         currentRevenue, previousRevenue, currentCount: currentSales.length, previousCount: previousSales.length,
         currentAverage, previousAverage, estimatedCost, estimatedGrossProfit, grossMarginPct, costCoverage: totalRevenueItems,
         bestSellers, bestProfit, daily, maxDaily, inventoryValue, stockCount: stockRows.length,
-        noSalesStock, reorder, noMin, visits: visitsResult.data?.length ?? 0,
+        noSalesStock, reorder, noMin, visits: publicOfferVisits,
         digitalCount: digital.length, digitalCompleted, digitalRevenue,
       };
     },
