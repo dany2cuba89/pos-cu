@@ -9,11 +9,10 @@ import { Download, Calendar, TrendingUp, Receipt, ShoppingBag, Wallet, Boxes, Us
 import { toast } from "sonner";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Bar, BarChart, CartesianGrid, Legend, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
-import CommercialDashboard from "@/modules/dashboard/CommercialDashboard";
 
 type Row = Record<string, any>;
 type ReportData = {
-  sales: Row[]; previousSales: Row[]; items: Row[]; payments: Row[]; returns: Row[]; sessions: Row[];
+  sales: Row[]; previousSales: Row[]; items: Row[]; payments: Row[]; returns: Row[]; sessions: Row[]; publicOfferVisits: number; digitalOrders: Row[];
   cashMovements: Row[]; stocks: Row[]; movements: Row[]; transfers: Row[];
   expenses: Row[]; employees: Row[]; appUserNames: Row[]; audit: Row[]; branches: Row[];
 };
@@ -266,6 +265,25 @@ export default function Reports() {
         fetchAll((a,b) => (supabase.from("employees") as any).select("id,user_id,branch_id,full_name,role,status").in("branch_id", branchIds).order("full_name").order("id").range(a,b)),
         canViewTenantAudit ? fetchAll((a,b) => (supabase.from("audit_logs") as any).select("id,user_id,action,entity,entity_id,metadata,created_at").eq("tenant_id", tenantId).gte("created_at", from).lt("created_at", to).order("created_at", { ascending: false }).order("id").range(a,b)) : Promise.resolve([]),
       ]);
+      let publicOfferVisits = 0;
+      let digitalOrders: Row[] = [];
+      if (canViewCommercial) {
+        const [digitalResult, visitStats] = await Promise.all([
+          (supabase.from("digital_orders") as any).select("id,gross_total,status,created_at")
+            .eq("tenant_id", tenantId).in("branch_id", branchIds)
+            .gte("created_at", from).lt("created_at", to),
+          Promise.all(branchIds.map(async (branchId) => {
+            const result = await supabase.rpc("get_public_offer_visit_stats_for_period", {
+              _branch_id: branchId, _from: from, _to: to,
+            });
+            if (result.error) throw result.error;
+            return result.data as { total_visits?: number } | null;
+          })),
+        ]);
+        if (digitalResult.error) throw digitalResult.error;
+        digitalOrders = digitalResult.data ?? [];
+        publicOfferVisits = visitStats.reduce((total, stats) => total + n(stats?.total_visits), 0);
+      }
       const auditUserIds = [...new Set(audit.map((event: Row) => event.user_id).filter(Boolean))] as string[];
       const auditEmployees = auditUserIds.length ? await fetchAll((a,b) =>
         (supabase.from("employees") as any).select("id,user_id,branch_id,full_name,role,status")
@@ -288,7 +306,7 @@ export default function Reports() {
       const cashIds = sessions.map((s: Row) => s.id);
       const cashMovements = cashIds.length ? await fetchAll((a,b) => (supabase.from("cash_movements") as any).select("id,session_id,user_id,type,amount,reason,created_at").in("session_id", cashIds).gte("created_at", from).lt("created_at", to).order("created_at").order("id").range(a,b)) : [];
       const transferMap = new Map([...outTransfers, ...inTransfers].map((t: Row) => [t.id, t]));
-      return { sales, previousSales, items, payments, returns, sessions, cashMovements, stocks, movements, transfers: [...transferMap.values()], expenses, employees: [...employees, ...auditEmployees], appUserNames: appUserNames ?? [], audit, branches: accessibleBranches };
+      return { sales, previousSales, items, payments, returns, sessions, cashMovements, stocks, movements, transfers: [...transferMap.values()], expenses, employees: [...employees, ...auditEmployees], appUserNames: appUserNames ?? [], audit, branches: accessibleBranches, publicOfferVisits, digitalOrders };
     },
   });
 
@@ -431,6 +449,10 @@ export default function Reports() {
       inventoryValue: sum(stockRows,"stockValue"), inventoryLoss: sum(lossRows,"businessImpact"),
       inventoryLossCount: lossRows.length, cashVariance, sessionsOpen: cashRows.filter(r => r.status === "Abierta").length,
       noMovement: noSalesRows.length,
+      publicOfferVisits: data.publicOfferVisits,
+      digitalOrderCount: data.digitalOrders.length,
+      digitalOrdersCompleted: data.digitalOrders.filter(order => ["completed", "delivered", "paid"].includes(String(order.status).toLowerCase())).length,
+      digitalOrdersRevenue: sum(data.digitalOrders, "gross_total"),
     };
   }, [data]);
 
@@ -498,7 +520,6 @@ export default function Reports() {
             <TabsTrigger value="inventory"><Boxes size={14} className="mr-1.5"/>Inventario</TabsTrigger>
             <TabsTrigger value="operations"><Users size={14} className="mr-1.5"/>Operaciones</TabsTrigger>
             <TabsTrigger value="audit"><ClipboardList size={14} className="mr-1.5"/>Auditoría</TabsTrigger>
-            {canViewCommercial && <TabsTrigger value="performance"><TrendingUp size={14} className="mr-1.5"/>Rendimiento comercial</TabsTrigger>}
           </TabsList>
           <button type="button" onClick={exportCurrent} className="g-btn g-btn-ghost g-btn-sm"><Download size={13}/> Exportar sección CSV</button>
         </div>
@@ -515,6 +536,15 @@ export default function Reports() {
             <div className="h-72"><ResponsiveContainer width="100%" height="100%"><BarChart data={salesComparison}><CartesianGrid strokeDasharray="3 3" vertical={false}/><XAxis dataKey="date"/><YAxis/><Tooltip formatter={(v:any)=>formatCurrency(n(v))}/><Legend/><Bar dataKey="sales" name="Ventas" fill="var(--brand-500)" radius={[5,5,0,0]}/></BarChart></ResponsiveContainer></div>
             <Table rows={salesComparison} columns={[{key:"date",label:"Fecha"},{key:"tickets",label:"Tickets"},{key:"sales",label:"Ventas",money:true},{key:"discounts",label:"Descuentos",money:true}]}/>
           </div>
+          {canViewCommercial && <section className="glass rounded-2xl p-4">
+            <div className="mb-3"><div className="font-semibold">Oferta pública y pedidos digitales</div><p className="text-xs text-muted-foreground">Actividad registrada durante el mismo período y en las sucursales seleccionadas.</p></div>
+            <div className="grid grid-cols-2 lg:grid-cols-3 gap-3">
+              <Kpi label="Visitas a la oferta pública" value={String(report.publicOfferVisits)} hint="Visitas registradas"/>
+              <Kpi label="Pedidos digitales" value={String(report.digitalOrderCount)} hint={`${report.digitalOrdersCompleted} completados según estado`}/>
+              <Kpi label="Importe de pedidos digitales" value={formatCurrency(report.digitalOrdersRevenue)} hint="Total bruto registrado"/>
+            </div>
+            <p className="mt-3 text-xs text-muted-foreground">Las visitas y los pedidos se muestran por separado: todavía no se atribuye una venta a una visita concreta ni se calcula una tasa de conversión fiable.</p>
+          </section>}
           <div className="grid lg:grid-cols-2 gap-4">
             <div className="glass rounded-2xl p-4"><div className="font-semibold mb-3">Rendimiento por sucursal</div><Table rows={selectedBranches} columns={[{key:"name",label:"Sucursal"},{key:"tickets",label:"Tickets"},{key:"sales",label:"Ventas",money:true},{key:"refunds",label:"Devoluciones",money:true}]}/></div>
             <div className="glass rounded-2xl p-4"><div className="font-semibold mb-3">Canales de venta</div><Table rows={report.byChannel} columns={[{key:"channel",label:"Canal"},{key:"tickets",label:"Tickets"},{key:"sales",label:"Ventas",money:true}]}/></div>
@@ -563,9 +593,6 @@ export default function Reports() {
           </div>
           <div className="glass rounded-2xl p-4"><div className="font-semibold mb-3">Actividad operativa · movimientos de inventario</div><Table rows={report.movementRows} columns={columns.movements}/></div>
         </TabsContent>
-        {canViewCommercial && <TabsContent value="performance" className="space-y-4">
-          <CommercialDashboard embedded reportDateFrom={dateFrom} reportDateTo={dateTo} reportBranchIds={branchIds} />
-        </TabsContent>}
         <TabsContent value="audit" className="space-y-4">
           <div className="glass rounded-2xl p-4"><div className="font-semibold mb-3">Registro de auditoría del período</div><Table rows={report.auditRows} columns={columns.audit}/><p className="mt-3 text-xs text-muted-foreground">La auditoría muestra los eventos persistidos en audit_logs. No sustituye el historial transaccional de ventas, caja ni inventario, que se consulta en sus secciones respectivas.</p></div>
         </TabsContent>
