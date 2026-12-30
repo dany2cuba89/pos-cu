@@ -39,7 +39,7 @@ BEGIN
   LEFT JOIN public.employees e
     ON e.user_id = requested.id AND e.tenant_id = _tenant_id
   LEFT JOIN public.profiles p
-    ON p.id = requested.id
+    ON p.id = requested.id AND p.default_tenant_id = _tenant_id
   WHERE au.id IS NOT NULL OR e.user_id IS NOT NULL OR p.id IS NOT NULL;
 END;
 $function$;
