@@ -167,7 +167,7 @@ export default function Shifts() {
           </Select>
           <Dialog open={open} onOpenChange={setOpen}>
             <DialogTrigger asChild>
-              <button type="button" className="g-btn g-btn-primary">
+              <button type="button" className="g-btn g-btn-primary w-auto self-start sm:self-auto">
                 <Plus className="h-4 w-4" />
                 Nuevo turno
               </button>
