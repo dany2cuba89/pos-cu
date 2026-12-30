@@ -1,5 +1,7 @@
 -- Keep operational (non-Supabase-Auth) cashier identities visible in reports
 -- without granting the browser direct access to password/session tables.
+DROP FUNCTION IF EXISTS public.get_sales_user_names(uuid, uuid[]);
+
 CREATE OR REPLACE FUNCTION public.get_sales_user_names(
   _tenant_id uuid,
   _branch_ids uuid[],
@@ -53,7 +55,7 @@ END;
 $function$;
 
 REVOKE ALL ON FUNCTION public.get_sales_user_names(uuid, uuid[], uuid[]) FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION public.get_sales_user_names(uuid, uuid[]) TO anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.get_sales_user_names(uuid, uuid[], uuid[]) TO anon, authenticated;
 
 -- Period-scoped visit statistics, restricted to the owning tenant or platform super-admin.
 CREATE OR REPLACE FUNCTION public.get_public_offer_visit_stats_for_period(
