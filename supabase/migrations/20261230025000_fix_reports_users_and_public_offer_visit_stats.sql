@@ -11,10 +11,10 @@ SECURITY DEFINER
 SET search_path = ''
 AS $function$
 BEGIN
-  IF auth.uid() IS NULL OR NOT EXISTS (
+  IF public.current_app_user_id() IS NULL OR NOT EXISTS (
     SELECT 1
     FROM public.user_roles ur
-    WHERE ur.user_id = auth.uid()
+    WHERE ur.user_id = public.current_app_user_id()
       AND ur.tenant_id = _tenant_id
       AND ur.role IN (
         'owner'::public.app_role,
@@ -24,7 +24,7 @@ BEGIN
   ) AND NOT EXISTS (
     SELECT 1
     FROM public.user_roles ur
-    WHERE ur.user_id = auth.uid()
+    WHERE ur.user_id = public.current_app_user_id()
       AND ur.role = 'super_admin'::public.app_role
   ) THEN
     RAISE EXCEPTION 'Not authorized to view sales user names';
@@ -78,17 +78,17 @@ BEGIN
     RAISE EXCEPTION 'Branch not found';
   END IF;
 
-  IF auth.uid() IS NULL OR NOT (
+  IF public.current_app_user_id() IS NULL OR NOT (
     EXISTS (
       SELECT 1
       FROM public.user_roles ur
-      WHERE ur.user_id = auth.uid()
+      WHERE ur.user_id = public.current_app_user_id()
         AND ur.role = 'super_admin'::public.app_role
     )
     OR EXISTS (
       SELECT 1
       FROM public.user_roles ur
-      WHERE ur.user_id = auth.uid()
+      WHERE ur.user_id = public.current_app_user_id()
         AND ur.tenant_id = v_tenant_id
         AND ur.role = 'owner'::public.app_role
         AND (ur.branch_id IS NULL OR ur.branch_id = _branch_id)
