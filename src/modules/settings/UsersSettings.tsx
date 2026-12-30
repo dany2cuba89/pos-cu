@@ -208,7 +208,7 @@ export default function UsersSettings() {
 
             <TabsContent value="create" className="mt-4 space-y-3">
               <p className="h-meta">
-                Crea la cuenta y asigna el rol en un solo paso. Comparte el email y contraseña con el usuario.
+                Crea la cuenta y asigna el rol en un solo paso. BARYKA generará automáticamente su ficha de empleado.
               </p>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                 <div className="space-y-1.5">
@@ -269,7 +269,7 @@ export default function UsersSettings() {
 
             <TabsContent value="invite" className="mt-4 space-y-3">
               <p className="h-meta">
-                Si el usuario ya tiene una cuenta en la plataforma, búscalo por email para concederle acceso a este negocio.
+                Si ya tiene una cuenta, búscalo por email. Al concederle acceso, BARYKA creará o vinculará su ficha de empleado.
               </p>
               <div className="grid grid-cols-1 md:grid-cols-[1fr_180px_180px_auto] gap-3 items-end">
                 <div className="space-y-1.5">
