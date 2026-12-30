@@ -553,8 +553,8 @@ export default function Reports() {
         </TabsContent>
         <TabsContent value="sales" className="space-y-4">
           <div className="grid min-w-0 md:grid-cols-2 gap-4">
-            <div className="glass rounded-2xl p-4"><div className="font-semibold mb-3">Medios de pago</div><Table rows={methodRows} columns={[{key:"method",label:"Medio"},{key:"operations",label:"Operaciones"},{key:"amount",label:"Importe",money:true},{key:"references",label:"Con referencia"}]}/></div>
-            <div className="glass rounded-2xl p-4"><div className="font-semibold mb-3">Ventas por empleado</div><Table rows={report.byEmployee} columns={[{key:"employee",label:"Empleado"},{key:"tickets",label:"Tickets"},{key:"sales",label:"Ventas",money:true},{key:"discounts",label:"Descuentos",money:true}]}/></div>
+            <div className="glass min-w-0 rounded-2xl p-4"><div className="font-semibold mb-3">Medios de pago</div><Table rows={methodRows} columns={[{key:"method",label:"Medio"},{key:"operations",label:"Operaciones"},{key:"amount",label:"Importe",money:true},{key:"references",label:"Con referencia"}]}/></div>
+            <div className="glass min-w-0 rounded-2xl p-4"><div className="font-semibold mb-3">Ventas por empleado</div><Table rows={report.byEmployee} columns={[{key:"employee",label:"Empleado"},{key:"tickets",label:"Tickets"},{key:"sales",label:"Ventas",money:true},{key:"discounts",label:"Descuentos",money:true}]}/></div>
           </div>
           <div className="glass rounded-2xl p-4"><div className="font-semibold mb-3">Detalle de ventas</div><Table rows={report.saleRows} columns={columns.sales}/></div>
           <div className="glass rounded-2xl p-4"><div className="font-semibold mb-3">Devoluciones completadas</div><Table rows={report.returnRows} columns={columns.returns}/></div>
