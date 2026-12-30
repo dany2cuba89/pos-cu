@@ -65,7 +65,9 @@
 |---|---|---|---|
 | 2026-12-26 | Barra lateral | Aceptada por usuario | No reabrir salvo regresión |
 | 2026-12-26 | POS | Aceptado por usuario | No reabrir salvo regresión |
-| 2026-12-26 | Inventario | Pantalla principal aceptada por el usuario; diálogos revisados en código y adaptados | Transferencia, OCR y EAN ajustados para ancho/alto móvil y controles; falta validación real con teclado y selectores abiertos |\n| 2026-12-26 | Oferta pública | Mejora visual implementada en código | Jerarquía del encabezado refinada, dirección en tipografía secundaria, catálogo y tarjetas más pulidos; falta validación visual en Android |\n| 2026-12-26 | Dashboard | Adaptación inicial de código | KPI y paneles preparados para 360–430 px; falta validación visual real y revisión de desbordamientos en contenido con datos largos |
+| 2026-12-26 | Inventario | Pantalla principal aceptada por el usuario; diálogos revisados en código y adaptados | Transferencia, OCR y EAN ajustados para ancho/alto móvil y controles; falta validación real con teclado y selectores abiertos |
+| 2026-12-26 | Oferta pública | Mejora visual implementada en código | Jerarquía del encabezado refinada, dirección en tipografía secundaria, catálogo y tarjetas más pulidos; falta validación visual en Android |
+| 2026-12-26 | Dashboard | Adaptación inicial de código | KPI y paneles preparados para 360–430 px; falta validación visual real y revisión de desbordamientos en contenido con datos largos |
 
 
 ## Segunda ronda — incidencias reportadas por el usuario (2026-12-30)
