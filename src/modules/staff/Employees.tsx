@@ -71,15 +71,32 @@ export default function Employees() {
 
 function EmployeeForm({ tenantId, branchId, onClose }: { tenantId: string; branchId: string | null; onClose: () => void }) {
   const [form, setForm] = useState({ full_name: "", username: "", password: "", phone: "", role: "waiter" });
+  const [createAccess, setCreateAccess] = useState(true);
   const [saving, setSaving] = useState(false);
 
   const submit = async (event: React.FormEvent) => {
     event.preventDefault();
     if (saving) return;
+    if (!form.full_name.trim()) return toast.error("El nombre del empleado es obligatorio");
+    if (createAccess && (!form.username.trim() || form.password.length < 8)) {
+      return toast.error("Usuario y contraseña (mín. 8 caracteres) son requeridos");
+    }
     setSaving(true);
+    if (!createAccess) {
+      const { error } = await supabase.from("employees").insert({
+        tenant_id: tenantId, branch_id: branchId, user_id: null,
+        full_name: form.full_name.trim(), email: null, phone: form.phone.trim() || null,
+        role: form.role as any, status: "active", pin: null,
+      });
+      setSaving(false);
+      if (error) return toast.error(error.message);
+      toast.success("Empleado creado sin cuenta de acceso.");
+      onClose();
+      return;
+    }
     const { data, error } = await supabase.functions.invoke("create-user", {
       body: {
-        full_name: form.full_name,
+        full_name: form.full_name.trim(),
         username: form.username,
         password: form.password,
         phone: form.phone,
@@ -98,28 +115,34 @@ function EmployeeForm({ tenantId, branchId, onClose }: { tenantId: string; branc
       return toast.error(message);
     }
     if (data?.error) return toast.error(data.error);
-    toast.success("Empleado creado. Entrégale el usuario y la contraseña.");
+    toast.success("Empleado y cuenta de acceso creados.");
     onClose();
   };
 
   return (
     <DialogContent className="max-w-md">
-      <DialogHeader><DialogTitle>Crear acceso de empleado</DialogTitle></DialogHeader>
+      <DialogHeader><DialogTitle>Nuevo empleado</DialogTitle></DialogHeader>
       <form onSubmit={submit} className="space-y-3">
         <div className="space-y-1.5">
           <Label>Nombre completo</Label>
           <Input required autoComplete="off" value={form.full_name} onChange={(event) => setForm({ ...form, full_name: event.target.value })} />
         </div>
-        <div className="space-y-1.5">
-          <Label>Usuario de acceso</Label>
-          <Input required type="text" autoComplete="off" placeholder="usuario" value={form.username} onChange={(event) => setForm({ ...form, username: event.target.value })} />
-          <p className="text-xs text-muted-foreground">Usuario de acceso interno. No necesita correo electrónico.</p>
-        </div>
-        <div className="space-y-1.5">
-          <Label>Contraseña inicial</Label>
-          <Input required type="password" minLength={8} autoComplete="new-password" value={form.password} onChange={(event) => setForm({ ...form, password: event.target.value })} />
-          <p className="text-xs text-muted-foreground">Mínimo 8 caracteres. Entrégasela directamente al empleado.</p>
-        </div>
+        <label className="flex items-start gap-2 rounded-lg border p-3 text-sm">
+          <input type="checkbox" checked={createAccess} onChange={(event) => setCreateAccess(event.target.checked)} className="mt-0.5" />
+          <span><span className="font-medium">Crear también una cuenta de acceso</span><span className="block text-xs text-muted-foreground">Desmárcalo si este empleado no necesita iniciar sesión en BARYKA.</span></span>
+        </label>
+        {createAccess && <>
+          <div className="space-y-1.5">
+            <Label>Usuario de acceso</Label>
+            <Input required type="text" autoComplete="off" placeholder="usuario" value={form.username} onChange={(event) => setForm({ ...form, username: event.target.value })} />
+            <p className="text-xs text-muted-foreground">Usuario interno. No necesita correo electrónico.</p>
+          </div>
+          <div className="space-y-1.5">
+            <Label>Contraseña inicial</Label>
+            <Input required type="password" minLength={8} autoComplete="new-password" value={form.password} onChange={(event) => setForm({ ...form, password: event.target.value })} />
+            <p className="text-xs text-muted-foreground">Mínimo 8 caracteres.</p>
+          </div>
+        </>}
         <div className="grid grid-cols-2 gap-3">
           <div className="space-y-1.5">
             <Label>Rol</Label>
@@ -134,7 +157,7 @@ function EmployeeForm({ tenantId, branchId, onClose }: { tenantId: string; branc
           </div>
         </div>
         <button type="submit" disabled={saving} className="g-btn g-btn-primary w-full g-btn-touch disabled:opacity-60">
-          {saving ? "Creando cuenta…" : "Crear empleado"}
+          {saving ? "Guardando…" : createAccess ? "Crear empleado y acceso" : "Crear empleado"}
         </button>
       </form>
     </DialogContent>
