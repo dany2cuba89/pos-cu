@@ -244,7 +244,7 @@ export default function Reports() {
     accessibleBranches.some(b => b.id === reportBranchId) ? [reportBranchId] : [];
   const invalidRange = dateFrom > dateTo;
   const { data, isLoading, error, refetch, isFetching } = useQuery<ReportData>({
-    queryKey: ["reports-enterprise", tenantId, branchIds.join(","), dateFrom, dateTo],
+    queryKey: ["reports-enterprise-v2", tenantId, branchIds.join(","), dateFrom, dateTo],
     enabled: !!tenantId && branchIds.length > 0 && !invalidRange,
     queryFn: async () => {
       const from = cubaLocalDateTimeToISO(dateFrom);
@@ -312,7 +312,8 @@ export default function Reports() {
 
   const report = useMemo(() => {
     if (!data) return null;
-    const validSales = data.sales.filter(s => ["completed","partially_refunded","refunded"].includes(s.status));
+    const digitalOrders = Array.isArray(data.digitalOrders) ? data.digitalOrders : [];
+    const validSales = (data.sales ?? []).filter(s => ["completed","partially_refunded","refunded"].includes(s.status));
     const saleItems = data.items.filter(it => ["completed","partially_refunded","refunded"].includes(it.sales?.status));
         const cancelledSales = data.sales.filter(s => s.status === "cancelled");
     const previousValidSales = data.previousSales.filter(s => ["completed","partially_refunded","refunded"].includes(s.status));
@@ -449,10 +450,10 @@ export default function Reports() {
       inventoryValue: sum(stockRows,"stockValue"), inventoryLoss: sum(lossRows,"businessImpact"),
       inventoryLossCount: lossRows.length, cashVariance, sessionsOpen: cashRows.filter(r => r.status === "Abierta").length,
       noMovement: noSalesRows.length,
-      publicOfferVisits: data.publicOfferVisits,
-      digitalOrderCount: data.digitalOrders.length,
-      digitalOrdersCompleted: data.digitalOrders.filter(order => ["completed", "delivered", "paid"].includes(String(order.status).toLowerCase())).length,
-      digitalOrdersRevenue: sum(data.digitalOrders, "gross_total"),
+      publicOfferVisits: n(data.publicOfferVisits),
+      digitalOrderCount: digitalOrders.length,
+      digitalOrdersCompleted: digitalOrders.filter(order => ["completed", "delivered", "paid"].includes(String(order.status).toLowerCase())).length,
+      digitalOrdersRevenue: sum(digitalOrders, "gross_total"),
     };
   }, [data]);
 
