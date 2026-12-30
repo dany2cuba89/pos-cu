@@ -183,10 +183,10 @@ export default function Suppliers() {
             </div>
           </div>
         </div>
-        <div className="grid grid-cols-1 sm:flex gap-2 w-full sm:w-auto">
+        <div className="g-page-actions grid grid-cols-2 sm:flex gap-2 w-full sm:w-auto">
           <button
             type="button"
-            className="g-btn g-btn-ghost w-full justify-center"
+            className="g-btn g-btn-ghost justify-center"
             onClick={() => { setOrderOpen(true); setTab("orders"); }}
           >
             <ShoppingBag className="h-4 w-4" />
@@ -194,7 +194,7 @@ export default function Suppliers() {
           </button>
           <button
             type="button"
-            className="g-btn g-btn-primary w-full justify-center"
+            className="g-btn g-btn-primary justify-center"
             onClick={() => { setEditingSupplier(null); setSupplierForm(emptySupplier); setSupplierOpen(true); }}
           >
             <Plus className="h-4 w-4" />
@@ -351,7 +351,7 @@ export default function Suppliers() {
               <Label>Nombre / Razón social *</Label>
               <Input value={supplierForm.name} onChange={(e) => setSupplierForm((f) => ({ ...f, name: e.target.value }))} placeholder="Distribuidora XYZ" />
             </div>
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div className="space-y-1.5">
                 <Label>NIT</Label>
                 <Input value={supplierForm.tax_id} onChange={(e) => setSupplierForm((f) => ({ ...f, tax_id: e.target.value }))} placeholder="900000000-1" />
@@ -393,7 +393,7 @@ export default function Suppliers() {
 
       {/* Purchase order dialog */}
       <Dialog open={orderOpen} onOpenChange={(v) => { setOrderOpen(v); if (!v) { setOrderSupplierId(""); setOrderNotes(""); setOrderItems([]); } }}>
-        <DialogContent className="max-w-2xl">
+        <DialogContent className="g-dialog-mobile max-w-2xl">
           <DialogHeader><DialogTitle>Nueva orden de compra</DialogTitle></DialogHeader>
           <div className="space-y-4 pt-2">
             <div className="grid grid-cols-2 gap-3">
@@ -414,7 +414,7 @@ export default function Suppliers() {
 
             <div className="glass-thin rounded-xl p-3 space-y-3">
               <div className="text-sm font-semibold text-ink-900">Agregar productos</div>
-              <div className="grid grid-cols-[1fr_auto_auto_auto] gap-2 items-end">
+              <div className="grid grid-cols-2 sm:grid-cols-[minmax(0,1fr)_6rem_7rem_auto] gap-2 items-end">
                 <div className="space-y-1">
                   <Label className="text-xs">Producto</Label>
                   <Select value={itemProductId} onValueChange={(v) => { setItemProductId(v); const p = products.find((x) => x.id === v); if (p) setItemCost(String(p.cost)); }}>
@@ -422,11 +422,11 @@ export default function Suppliers() {
                     <SelectContent>{products.map((p) => <SelectItem key={p.id} value={p.id}>{p.name}</SelectItem>)}</SelectContent>
                   </Select>
                 </div>
-                <div className="space-y-1 w-24">
+                <div className="space-y-1 min-w-0">
                   <Label className="text-xs">Cantidad</Label>
                   <Input type="number" min="0.01" value={itemQty} onChange={(e) => setItemQty(e.target.value)} placeholder="0" />
                 </div>
-                <div className="space-y-1 w-28">
+                <div className="space-y-1 min-w-0">
                   <Label className="text-xs">Costo unit.</Label>
                   <Input type="number" min="0" value={itemCost} onChange={(e) => setItemCost(e.target.value)} placeholder="0" />
                 </div>
@@ -476,7 +476,7 @@ export default function Suppliers() {
               )}
             </div>
 
-            <div className="flex justify-between items-center pt-2">
+            <div className="flex flex-col sm:flex-row sm:justify-between sm:items-center gap-3 pt-2">
               <div className="text-sm text-ink-500">
                 {orderItems.length} producto(s) · Total:{" "}
                 <span className="font-semibold text-ink-900">{formatCurrency(orderTotal)}</span>

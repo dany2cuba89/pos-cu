@@ -3096,3 +3096,20 @@
     width: 100%;
   }
 }
+
+
+/* BARYKA shared responsive UX primitives — single source of truth */
+.g-page-actions { align-items: center; }
+.g-page-actions > .g-btn { min-width: 0; white-space: normal; line-height: 1.2; }
+.g-responsive-table { width: 100%; max-width: 100%; min-width: 0; -webkit-overflow-scrolling: touch; overscroll-behavior-inline: contain; }
+.g-responsive-table table { width: max-content; min-width: 100%; }
+.g-dialog-mobile { width: min(42rem, calc(100vw - 1rem)) !important; max-width: calc(100vw - 1rem) !important; max-height: calc(100dvh - 1rem) !important; overflow-x: hidden !important; overflow-y: auto !important; overscroll-behavior: contain; box-sizing: border-box; }
+.g-date-range { max-width: 100%; }
+.g-date-range input { max-width: 100%; }
+@media (max-width: 639px) {
+  .g-page-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); width: 100%; }
+  .g-page-actions > .g-btn { width: 100%; min-height: 40px; padding-inline: 8px; font-size: 12px; }
+  .g-date-range { display: grid; grid-template-columns: auto minmax(0,1fr) auto minmax(0,1fr); width: 100%; gap: 6px; padding-inline: 8px; }
+  .g-date-range input { width: 100%; min-width: 0; padding-inline: 2px; font-size: 12px; }
+  .g-dialog-mobile { padding: 1rem; border-radius: 1rem; }
+}
