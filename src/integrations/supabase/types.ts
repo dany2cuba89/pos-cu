@@ -4007,6 +4007,17 @@ export type Database = {
         Args: { _branch_id: string }
         Returns: Json
       }
+      get_public_offer_visit_stats_for_period: {
+        Args: { _branch_id: string; _from: string; _to: string }
+        Returns: Json
+      }
+      get_sales_user_names: {
+        Args: { _branch_ids: string[]; _tenant_id: string; _user_ids: string[] }
+        Returns: {
+          full_name: string
+          user_id: string
+        }[]
+      }
       get_transferable_inventory_stock: {
         Args: { _center_id: string; _product_id: string; _tenant_id: string }
         Returns: number
