@@ -156,14 +156,22 @@ export function AppSidebar() {
                           key={item.url}
                           to={item.url}
                           title={collapsed ? item.title : undefined}
-                          onClick={(event) => {
-                            // On mobile, perform the destination explicitly before dismissing
-                            // the drawer; this avoids stale overlay click targets routing elsewhere.
+                          onPointerDownCapture={(event) => {
+                            // Resolve the route on the first mobile pointer event, before the
+                            // Sheet close animation can expose the page underneath.
                             if (isMobile) {
-                              event.preventDefault();
+                              event.stopPropagation();
                               navigate(item.url);
                               setOpenMobile(false);
                             }
+                          }}
+                          onClickCapture={(event) => {
+                            if (!isMobile) return;
+                            event.preventDefault();
+                            event.stopPropagation();
+                            // Keyboard activation has no preceding pointer event.
+                            if (event.detail === 0) navigate(item.url);
+                            setOpenMobile(false);
                           }}
                           className={cn(
                             "g-sb-nav-item",
