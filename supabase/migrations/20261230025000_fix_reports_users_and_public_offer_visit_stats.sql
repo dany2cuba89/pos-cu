@@ -71,8 +71,7 @@ BEGIN
   SELECT b.tenant_id
     INTO v_tenant_id
   FROM public.branches b
-  WHERE b.id = _branch_id
-    AND b.status = 'active'::public.entity_status;
+  WHERE b.id = _branch_id;
 
   IF v_tenant_id IS NULL THEN
     RAISE EXCEPTION 'Branch not found';
