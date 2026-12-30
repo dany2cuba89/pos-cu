@@ -4,7 +4,7 @@ import { Link } from "react-router-dom";
 import { ArrowDownRight, ArrowUpRight, BarChart3, Eye, Package, ShoppingBag, TrendingUp, Wallet, AlertTriangle, RefreshCw } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useTenantContext } from "@/hooks/useTenantContext";
-import { formatCurrency } from "@/lib/format";
+import { formatCurrency, addCalendarDays, cubaLocalDateTimeToISO } from "@/lib/format";
 
 type Sale = { id: string; total: number | string; created_at: string; status: string };
 type Item = { sale_id: string; product_id: string | null; product_name: string; quantity: number | string; line_total: number | string };
@@ -33,43 +33,61 @@ function Change({ current, previous }: { current: number; previous: number }) {
   </span>;
 }
 
-export default function CommercialDashboard() {
+type CommercialDashboardProps = {
+  embedded?: boolean;
+  reportDateFrom?: string;
+  reportDateTo?: string;
+  reportBranchIds?: string[];
+};
+
+export default function CommercialDashboard({
+  embedded = false,
+  reportDateFrom,
+  reportDateTo,
+  reportBranchIds,
+}: CommercialDashboardProps = {}) {
   const { tenantId, branches, roles } = useTenantContext();
   const [days, setDays] = useState("14");
   const [branchId, setBranchId] = useState("all");
   const isOwner = roles.includes("owner") || roles.includes("super_admin");
   const branchOptions = branches as Branch[];
+  const selectedBranchIds = reportBranchIds ?? (branchId === "all"
+    ? branchOptions.map((branch) => branch.id)
+    : branchOptions.filter((branch) => branch.id === branchId).map((branch) => branch.id));
+  const hasReportRange = embedded && !!reportDateFrom && !!reportDateTo;
 
   const { data, isLoading, isError, error, refetch, isFetching } = useQuery({
-    queryKey: ["commercial-performance", tenantId, branchId, days],
-    enabled: !!tenantId && isOwner,
+    queryKey: ["commercial-performance", tenantId, selectedBranchIds.join(","), hasReportRange ? reportDateFrom : days, hasReportRange ? reportDateTo : "live"],
+    enabled: !!tenantId && isOwner && selectedBranchIds.length > 0,
     refetchInterval: 60_000,
     queryFn: async () => {
       const end = new Date();
       const periodMs = Number(days) * 24 * 60 * 60 * 1000;
       const currentStart = new Date(end.getTime() - periodMs);
-      const previousStart = new Date(currentStart.getTime() - periodMs);
-      const isoPrevious = previousStart.toISOString();
-      const isoCurrent = currentStart.toISOString();
-      const isoEnd = end.toISOString();
+      const reportDays = hasReportRange
+        ? Math.round((Date.parse(reportDateTo! + "T00:00:00Z") - Date.parse(reportDateFrom! + "T00:00:00Z")) / 86_400_000) + 1
+        : Number(days);
+      const isoCurrent = hasReportRange ? cubaLocalDateTimeToISO(reportDateFrom!) : currentStart.toISOString();
+      const isoEnd = hasReportRange ? cubaLocalDateTimeToISO(addCalendarDays(reportDateTo!, 1)) : end.toISOString();
+      const isoPrevious = hasReportRange
+        ? cubaLocalDateTimeToISO(addCalendarDays(reportDateFrom!, -reportDays))
+        : new Date(currentStart.getTime() - periodMs).toISOString();
 
       let salesQuery = supabase.from("sales").select("id,total,created_at,status")
         .eq("tenant_id", tenantId!).eq("status", "completed")
         .gte("created_at", isoPrevious).lt("created_at", isoEnd);
-      if (branchId !== "all") salesQuery = salesQuery.eq("branch_id", branchId);
+      if (selectedBranchIds.length) salesQuery = salesQuery.in("branch_id", selectedBranchIds);
 
       let stockQuery = supabase.from("inventory_stocks")
         .select("product_id,quantity,products!inner(name,cost,min_stock,status)")
         .eq("tenant_id", tenantId!);
-      if (branchId !== "all") stockQuery = stockQuery.eq("branch_id", branchId);
+      if (selectedBranchIds.length) stockQuery = stockQuery.in("branch_id", selectedBranchIds);
 
       let digitalQuery = supabase.from("digital_orders").select("id,gross_total,status,created_at")
         .eq("tenant_id", tenantId!).gte("created_at", isoCurrent).lt("created_at", isoEnd);
-      if (branchId !== "all") digitalQuery = digitalQuery.eq("branch_id", branchId);
+      if (selectedBranchIds.length) digitalQuery = digitalQuery.in("branch_id", selectedBranchIds);
 
-      const visitBranches = branchId === "all"
-        ? branchOptions
-        : branchOptions.filter((branch) => branch.id === branchId);
+      const visitBranches = branchOptions.filter((branch) => selectedBranchIds.includes(branch.id));
 
       const [salesResult, stockResult, digitalResult] = await Promise.all([
         salesQuery.order("created_at", { ascending: true }),
@@ -176,24 +194,31 @@ export default function CommercialDashboard() {
     },
   });
 
-  const periodLabel = `Últimos ${days} días`;
+  const periodLabel = hasReportRange ? `${reportDateFrom} – ${reportDateTo}` : `Últimos ${days} días`;
   const numberFmt = useMemo(() => new Intl.NumberFormat("es-CU", { maximumFractionDigits: 1 }), []);
   if (!isOwner) return <div className="glass rounded-xl p-6">No tienes permisos para consultar el rendimiento comercial.</div>;
 
-  return <div className="mx-auto flex w-full max-w-7xl flex-col gap-5">
-    <header className="flex flex-wrap items-end justify-between gap-3">
-      <div><h1 className="text-2xl font-bold">Rendimiento comercial</h1><p className="text-sm text-muted-foreground">Ventas, margen estimado, rotación de inventario y respuesta de la oferta pública.</p></div>
-      <div className="flex flex-wrap items-center gap-2">
-        <select className="h-10 rounded-lg border bg-background px-3 text-sm" value={days} onChange={(e) => setDays(e.target.value)} aria-label="Período">
-          {periodOptions.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
-        </select>
-        <select className="h-10 max-w-52 rounded-lg border bg-background px-3 text-sm" value={branchId} onChange={(e) => setBranchId(e.target.value)} aria-label="Sucursal">
-          <option value="all">Todas las sucursales</option>
-          {branchOptions.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
-        </select>
-        <button className="inline-flex h-10 items-center gap-2 rounded-lg border px-3 text-sm" onClick={() => void refetch()} disabled={isFetching}><RefreshCw size={15} className={isFetching ? "animate-spin" : ""} />Actualizar</button>
-      </div>
-    </header>
+  return <div className={embedded ? "flex w-full flex-col gap-5" : "mx-auto flex w-full max-w-7xl flex-col gap-5"}>
+    {embedded ? (
+      <header className="flex flex-wrap items-center justify-between gap-2">
+        <div><h2 className="text-lg font-semibold">Rendimiento comercial</h2><p className="text-sm text-muted-foreground">Indicadores integrados con el mismo período y sucursales del informe.</p></div>
+        <button className="inline-flex h-9 items-center gap-2 rounded-lg border px-3 text-sm" onClick={() => void refetch()} disabled={isFetching}><RefreshCw size={14} className={isFetching ? "animate-spin" : ""} />Actualizar indicadores</button>
+      </header>
+    ) : (
+      <header className="flex flex-wrap items-end justify-between gap-3">
+        <div><h1 className="text-2xl font-bold">Rendimiento comercial</h1><p className="text-sm text-muted-foreground">Ventas, margen estimado, rotación de inventario y respuesta de la oferta pública.</p></div>
+        <div className="flex flex-wrap items-center gap-2">
+          <select className="h-10 rounded-lg border bg-background px-3 text-sm" value={days} onChange={(e) => setDays(e.target.value)} aria-label="Período">
+            {periodOptions.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+          </select>
+          <select className="h-10 max-w-52 rounded-lg border bg-background px-3 text-sm" value={branchId} onChange={(e) => setBranchId(e.target.value)} aria-label="Sucursal">
+            <option value="all">Todas las sucursales</option>
+            {branchOptions.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
+          </select>
+          <button className="inline-flex h-10 items-center gap-2 rounded-lg border px-3 text-sm" onClick={() => void refetch()} disabled={isFetching}><RefreshCw size={15} className={isFetching ? "animate-spin" : ""} />Actualizar</button>
+        </div>
+      </header>
+    )}
 
     {isError && <div className="rounded-xl border border-destructive/30 bg-destructive/5 p-4 text-sm text-destructive">No se pudo cargar el análisis: {(error as Error)?.message ?? "Error desconocido"}.</div>}
     {isLoading && <div className="glass rounded-xl p-8 text-center text-sm text-muted-foreground">Calculando indicadores del negocio…</div>}
@@ -251,9 +276,9 @@ export default function CommercialDashboard() {
       </section>
     </>}
 
-    <footer className="flex flex-wrap gap-3 border-t pt-3 text-xs text-muted-foreground">
+    {!embedded && <footer className="flex flex-wrap gap-3 border-t pt-3 text-xs text-muted-foreground">
       <Link to="/reports" className="inline-flex items-center gap-1 hover:text-foreground">Reportes detallados <ArrowUpRight size={13} /></Link>
       <Link to="/inventory" className="inline-flex items-center gap-1 hover:text-foreground">Gestionar inventario <ArrowUpRight size={13} /></Link>
-    </footer>
+    </footer>}
   </div>;
 }
