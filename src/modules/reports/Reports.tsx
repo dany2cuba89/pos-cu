@@ -547,12 +547,12 @@ export default function Reports() {
             <p className="mt-3 text-xs text-muted-foreground">Las visitas y los pedidos se muestran por separado: todavía no se atribuye una venta a una visita concreta ni se calcula una tasa de conversión fiable.</p>
           </section>}
           <div className="grid lg:grid-cols-2 gap-4">
-            <div className="glass rounded-2xl p-4"><div className="font-semibold mb-3">Rendimiento por sucursal</div><Table rows={selectedBranches} columns={[{key:"name",label:"Sucursal"},{key:"tickets",label:"Tickets"},{key:"sales",label:"Ventas",money:true},{key:"refunds",label:"Devoluciones",money:true}]}/></div>
+            <div className="glass min-w-0 rounded-2xl p-4"><div className="font-semibold mb-3">Rendimiento por sucursal</div><Table rows={selectedBranches} columns={[{key:"name",label:"Sucursal"},{key:"tickets",label:"Tickets"},{key:"sales",label:"Ventas",money:true},{key:"refunds",label:"Devoluciones",money:true}]}/></div>
             <div className="glass rounded-2xl p-4"><div className="font-semibold mb-3">Canales de venta</div><Table rows={report.byChannel} columns={[{key:"channel",label:"Canal"},{key:"tickets",label:"Tickets"},{key:"sales",label:"Ventas",money:true}]}/></div>
           </div>
         </TabsContent>
         <TabsContent value="sales" className="space-y-4">
-          <div className="grid md:grid-cols-2 gap-4">
+          <div className="grid min-w-0 md:grid-cols-2 gap-4">
             <div className="glass rounded-2xl p-4"><div className="font-semibold mb-3">Medios de pago</div><Table rows={methodRows} columns={[{key:"method",label:"Medio"},{key:"operations",label:"Operaciones"},{key:"amount",label:"Importe",money:true},{key:"references",label:"Con referencia"}]}/></div>
             <div className="glass rounded-2xl p-4"><div className="font-semibold mb-3">Ventas por empleado</div><Table rows={report.byEmployee} columns={[{key:"employee",label:"Empleado"},{key:"tickets",label:"Tickets"},{key:"sales",label:"Ventas",money:true},{key:"discounts",label:"Descuentos",money:true}]}/></div>
           </div>
@@ -562,7 +562,7 @@ export default function Reports() {
         <TabsContent value="products" className="space-y-4">
           <div className="glass rounded-2xl p-4"><div className="font-semibold mb-3">Ventas por categoría</div><Table rows={report.byCategory} columns={[{key:"category",label:"Categoría"},{key:"units",label:"Unidades"},{key:"revenue",label:"Importe",money:true}]}/></div>
           <div className="glass rounded-2xl p-4"><div className="font-semibold mb-3">Productos vendidos · catálogo completo del período</div><Table rows={report.byProduct} columns={columns.products}/></div>
-          <div className="text-xs text-muted-foreground">El margen no se calcula aquí: el costo actual del catálogo no representa necesariamente el costo histórico de cada venta. No se presenta una rentabilidad ficticia.</div>
+          
         </TabsContent>
         <TabsContent value="cash" className="space-y-4">
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
