@@ -100,20 +100,16 @@ Deno.serve(async (req) => {
       return json({ error: roleError.message }, 500);
     }
 
-    // Owners are company principals, not operational employee records.
-    if (role !== "owner") {
-      const { data: employee, error: employeeError } = await admin.from("employees").insert({
-        tenant_id: tenantId, branch_id: effectiveBranchId, user_id: userId,
-        full_name: fullName, email: username, phone, role, status: "active", pin: null,
-      }).select("id").single();
-      if (employeeError || !employee) {
-        await admin.from("user_roles").delete().eq("user_id", userId).eq("tenant_id", tenantId);
-        await admin.from("app_users").delete().eq("id", userId);
-        return json({ error: employeeError?.message ?? "No se pudo crear el registro del empleado" }, 500);
-      }
-      await admin.from("app_users").update({ employee_id: employee.id }).eq("id", userId);
+    // The user_roles trigger creates (or reuses) the employee record for every account,
+    // including owners. Employees without accounts remain valid independently.
+    const { data: employee, error: employeeLookupError } = await admin.from("employees")
+      .select("id").eq("tenant_id", tenantId).eq("user_id", userId).maybeSingle();
+    if (employeeLookupError || !employee) {
+      await admin.from("user_roles").delete().eq("user_id", userId).eq("tenant_id", tenantId);
+      await admin.from("app_users").delete().eq("id", userId);
+      return json({ error: employeeLookupError?.message ?? "No se pudo vincular la ficha del empleado" }, 500);
     }
-    return json({ user_id: userId, username, role, branch_id: effectiveBranchId });
+    return json({ user_id: userId, employee_id: employee.id, username, role, branch_id: effectiveBranchId });
   } catch (error) {
     console.error("create-user error", error);
     return json({ error: error instanceof Error ? error.message : "Unexpected error" }, 500);
