@@ -52,12 +52,12 @@ export default function Employees() {
       ) : (
         <div className="glass rounded-2xl overflow-hidden">
           <div className="grid grid-cols-[2fr_2fr_1fr_120px_90px] gap-3 px-4 py-3 text-xs font-semibold uppercase tracking-wide text-ink-400 border-b border-white/10">
-            <span>Nombre</span><span>Usuario</span><span>Teléfono</span><span>Rol</span><span>Estado</span>
+            <span>Nombre</span><span>Acceso</span><span>Teléfono</span><span>Rol</span><span>Estado</span>
           </div>
           {list.map((employee: any, index: number) => (
             <div key={employee.id} className={`grid grid-cols-[2fr_2fr_1fr_120px_90px] gap-3 px-4 py-3 items-center hover:bg-white/5 transition-colors${index < list.length - 1 ? " border-b border-white/10" : ""}`}>
               <span className="font-medium text-sm text-ink-900">{employee.full_name}</span>
-              <span className="text-sm text-ink-700">{employee.email ?? "—"}</span>
+              <span className="text-sm text-ink-700">{employee.user_id ? employee.email ?? "Cuenta interna" : "Sin acceso"}</span>
               <span className="text-sm text-ink-700">{employee.phone ?? "—"}</span>
               <span className="g-pill g-pill-ghost capitalize">{ROLE_LABEL[employee.role as keyof typeof ROLE_LABEL] ?? employee.role}</span>
               <span>{employee.status === "active" ? <span className="g-pill g-pill-ok">Activo</span> : <span className="g-pill g-pill-ghost">{employee.status}</span>}</span>
