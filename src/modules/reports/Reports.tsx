@@ -266,8 +266,13 @@ export default function Reports() {
         fetchAll((a,b) => (supabase.from("employees") as any).select("id,user_id,branch_id,full_name,role,status").in("branch_id", branchIds).order("full_name").order("id").range(a,b)),
         canViewTenantAudit ? fetchAll((a,b) => (supabase.from("audit_logs") as any).select("id,user_id,action,entity,entity_id,metadata,created_at").eq("tenant_id", tenantId).gte("created_at", from).lt("created_at", to).order("created_at", { ascending: false }).order("id").range(a,b)) : Promise.resolve([]),
       ]);
+      const auditUserIds = [...new Set(audit.map((event: Row) => event.user_id).filter(Boolean))] as string[];
+      const auditEmployees = auditUserIds.length ? await fetchAll((a,b) =>
+        (supabase.from("employees") as any).select("id,user_id,branch_id,full_name,role,status")
+          .eq("tenant_id", tenantId).in("user_id", auditUserIds).order("full_name").range(a,b)
+      ) : [];
       const periodDays = Math.max(1, Math.round((Date.parse(dateTo + "T00:00:00Z") - Date.parse(dateFrom + "T00:00:00Z")) / 86400000) + 1);
-      const salesUserIds = [...new Set([...sales.map((sale: Row) => sale.user_id), ...audit.map((event: Row) => event.user_id)].filter(Boolean))] as string[];
+      const salesUserIds = [...new Set(sales.map((sale: Row) => sale.user_id).filter(Boolean))] as string[];
       const { data: appUserNames, error: appUserNamesError } = await supabase.rpc("get_sales_user_names", {
         _tenant_id: tenantId!,
         _branch_ids: branchIds,
@@ -283,7 +288,7 @@ export default function Reports() {
       const cashIds = sessions.map((s: Row) => s.id);
       const cashMovements = cashIds.length ? await fetchAll((a,b) => (supabase.from("cash_movements") as any).select("id,session_id,user_id,type,amount,reason,created_at").in("session_id", cashIds).gte("created_at", from).lt("created_at", to).order("created_at").order("id").range(a,b)) : [];
       const transferMap = new Map([...outTransfers, ...inTransfers].map((t: Row) => [t.id, t]));
-      return { sales, previousSales, items, payments, returns, sessions, cashMovements, stocks, movements, transfers: [...transferMap.values()], expenses, employees, appUserNames: appUserNames ?? [], audit, branches: accessibleBranches };
+      return { sales, previousSales, items, payments, returns, sessions, cashMovements, stocks, movements, transfers: [...transferMap.values()], expenses, employees: [...employees, ...auditEmployees], appUserNames: appUserNames ?? [], audit, branches: accessibleBranches };
     },
   });
 
