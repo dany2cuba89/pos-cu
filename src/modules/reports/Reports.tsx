@@ -212,6 +212,7 @@ export default function Reports() {
       const salesUserIds = [...new Set(sales.map((sale: Row) => sale.user_id).filter(Boolean))] as string[];
       const { data: appUserNames, error: appUserNamesError } = await supabase.rpc("get_sales_user_names", {
         _tenant_id: tenantId!,
+        _branch_ids: branchIds,
         _user_ids: salesUserIds,
       });
       if (appUserNamesError) throw appUserNamesError;
