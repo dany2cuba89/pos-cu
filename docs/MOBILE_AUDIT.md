@@ -78,9 +78,9 @@
 - [x] Navegación móvil de la barra lateral: al pulsar un elemento se navega explícitamente a su ruta y después se cierra el panel. Validar especialmente Domicilios (`/delivery`) y Mensajeros (`/courier`), que antes abrían POS incorrectamente.
 - [x] Configuración: retirada la sección Apariencia, que no se utiliza.
 - [x] Recibo: sustituido el campo URL del logo por carga de imagen JPG/PNG/WebP (máximo 5 MB) al bucket Supabase `product-images`, bajo carpeta del tenant. El enlace público se conserva en `receipt_config.logo_url`.
-- [x] Inventario: retirado el acceso heredado «Cargar Factura (AI)» y eliminado el componente OCR que invocaba la función `process-invoice`.
+- [x] Inventario: retirado el acceso heredado «Cargar Factura (AI)» y eliminado su componente y el código fuente de la Edge Function `process-invoice` (no figuraba desplegada en el proyecto).
 - [x] Inventario: eliminado el botón redundante de transferencia del encabezado; se conserva la acción principal «Transferir ahora» en la tarjeta de transferencia rápida.
-- [x] Kardex: traducidos tipos de movimiento y referencias frecuentes; las salidas de tipo `sale` deben mostrarse como «Venta».
+- [x] Kardex: traducidos tipos de movimiento y referencias frecuentes (`sale` → «Venta», `sale_return` → «Devolución», `stock_count` → «Conteo físico»).
 - [x] Reportes: retirado el texto explicativo de margen solicitado y la nota redundante debajo de la tabla de auditoría.
 - [x] Reportes: tarjetas/tablas con contención de ancho y selector de período con salto de línea para pantallas estrechas.
 - [x] Turnos: calendario semanal adaptable de 2/3/4/7 columnas según ancho, controles y navegación de semana con ajuste de línea.
@@ -93,8 +93,8 @@
 - [ ] Clientes: pulir modal de alta/edición.
 - [ ] Productos: revisar y pulir todos los modales.
 - [ ] Inventario: revisar modales de entrada, salida, ajuste, conteo y transferencia; comprobar que no queda ningún acceso duplicado.
-- [ ] Proveedores: corregir disposición de botones y pulir modal.
-- [ ] Empleados: reorganizar tabla/listado en móvil y pulir modal.
+- [x] Proveedores: acciones principales apiladas en móvil y pestañas con ajuste de línea; modal con ajuste global responsive. Pendiente validación visual.
+- [x] Empleados: tabla contenida en desplazamiento horizontal intencional y cabecera adaptable; modal con ajuste global responsive. Pendiente validación visual.
 - [ ] Turnos: revisar estados de tarjetas, botones y modal en 360–430 px; la adaptación de código no equivale a validación visual.
 - [ ] Reportes: probar con datos reales el scroll horizontal de rendimiento por sucursal, canales, medios de pago, ventas por empleado, gastos por categoría y ventas anuladas; corregir cualquier contenedor que siga bloqueando el desplazamiento.
 - [ ] Reportes: contener el bloque de descuentos/devoluciones y traducir todos los valores/eventos operativos que aún aparezcan en inglés.
