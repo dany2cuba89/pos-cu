@@ -70,7 +70,7 @@ export default function Employees() {
 }
 
 function EmployeeForm({ tenantId, branchId, onClose }: { tenantId: string; branchId: string | null; onClose: () => void }) {
-  const [form, setForm] = useState({ full_name: "", username: "", password: "", phone: "", role: "waiter" });
+  const [form, setForm] = useState({ full_name: "", username: "", password: "", phone: "", email: "", role: "waiter" });
   const [createAccess, setCreateAccess] = useState(true);
   const [saving, setSaving] = useState(false);
 
@@ -85,7 +85,7 @@ function EmployeeForm({ tenantId, branchId, onClose }: { tenantId: string; branc
     if (!createAccess) {
       const { error } = await supabase.from("employees").insert({
         tenant_id: tenantId, branch_id: branchId, user_id: null,
-        full_name: form.full_name.trim(), email: null, phone: form.phone.trim() || null,
+        full_name: form.full_name.trim(), email: form.email.trim().toLowerCase() || null, phone: form.phone.trim() || null,
         role: form.role as any, status: "active", pin: null,
       });
       setSaving(false);
@@ -131,6 +131,11 @@ function EmployeeForm({ tenantId, branchId, onClose }: { tenantId: string; branc
           <input type="checkbox" checked={createAccess} onChange={(event) => setCreateAccess(event.target.checked)} className="mt-0.5" />
           <span><span className="font-medium">Crear también una cuenta de acceso</span><span className="block text-xs text-muted-foreground">Desmárcalo si este empleado no necesita iniciar sesión en BARYKA.</span></span>
         </label>
+        {!createAccess && <div className="space-y-1.5">
+          <Label>Correo de contacto (opcional)</Label>
+          <Input type="email" value={form.email} onChange={(event) => setForm({ ...form, email: event.target.value })} />
+          <p className="text-xs text-muted-foreground">Si luego le creas una cuenta usando este correo como usuario, BARYKA podrá vincularla a esta ficha.</p>
+        </div>}
         {createAccess && <>
           <div className="space-y-1.5">
             <Label>Usuario de acceso</Label>
