@@ -10,14 +10,13 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Textarea } from "@/components/ui/textarea";
 import { applyInventoryMovement } from "@/lib/inventory";
 import {
-  Plus, AlertTriangle, Search, Warehouse, FileText, History,
+  Plus, AlertTriangle, Search, Warehouse, History,
   Settings2, Barcode, TrendingUp, PackagePlus, Package,
   ArrowRightLeft, ChevronRight, RefreshCw, ClipboardCheck,
 } from "lucide-react";
 import { toast } from "sonner";
 import { useInventoryCenters } from "@/hooks/useInventoryCenters";
 import { InventoryCenters } from "./components/InventoryCenters";
-import { InvoiceOCRDialog } from "./components/InvoiceOCRDialog";
 import { TransferDialog } from "./components/TransferDialog";
 import { EanImportDialog } from "./components/EanImportDialog";
 import "./inventory.css";
@@ -95,7 +94,6 @@ export default function Inventory() {
   const { user } = useAuth();
   const qc = useQueryClient();
   const [open, setOpen] = useState(false);
-  const [openOCR, setOpenOCR] = useState(false);
   const [openTransfer, setOpenTransfer] = useState(false);
   const [openStockCount, setOpenStockCount] = useState(false);
   const [openEAN, setOpenEAN] = useState(false);
@@ -241,28 +239,8 @@ export default function Inventory() {
             />
           </Dialog>
 
-          {/* OCR Invoice */}
-          <Dialog open={openOCR} onOpenChange={setOpenOCR}>
-            <button type="button" className="g-btn g-btn-ghost" onClick={() => setOpenOCR(true)}>
-              <FileText size={15} /> Cargar Factura (AI)
-            </button>
-            <InvoiceOCRDialog
-              tenantId={tenantId!} branchId={branchId!} userId={user!.id}
-              centers={centers}
-              defaultCenterId={activeCenterId || defaultCenter?.id}
-              onClose={() => {
-                setOpenOCR(false);
-                qc.invalidateQueries({ queryKey: ["stocks"] });
-                qc.invalidateQueries({ queryKey: ["movements"] });
-              }}
-            />
-          </Dialog>
-
           {/* Transfer */}
           <Dialog open={openTransfer} onOpenChange={setOpenTransfer}>
-            <button type="button" className="g-btn g-btn-ghost" onClick={() => setOpenTransfer(true)}>
-              <ArrowRightLeft size={15} /> Transferir
-            </button>
             <TransferDialog
               tenantId={tenantId!}
               allowedBranchIds={branches.filter((branch) => memberships.some((membership: any) =>
