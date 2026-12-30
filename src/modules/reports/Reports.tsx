@@ -209,9 +209,9 @@ const AUDIT_DETAIL_LABEL: Record<string, string> = {
 };
 const humanizeAuditCode = (value: string) => value
   .replace(/[._-]+/g, " ")
-  .replace(/\\s+/g, " ")
+  .replace(/\s+/g, " ")
   .trim()
-  .replace(/\\b\\p{L}/gu, letter => letter.toLocaleUpperCase("es"));
+  .replace(/\b\p{L}/gu, letter => letter.toLocaleUpperCase("es"));
 function formatAuditDetails(action: string, metadata: Row) {
   const hiddenKeys = new Set(["sale_id", "supervisor_user_id", "evidence_url", "user_id", "entity_id", "session_id"]);
   const entries = Object.entries(metadata ?? {}).filter(([key, value]) =>
