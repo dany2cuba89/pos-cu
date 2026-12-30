@@ -14,7 +14,7 @@ type Row = Record<string, any>;
 type ReportData = {
   sales: Row[]; previousSales: Row[]; items: Row[]; payments: Row[]; returns: Row[]; sessions: Row[];
   cashMovements: Row[]; stocks: Row[]; movements: Row[]; transfers: Row[];
-  expenses: Row[]; employees: Row[]; audit: Row[]; branches: Row[];
+  expenses: Row[]; employees: Row[]; appUserNames: Row[]; audit: Row[]; branches: Row[];
 };
 const HEADER_LABELS: Record<string, string> = {
   id: "Identificador", date: "Fecha", created_at: "Fecha de registro", opened: "Apertura", closed: "Cierre",
@@ -209,6 +209,12 @@ export default function Reports() {
         canViewTenantAudit ? fetchAll((a,b) => (supabase.from("audit_logs") as any).select("id,user_id,action,entity,entity_id,metadata,created_at").eq("tenant_id", tenantId).gte("created_at", from).lt("created_at", to).order("created_at", { ascending: false }).order("id").range(a,b)) : Promise.resolve([]),
       ]);
       const periodDays = Math.max(1, Math.round((Date.parse(dateTo + "T00:00:00Z") - Date.parse(dateFrom + "T00:00:00Z")) / 86400000) + 1);
+      const salesUserIds = [...new Set(sales.map((sale: Row) => sale.user_id).filter(Boolean))] as string[];
+      const { data: appUserNames, error: appUserNamesError } = await supabase.rpc("get_sales_user_names", {
+        _tenant_id: tenantId!,
+        _user_ids: salesUserIds,
+      });
+      if (appUserNamesError) throw appUserNamesError;
       const previousStart = cubaLocalDateTimeToISO(addCalendarDays(dateFrom, -periodDays));
       const previousSales = await fetchAll((a,b) => (supabase.from("sales") as any).select("id,branch_id,total,tip_amount,status,created_at").in("branch_id", branchIds).gte("created_at", previousStart).lt("created_at", from).order("created_at").range(a,b));
       const [outTransfers, inTransfers] = await Promise.all([
@@ -218,7 +224,7 @@ export default function Reports() {
       const cashIds = sessions.map((s: Row) => s.id);
       const cashMovements = cashIds.length ? await fetchAll((a,b) => (supabase.from("cash_movements") as any).select("id,session_id,user_id,type,amount,reason,created_at").in("session_id", cashIds).gte("created_at", from).lt("created_at", to).order("created_at").order("id").range(a,b)) : [];
       const transferMap = new Map([...outTransfers, ...inTransfers].map((t: Row) => [t.id, t]));
-      return { sales, previousSales, items, payments, returns, sessions, cashMovements, stocks, movements, transfers: [...transferMap.values()], expenses, employees, audit, branches: accessibleBranches };
+      return { sales, previousSales, items, payments, returns, sessions, cashMovements, stocks, movements, transfers: [...transferMap.values()], expenses, employees, appUserNames: appUserNames ?? [], audit, branches: accessibleBranches };
     },
   });
 
@@ -281,7 +287,10 @@ export default function Reports() {
       if (!byChannel[key]) byChannel[key] = { channel: CHANNEL_LABEL[key] ?? key, tickets: 0, sales: 0 };
       byChannel[key].tickets++; byChannel[key].sales += n(s.total)-n(s.tip_amount);
     });
-    const employeeMap = new Map(data.employees.map(e => [e.user_id, e.full_name]));
+    const employeeMap = new Map([
+      ...data.appUserNames.map((user: Row) => [user.user_id, user.full_name] as const),
+      ...data.employees.map((employee: Row) => [employee.user_id, employee.full_name] as const),
+    ]);
     const byEmployee: Record<string, Row> = {};
     validSales.forEach(s => {
       const key = s.user_id || "unknown";
