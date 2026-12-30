@@ -634,7 +634,7 @@ export default function Inventory() {
                 </span>
                 <span className="g-num-14">{Number(m.quantity).toFixed(2)}</span>
                 <span className="h-meta truncate">{m.reason ?? "—"}{m.suppliers?.name ? " · " + m.suppliers.name : ""}</span>
-                <span className="h-meta inv-text-11">{m.reference_type ? ({ sale: "Venta", purchase: "Compra", purchase_order: "Orden de compra", ai_ocr: "Factura", return: "Devolución" } as Record<string, string>)[m.reference_type] ?? m.reference_type : "—"}</span>
+                <span className="h-meta inv-text-11">{m.reference_type ? ({ sale: "Venta", purchase: "Compra", purchase_order: "Orden de compra", ai_ocr: "Factura", return: "Devolución", sale_return: "Devolución", stock_count: "Conteo físico", manual: "Manual" } as Record<string, string>)[m.reference_type] ?? m.reference_type : "—"}</span>
               </div>
             ))
           )}
