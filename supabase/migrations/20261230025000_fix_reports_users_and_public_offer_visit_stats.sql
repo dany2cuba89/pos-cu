@@ -2,6 +2,7 @@
 -- without granting the browser direct access to password/session tables.
 CREATE OR REPLACE FUNCTION public.get_sales_user_names(
   _tenant_id uuid,
+  _branch_ids uuid[],
   _user_ids uuid[]
 )
 RETURNS TABLE(user_id uuid, full_name text)
@@ -11,21 +12,21 @@ SECURITY DEFINER
 SET search_path = ''
 AS $function$
 BEGIN
-  IF public.current_app_user_id() IS NULL OR NOT EXISTS (
-    SELECT 1
-    FROM public.user_roles ur
-    WHERE ur.user_id = public.current_app_user_id()
-      AND ur.tenant_id = _tenant_id
-      AND ur.role IN (
-        'owner'::public.app_role,
-        'admin'::public.app_role,
-        'manager'::public.app_role
+  IF public.current_app_user_id() IS NULL OR NOT (
+    EXISTS (
+      SELECT 1
+      FROM public.user_roles ur
+      WHERE ur.user_id = public.current_app_user_id()
+        AND ur.role = 'super_admin'::public.app_role
+    )
+    OR (
+      COALESCE(cardinality(_branch_ids), 0) > 0
+      AND NOT EXISTS (
+        SELECT 1
+        FROM unnest(_branch_ids) AS requested_branch(id)
+        WHERE NOT public.has_branch_access(public.current_app_user_id(), _tenant_id, requested_branch.id)
       )
-  ) AND NOT EXISTS (
-    SELECT 1
-    FROM public.user_roles ur
-    WHERE ur.user_id = public.current_app_user_id()
-      AND ur.role = 'super_admin'::public.app_role
+    )
   ) THEN
     RAISE EXCEPTION 'Not authorized to view sales user names';
   END IF;
@@ -40,11 +41,18 @@ BEGIN
     ON e.user_id = requested.id AND e.tenant_id = _tenant_id
   LEFT JOIN public.profiles p
     ON p.id = requested.id AND p.default_tenant_id = _tenant_id
-  WHERE au.id IS NOT NULL OR e.user_id IS NOT NULL OR p.id IS NOT NULL;
+  WHERE (au.id IS NOT NULL OR e.user_id IS NOT NULL OR p.id IS NOT NULL)
+    AND EXISTS (
+      SELECT 1
+      FROM public.sales s
+      WHERE s.user_id = requested.id
+        AND s.tenant_id = _tenant_id
+        AND s.branch_id = ANY(COALESCE(_branch_ids, ARRAY[]::uuid[]))
+    );
 END;
 $function$;
 
-REVOKE ALL ON FUNCTION public.get_sales_user_names(uuid, uuid[]) FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.get_sales_user_names(uuid, uuid[], uuid[]) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION public.get_sales_user_names(uuid, uuid[]) TO anon, authenticated;
 
 -- Period-scoped visit statistics, restricted to the owning tenant or platform super-admin.
