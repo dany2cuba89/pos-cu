@@ -170,7 +170,7 @@ export default function Suppliers() {
   return (
     <div className="flex flex-col gap-5">
       {/* Page header */}
-      <div className="flex items-center justify-between gap-4">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div className="flex items-center gap-3">
           <div className="orb">
             <Truck className="h-5 w-5" />
@@ -183,10 +183,10 @@ export default function Suppliers() {
             </div>
           </div>
         </div>
-        <div className="flex gap-2">
+        <div className="grid grid-cols-1 sm:flex gap-2 w-full sm:w-auto">
           <button
             type="button"
-            className="g-btn g-btn-ghost"
+            className="g-btn g-btn-ghost w-full justify-center"
             onClick={() => { setOrderOpen(true); setTab("orders"); }}
           >
             <ShoppingBag className="h-4 w-4" />
@@ -194,7 +194,7 @@ export default function Suppliers() {
           </button>
           <button
             type="button"
-            className="g-btn g-btn-primary"
+            className="g-btn g-btn-primary w-full justify-center"
             onClick={() => { setEditingSupplier(null); setSupplierForm(emptySupplier); setSupplierOpen(true); }}
           >
             <Plus className="h-4 w-4" />
@@ -204,7 +204,7 @@ export default function Suppliers() {
       </div>
 
       {/* Tab switcher */}
-      <div className="flex gap-1 p-1 glass-thin rounded-xl w-fit">
+      <div className="flex flex-wrap gap-1 p-1 glass-thin rounded-xl w-fit max-w-full">
         <button
           type="button"
           className={`g-btn ${tab === "suppliers" ? "g-btn-primary" : "g-btn-ghost"} g-btn-sm`}
