@@ -153,8 +153,8 @@ function downloadXlsx(name: string, sheets: { name: string; rows: Row[] }[]) {
 }
 
 function Table({ rows, columns, empty = "No hay datos para este período" }: { rows: Row[]; columns: { key: string; label: string; money?: boolean; date?: boolean }[]; empty?: string }) {
-  return <div className="overflow-x-auto rounded-xl border border-[var(--hairline)]">
-    <table className="w-full text-sm">
+  return <div className="g-responsive-table overflow-x-auto rounded-xl border border-[var(--hairline)]">
+    <table className="min-w-[480px] w-full text-sm">
       <thead className="bg-[var(--surface-secondary)]"><tr>{columns.map(c => <th key={c.key} className="px-3 py-3 text-left text-xs font-semibold uppercase tracking-wide whitespace-nowrap">{c.label}</th>)}</tr></thead>
       <tbody className="divide-y divide-[var(--hairline)]">
         {rows.map((row, i) => <tr key={row.id ?? row.key ?? i} className="hover:bg-[var(--surface-secondary)]/50">
@@ -493,7 +493,7 @@ export default function Reports() {
     <PageHeader eyebrow="BARYKA · INTELIGENCIA DE NEGOCIO" title="Centro de reportes" description="Análisis de ventas, caja, inventario y operaciones con trazabilidad." actions={
       <div className="flex flex-wrap items-center gap-2">
         {accessibleBranches.length > 1 && <select aria-label="Sucursal del informe" value={reportBranchId} onChange={e=>setReportBranchId(e.target.value)} className="h-9 rounded-xl border border-[var(--hairline)] bg-background px-3 text-sm"><option value="all">Todas las sucursales</option>{accessibleBranches.map(b=><option key={b.id} value={b.id}>{b.name}</option>)}</select>}
-        <div className="flex min-w-0 flex-wrap items-center gap-2 glass rounded-xl px-3 py-1.5"><Calendar className="h-4 w-4 text-muted-foreground"/><Input type="date" value={dateFrom} max={dateTo} onChange={e=>setDateFrom(e.target.value)} className="h-8 w-32 border-0 bg-transparent focus-visible:ring-0 text-sm"/><span>—</span><Input type="date" value={dateTo} min={dateFrom} onChange={e=>setDateTo(e.target.value)} className="h-8 w-32 border-0 bg-transparent focus-visible:ring-0 text-sm"/></div>
+        <div className="g-date-range flex min-w-0 flex-wrap items-center gap-2 glass rounded-xl px-3 py-1.5"><Calendar className="h-4 w-4 shrink-0 text-muted-foreground"/><Input type="date" value={dateFrom} max={dateTo} onChange={e=>setDateFrom(e.target.value)} className="h-8 min-w-0 flex-1 w-32 border-0 bg-transparent focus-visible:ring-0 text-sm"/><span className="shrink-0">—</span><Input type="date" value={dateTo} min={dateFrom} onChange={e=>setDateTo(e.target.value)} className="h-8 min-w-0 flex-1 w-32 border-0 bg-transparent focus-visible:ring-0 text-sm"/></div>
         <button type="button" onClick={()=>void refetch()} className="g-btn g-btn-ghost" disabled={isFetching}><RefreshCw size={14} className={isFetching?"animate-spin":""}/> Actualizar</button>
         <button type="button" onClick={exportAll} disabled={!report} className="g-btn g-btn-primary"><FileSpreadsheet size={14}/> Exportar Excel</button>
       </div>
