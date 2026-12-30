@@ -45,7 +45,7 @@ END;
 $function$;
 
 REVOKE ALL ON FUNCTION public.get_sales_user_names(uuid, uuid[]) FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION public.get_sales_user_names(uuid, uuid[]) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.get_sales_user_names(uuid, uuid[]) TO anon, authenticated;
 
 -- Period-scoped visit statistics, restricted to the owning tenant or platform super-admin.
 CREATE OR REPLACE FUNCTION public.get_public_offer_visit_stats_for_period(
@@ -113,4 +113,4 @@ END;
 $function$;
 
 REVOKE ALL ON FUNCTION public.get_public_offer_visit_stats_for_period(uuid, timestamptz, timestamptz) FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION public.get_public_offer_visit_stats_for_period(uuid, timestamptz, timestamptz) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.get_public_offer_visit_stats_for_period(uuid, timestamptz, timestamptz) TO anon, authenticated;
