@@ -3177,3 +3177,49 @@
 }
 /* All application dialogs follow BARYKA's square-corner visual language. */
 [data-slot="dialog-content"] { border-radius: 0 !important; }
+
+
+/* Desktop report date range: keep both native date inputs on one compact row. */
+@media (min-width: 640px) {
+  .g-report-actions {
+    display: flex;
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    width: auto;
+    min-width: 0;
+  }
+  .g-report-actions > .g-date-range {
+    display: flex;
+    flex: 0 0 auto;
+    flex-direction: row;
+    flex-wrap: nowrap;
+    align-items: center;
+    justify-content: flex-start;
+    gap: 10px;
+    width: auto;
+    max-width: none;
+    min-width: 0;
+    padding: 6px 12px;
+  }
+  .g-report-actions > .g-date-range > svg { display: block; flex: 0 0 auto; }
+  .g-report-actions .g-date-field {
+    display: flex;
+    flex: 0 0 auto;
+    flex-direction: row;
+    align-items: center;
+    gap: 6px;
+    width: auto;
+    min-width: 0;
+    white-space: nowrap;
+  }
+  .g-report-actions .g-date-field > span { display: none; }
+  .g-report-actions .g-date-field input {
+    display: block;
+    flex: 0 0 9rem;
+    width: 9rem;
+    min-width: 9rem;
+    max-width: 9rem;
+    box-sizing: border-box;
+  }
+}
