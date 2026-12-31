@@ -1,340 +1,253 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
-import { useTenantContext } from "@/hooks/useTenantContext";
 import { toast } from "sonner";
 import { useNavigate } from "react-router-dom";
-import { Bell, Volume2, VolumeX, ExternalLink } from "lucide-react";
+import { Bell, CheckCheck, ExternalLink, Volume2, VolumeX } from "lucide-react";
 
-/** QR order inbox + audible and browser notifications for the active waiter session. */
+type InboxRow = {
+  id: string;
+  user_id: string;
+  read_at: string | null;
+  delivered_at: string;
+  notification: {
+    id: string;
+    event_type: string;
+    title: string;
+    body: string;
+    route: string | null;
+    priority: string;
+    created_at: string;
+    branch_id: string | null;
+  };
+};
+
+/** Durable, per-user notification inbox. Read state lives in Supabase, not component memory. */
 export function QROrderAlerts() {
-  const { tenantId, branchId, memberships, roles, isLoading: loadingMemberships } = useTenantContext();
-  // A branch-scoped membership grants alerts only for that branch. A membership
-  // with branch_id NULL is tenant-wide; platform super-admins remain authorized.
-  const canReceiveStockAlerts = !loadingMemberships && !!tenantId && !!branchId && (
-    roles.includes("super_admin") || memberships.some((membership) =>
-      membership.tenant_id === tenantId && (!membership.branch_id || membership.branch_id === branchId)
-    )
-  );
   const qc = useQueryClient();
   const navigate = useNavigate();
-  const seenItems = useRef<Set<string> | null>(null);
-  const seenCalls = useRef<Map<string, boolean> | null>(null);
-  const seenStockAlerts = useRef<{ branchId: string; ids: Set<string> } | null>(null);
-  const [newStockAlertIds, setNewStockAlertIds] = useState<string[]>([]);
+  const seenIds = useRef<Set<string> | null>(null);
   const audio = useRef<AudioContext | null>(null);
-  const [soundEnabled, setSoundEnabled] = useState(() => {
-    try { return localStorage.getItem("baryka-qr-sound") === "on"; } catch { return false; }
-  });
+  const [userId, setUserId] = useState<string | null>(null);
   const [open, setOpen] = useState(false);
+  const [soundEnabled, setSoundEnabled] = useState(() => {
+    try { return localStorage.getItem("baryka-notification-sound") === "on"; } catch { return false; }
+  });
 
-  const { data: orders = [] } = useQuery({
-    queryKey: ["global-qr-order-alerts", tenantId, branchId],
-    enabled: !!tenantId && !!branchId,
-    refetchInterval: 2000,
+  useEffect(() => {
+    let active = true;
+    const resolveAppUser = async () => {
+      const { data, error } = await supabase.rpc("current_app_user_id");
+      if (active && !error) setUserId((data as string | null) ?? null);
+    };
+    void resolveAppUser();
+    const { data: listener } = supabase.auth.onAuthStateChange(() => {
+      seenIds.current = null;
+      void Promise.resolve().then(resolveAppUser);
+    });
+    return () => {
+      active = false;
+      listener.subscription.unsubscribe();
+    };
+  }, []);
+
+  const { data: rows = [], isLoading } = useQuery({
+    queryKey: ["notification-inbox", userId],
+    enabled: !!userId,
+    refetchInterval: 30000,
     queryFn: async () => {
       const { data, error } = await supabase
-        .from("table_orders")
-        .select("id, table_id, notes, status, opened_at, tables(name), table_order_items(id, product_name, quantity)")
-        .eq("tenant_id", tenantId!)
-        .eq("branch_id", branchId!)
-        .in("status", ["open", "sent_to_cashier"])
-        .order("opened_at", { ascending: false });
+        .from("notification_recipients" as any)
+        .select("id, user_id, read_at, delivered_at, notification:notifications!inner(id, event_type, title, body, route, priority, created_at, branch_id)")
+        .eq("user_id", userId!)
+        .is("archived_at", null)
+        .order("delivered_at", { ascending: false })
+        .limit(60);
       if (error) throw error;
-      return (data ?? []).filter((o: any) => String(o.notes ?? "").includes("[QR]") || (o.table_order_items ?? []).some((i: any) => i.source === "qr"));
+      return (data ?? []) as unknown as InboxRow[];
     },
   });
 
-  const { data: waiterCalls = [] } = useQuery({
-    queryKey: ["global-waiter-calls", branchId],
-    enabled: !!branchId,
-    refetchInterval: 2000,
-    queryFn: async () => {
-      const { data, error } = await supabase
-        .from("waiter_calls" as any)
-        .select("id, table_id, status, created_at, is_bill_request, tables(name)")
-        .eq("branch_id", branchId!)
-        .in("status", ["pending", "accepted"])
-        .order("created_at", { ascending: false });
-      if (error) throw error;
-      return (data ?? []) as any[];
-    },
-  });
+  useEffect(() => {
+    if (!userId) return;
+    const channel = supabase
+      .channel(`notification-inbox:${userId}`)
+      .on("postgres_changes", {
+        event: "*", schema: "public", table: "notification_recipients", filter: `user_id=eq.${userId}`,
+      }, () => {
+        void qc.invalidateQueries({ queryKey: ["notification-inbox", userId] });
+      })
+      .subscribe();
+    return () => { void supabase.removeChannel(channel); };
+  }, [userId, qc]);
 
-  const { data: stockAlerts = [] } = useQuery({
-    queryKey: ["stock-exhaustion-alerts", tenantId, branchId],
-    enabled: canReceiveStockAlerts,
-    refetchInterval: 15000,
-    queryFn: async () => {
-      const { data, error } = await supabase
-        .from("stock_exhaustion_alerts" as any)
-        .select("id, product_name, exhausted_at, stock_after")
-        .eq("tenant_id", tenantId!)
-        .eq("branch_id", branchId!)
-        .order("exhausted_at", { ascending: false })
-        .limit(20);
-      if (error) throw error;
-      return (data ?? []) as any[];
-    },
-  });
+  const unreadCount = useMemo(() => rows.filter((row) => !row.read_at).length, [rows]);
+
+  useEffect(() => {
+    if (isLoading || !userId) return;
+    const current = new Set(rows.map((row) => row.id));
+    if (seenIds.current === null) { seenIds.current = current; return; }
+    const fresh = rows.filter((row) => !seenIds.current!.has(row.id));
+    seenIds.current = current;
+    for (const row of fresh) {
+      const safeRoute = row.notification.route?.startsWith("/") ? row.notification.route : null;
+      toast(row.notification.title, {
+        description: row.notification.body,
+        duration: 9000,
+        action: safeRoute ? { label: "Abrir", onClick: () => navigate(safeRoute) } : undefined,
+      });
+      if ("Notification" in window && Notification.permission === "granted" && document.visibilityState !== "visible") {
+        try {
+          const systemNotification = new Notification(row.notification.title, {
+            body: row.notification.body,
+            tag: `baryka-${row.notification.id}`,
+            icon: "/favicon.ico",
+          });
+          systemNotification.onclick = () => {
+            window.focus();
+            if (safeRoute) navigate(safeRoute);
+            systemNotification.close();
+          };
+        } catch { /* Browser notifications may be unavailable in installed environments. */ }
+      }
+      if (soundEnabled && audio.current?.state === "running") {
+        const ctx = audio.current;
+        const oscillator = ctx.createOscillator();
+        const gain = ctx.createGain();
+        oscillator.type = "sine";
+        oscillator.frequency.value = row.notification.priority === "urgent" ? 1046 : 880;
+        gain.gain.setValueAtTime(0.0001, ctx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.14, ctx.currentTime + 0.02);
+        gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 0.2);
+        oscillator.connect(gain);
+        gain.connect(ctx.destination);
+        oscillator.start();
+        oscillator.stop(ctx.currentTime + 0.21);
+      }
+    }
+  }, [rows, isLoading, userId, navigate, soundEnabled]);
 
   const enableSound = async () => {
-    const Ctx = window.AudioContext;
-    if (!Ctx) { toast.error("Este navegador no admite audio web"); return; }
     try {
+      const Ctx = window.AudioContext;
+      if (!Ctx) { toast.error("Este navegador no admite audio web"); return; }
       if (!audio.current) audio.current = new Ctx();
       await audio.current.resume();
-      const ctx = audio.current;
-      const oscillator = ctx.createOscillator();
-      const gain = ctx.createGain();
-      oscillator.type = "sine";
-      oscillator.frequency.value = 880;
-      gain.gain.setValueAtTime(0.0001, ctx.currentTime);
-      gain.gain.exponentialRampToValueAtTime(0.18, ctx.currentTime + 0.02);
-      gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 0.24);
-      oscillator.connect(gain);
-      gain.connect(ctx.destination);
-      oscillator.start();
-      oscillator.stop(ctx.currentTime + 0.25);
-      localStorage.setItem("baryka-qr-sound", "on");
+      localStorage.setItem("baryka-notification-sound", "on");
       setSoundEnabled(true);
       if ("Notification" in window && Notification.permission === "default") {
-        try { await Notification.requestPermission(); } catch { /* browser may deny prompt */ }
+        try { await Notification.requestPermission(); } catch { /* permission prompt may be blocked */ }
       }
-      toast.success("Sonido de pedidos activado");
+      toast.success("Sonido de notificaciones activado en este dispositivo");
     } catch {
-      toast.error("No se pudo activar el sonido. Comprueba el volumen y los permisos del navegador.");
+      toast.error("No se pudo activar el sonido");
     }
   };
 
   const disableSound = () => {
-    localStorage.setItem("baryka-qr-sound", "off");
+    localStorage.setItem("baryka-notification-sound", "off");
     setSoundEnabled(false);
-    toast.info("Sonido de pedidos desactivado");
-  };
-
-  const playAlert = () => {
-    const ctx = audio.current;
-    if (!soundEnabled || !ctx || ctx.state !== "running") return;
-    const start = ctx.currentTime;
-    [0, 0.22, 0.44].forEach((offset) => {
-      const oscillator = ctx.createOscillator();
-      const gain = ctx.createGain();
-      oscillator.type = "sine";
-      oscillator.frequency.value = 880;
-      gain.gain.setValueAtTime(0.0001, start + offset);
-      gain.gain.exponentialRampToValueAtTime(0.22, start + offset + 0.02);
-      gain.gain.exponentialRampToValueAtTime(0.0001, start + offset + 0.18);
-      oscillator.connect(gain);
-      gain.connect(ctx.destination);
-      oscillator.start(start + offset);
-      oscillator.stop(start + offset + 0.19);
-    });
+    toast.info("Sonido desactivado en este dispositivo");
   };
 
   useEffect(() => {
-    if (!tenantId || !branchId) return;
-    const channel = supabase
-      .channel(`global-qr-order-alerts-${branchId}`)
-      .on("postgres_changes", { event: "*", schema: "public", table: "table_orders", filter: `branch_id=eq.${branchId}` }, () => {
-        qc.invalidateQueries({ queryKey: ["global-qr-order-alerts", tenantId, branchId] });
-      })
-      .on("postgres_changes", { event: "INSERT", schema: "public", table: "table_order_items", filter: `tenant_id=eq.${tenantId}` }, () => {
-        qc.invalidateQueries({ queryKey: ["global-qr-order-alerts", tenantId, branchId] });
-      })
-      .on("postgres_changes", { event: "*", schema: "public", table: "waiter_calls", filter: `branch_id=eq.${branchId}` }, () => {
-        qc.invalidateQueries({ queryKey: ["global-waiter-calls", branchId] });
-      })
-      .subscribe();
-    return () => { void supabase.removeChannel(channel); };
-  }, [tenantId, branchId, qc]);
-
-  useEffect(() => {
-    if (!canReceiveStockAlerts) return;
-    const channel = supabase
-      .channel(`stock-alerts:${branchId}`)
-      .on("broadcast", { event: "stock-exhausted" }, () => {
-        qc.invalidateQueries({ queryKey: ["stock-exhaustion-alerts", tenantId, branchId] });
-      })
-      .subscribe();
-    return () => { void supabase.removeChannel(channel); };
-  }, [canReceiveStockAlerts, tenantId, branchId, qc]);
-
-  useEffect(() => {
+    if (!soundEnabled) return;
     const unlock = async () => {
-      if (!soundEnabled) return;
       try {
         if (!audio.current) audio.current = new AudioContext();
         if (audio.current.state === "suspended") await audio.current.resume();
-      } catch { /* audio remains unavailable until the browser permits it */ }
+      } catch { /* Audio remains unavailable until the browser allows it. */ }
     };
-    const resume = () => {
+    const onVisible = () => {
       if (document.visibilityState === "visible") void unlock();
     };
     window.addEventListener("pointerdown", unlock);
     window.addEventListener("keydown", unlock);
-    document.addEventListener("visibilitychange", resume);
+    document.addEventListener("visibilitychange", onVisible);
     return () => {
       window.removeEventListener("pointerdown", unlock);
       window.removeEventListener("keydown", unlock);
-      document.removeEventListener("visibilitychange", resume);
+      document.removeEventListener("visibilitychange", onVisible);
     };
   }, [soundEnabled]);
 
-  useEffect(() => {
-    if (!canReceiveStockAlerts) {
-      seenStockAlerts.current = null;
-      setNewStockAlertIds([]);
-      return;
+  const markRead = async (row: InboxRow) => {
+    if (!row.read_at && userId) {
+      const { error } = await supabase.from("notification_recipients" as any)
+        .update({ read_at: new Date().toISOString() })
+        .eq("id", row.id).eq("user_id", userId).select("id").maybeSingle();
+      if (error || !data) { toast.error("No se pudo marcar como leída"); return; }
+      await qc.invalidateQueries({ queryKey: ["notification-inbox", userId] });
     }
-    const current = new Set((stockAlerts as any[]).map((alert) => alert.id));
-    if (!seenStockAlerts.current || seenStockAlerts.current.branchId !== branchId) {
-      seenStockAlerts.current = { branchId, ids: current };
-      setNewStockAlertIds([]);
-      return;
-    }
-    const fresh = (stockAlerts as any[]).filter((alert) => !seenStockAlerts.current!.ids.has(alert.id));
-    seenStockAlerts.current = { branchId, ids: current };
-    if (!fresh.length) return;
-    setNewStockAlertIds((previous) => [...new Set([...previous, ...fresh.map((alert) => alert.id)])]);
-    for (const alert of fresh) {
-      const message = `${alert.product_name} se agotó en esta sucursal.`;
-      toast("⚠️ Producto agotado", {
-        description: message,
-        duration: 15000,
-        action: { label: "Ver inventario", onClick: () => navigate("/inventory") },
-      });
-      playAlert();
-      if ("Notification" in window && Notification.permission === "granted" && document.visibilityState !== "visible") {
-        try {
-          const notification = new Notification("Producto agotado", {
-            body: message,
-            tag: `stock-exhausted-${alert.id}`,
-            icon: "/favicon.ico",
-          });
-          notification.onclick = () => { window.focus(); navigate("/inventory"); notification.close(); };
-        } catch { /* system notifications may be unavailable */ }
-      }
-    }
-  }, [stockAlerts, branchId, navigate, soundEnabled, canReceiveStockAlerts]);
+    setOpen(false);
+    const route = row.notification.route;
+    if (route?.startsWith("/")) navigate(route);
+  };
 
-  useEffect(() => {
-    const current = new Set<string>();
-    const fresh: Array<{ order: any; item: any }> = [];
-    for (const order of orders as any[]) {
-      for (const item of order.table_order_items ?? []) {
-        if (!item.id) continue;
-        current.add(item.id);
-        if (seenItems.current && !seenItems.current.has(item.id)) fresh.push({ order, item });
-      }
-    }
-    if (seenItems.current === null) { seenItems.current = current; return; }
-    seenItems.current = current;
-    if (!fresh.length) return;
-    const grouped = new Map<string, { order: any; items: any[] }>();
-    for (const { order, item } of fresh) {
-      const group = grouped.get(order.id) ?? { order, items: [] };
-      group.items.push(item);
-      grouped.set(order.id, group);
-    }
-    for (const { order, items } of grouped.values()) {
-      const tableName = order.tables?.name ?? "Mesa";
-      const products = items.map(i => `${i.quantity ?? 1}× ${i.product_name ?? "Producto"}`).join(", ");
-      const message = `${tableName} · ${products}`;
-      toast("🔔 Nuevo pedido por QR", {
-        description: message,
-        duration: 12000,
-        action: { label: "Abrir pedido", onClick: () => navigate(`/tables/${order.id}`) },
-      });
-      playAlert();
-      if ("Notification" in window && Notification.permission === "granted" && document.visibilityState !== "visible") {
-        try {
-          const notification = new Notification("Nuevo pedido por QR", { body: message, tag: `qr-${order.id}`, icon: "/favicon.ico" });
-          notification.onclick = () => { window.focus(); navigate(`/tables/${order.id}`); notification.close(); };
-        } catch { /* system notifications may be unavailable in installed browsers */ }
-      }
-    }
-  }, [orders, navigate, soundEnabled]);
+  const markAllRead = async () => {
+    if (!userId || unreadCount === 0) return;
+    const { data, error } = await supabase.from("notification_recipients" as any)
+      .update({ read_at: new Date().toISOString() })
+      .eq("user_id", userId).is("read_at", null).select("id");
+    if (error || !data?.length) { toast.error("No se pudieron marcar todas como leídas"); return; }
+    await qc.invalidateQueries({ queryKey: ["notification-inbox", userId] });
+    toast.success("Notificaciones marcadas como leídas");
+  };
 
-  useEffect(() => {
-    const current = new Map<string, boolean>((waiterCalls as any[]).map((call): [string, boolean] => [call.id, !!call.is_bill_request]));
-    if (seenCalls.current === null) { seenCalls.current = current; return; }
-    const fresh = (waiterCalls as any[]).filter((call) => {
-      const previousBillFlag = seenCalls.current!.get(call.id);
-      return previousBillFlag === undefined
-        ? call.status === "pending"
-        : call.is_bill_request && !previousBillFlag;
-    });
-    seenCalls.current = current;
-    for (const call of fresh) {
-      const tableName = call.tables?.name ?? "Mesa";
-      const title = call.is_bill_request ? "🔔 Solicitud de cuenta" : "🔔 Llamada de camarero";
-      const body = tableName + " · " + (call.is_bill_request ? "El cliente pidió la cuenta" : "El cliente necesita atención");
-      toast(title, { description: body, duration: 15000, action: { label: "Abrir camareros", onClick: () => navigate("/waiter") } });
-      playAlert();
-      if ("Notification" in window && Notification.permission === "granted" && document.visibilityState !== "visible") {
-        try {
-          const notification = new Notification(title.replace("🔔 ", ""), { body, tag: `waiter-call-${call.id}`, icon: "/favicon.ico" });
-          notification.onclick = () => { window.focus(); navigate("/waiter"); notification.close(); };
-        } catch { /* system notifications may be unavailable */ }
-      }
-    }
-  }, [waiterCalls, navigate, soundEnabled]);
-
-  const qrOrders = orders as any[];
-  const calls = waiterCalls as any[];
-  const recentStockAlerts = canReceiveStockAlerts ? stockAlerts as any[] : [];
-  const notificationCount = qrOrders.length + calls.length + newStockAlertIds.length;
   return (
     <div className="relative g-topbar-qr-alerts">
-      <button type="button" className="glass g-topbar-bell relative" aria-label="Notificaciones" title="Notificaciones" onClick={() => { setOpen(v => !v); setNewStockAlertIds([]); }}>
+      <button type="button" className="glass g-topbar-bell relative" aria-label="Notificaciones" title="Notificaciones"
+        onClick={() => setOpen((value) => !value)}>
         <Bell size={18} />
-        {notificationCount > 0 && <span className="g-topbar-bell-dot">{notificationCount > 9 ? "9+" : notificationCount}</span>}
+        {unreadCount > 0 && <span className="g-topbar-bell-dot">{unreadCount > 9 ? "9+" : unreadCount}</span>}
       </button>
       {open && (
-        <div className="absolute right-0 top-full mt-2 z-[100] w-[min(92vw,380px)] rounded-xl border border-border bg-card text-card-foreground shadow-2xl overflow-hidden">
+        <div className="absolute right-0 top-full mt-2 z-[100] w-[min(92vw,400px)] rounded-xl border border-border bg-card text-card-foreground shadow-2xl overflow-hidden">
           <div className="p-3 border-b border-border flex items-center justify-between gap-2">
-            <div><div className="font-semibold text-sm">Notificaciones</div><div className="text-xs text-muted-foreground">Pedidos, atención e inventario</div></div>
-            <button type="button" onClick={soundEnabled ? disableSound : enableSound} className="inline-flex items-center gap-1.5 rounded-lg border border-border px-2.5 py-2 text-xs font-medium">
-              {soundEnabled ? <Volume2 size={15} /> : <VolumeX size={15} />}
-              {soundEnabled ? "Sonido activo" : "Activar sonido"}
-            </button>
+            <div>
+              <div className="font-semibold text-sm">Notificaciones</div>
+              <div className="text-xs text-muted-foreground">{unreadCount} sin leer · sincronizadas entre dispositivos</div>
+            </div>
+            <div className="flex items-center gap-1">
+              <button type="button" title={soundEnabled ? "Desactivar sonido" : "Activar sonido"}
+                onClick={soundEnabled ? disableSound : enableSound}
+                className="rounded-lg border border-border p-2">
+                {soundEnabled ? <Volume2 size={15} /> : <VolumeX size={15} />}
+              </button>
+              <button type="button" title="Marcar todas como leídas" disabled={!unreadCount}
+                onClick={() => void markAllRead()} className="rounded-lg border border-border p-2 disabled:opacity-40">
+                <CheckCheck size={15} />
+              </button>
+            </div>
           </div>
-          <div className="max-h-[min(60vh,420px)] overflow-y-auto">
-            {recentStockAlerts.map((alert: any) => (
-              <button key={alert.id} type="button" onClick={() => { setOpen(false); navigate("/inventory"); }} className="w-full text-left p-3 border-b border-border last:border-0 hover:bg-muted/60 flex items-start gap-3">
-                <span className="mt-0.5 rounded-full bg-destructive/10 text-destructive p-2"><Bell size={15} /></span>
-                <span className="min-w-0 flex-1">
-                  <span className="block font-semibold text-sm">Producto agotado · {alert.product_name}</span>
-                  <span className="block text-xs text-muted-foreground mt-0.5">{new Date(alert.exhausted_at).toLocaleString("es-CU")}</span>
+          <div className="max-h-[min(65vh,480px)] overflow-y-auto">
+            {rows.map((row) => (
+              <button key={row.id} type="button" onClick={() => void markRead(row)}
+                className={`w-full text-left p-3 border-b border-border last:border-0 hover:bg-muted/60 flex items-start gap-3 ${row.read_at ? "opacity-70" : "bg-primary/[0.04]"}`}>
+                <span className={`mt-0.5 rounded-full p-2 ${row.read_at ? "bg-muted text-muted-foreground" : "bg-primary/10 text-primary"}`}>
+                  <Bell size={15} />
                 </span>
-                <ExternalLink size={14} className="shrink-0 text-muted-foreground" />
-              </button>
-            ))}
-            {calls.map((call: any) => (
-              <button key={call.id} type="button" onClick={() => { setOpen(false); navigate("/waiter"); }} className="w-full text-left p-3 border-b border-border last:border-0 hover:bg-muted/60 flex items-start gap-3">
-                <span className="mt-0.5 rounded-full bg-amber-500/10 text-amber-600 p-2"><Bell size={15} /></span>
                 <span className="min-w-0 flex-1">
-                  <span className="block font-semibold text-sm">{call.is_bill_request ? "Cuenta solicitada" : "Llamada de camarero"} · Mesa {call.tables?.name ?? "—"}</span>
-                  <span className="block text-xs text-muted-foreground mt-0.5">{call.status === "pending" ? "Pendiente de atender" : "Tomada por un camarero"}</span>
-                </span>
-                <ExternalLink size={14} className="shrink-0 text-muted-foreground" />
-              </button>
-            ))}
-            {qrOrders.length === 0 && calls.length === 0 && recentStockAlerts.length === 0 ? <div className="p-5 text-center text-sm text-muted-foreground">No hay notificaciones recientes.</div> :
-              qrOrders.map((order: any) => (
-                <button key={order.id} type="button" onClick={() => { setOpen(false); navigate(`/tables/${order.id}`); }} className="w-full text-left p-3 border-b border-border last:border-0 hover:bg-muted/60 flex items-start gap-3">
-                  <span className="mt-0.5 rounded-full bg-primary/10 text-primary p-2"><Bell size={15} /></span>
-                  <span className="min-w-0 flex-1">
-                    <span className="block font-semibold text-sm">Mesa {order.tables?.name ?? "—"}</span>
-                    <span className="block text-xs text-muted-foreground mt-0.5">{(order.table_order_items ?? []).map((i: any) => `${i.quantity ?? 1}× ${i.product_name ?? "Producto"}`).join(", ") || "Pedido recibido"}</span>
+                  <span className="flex items-center gap-2">
+                    <span className="font-semibold text-sm">{row.notification.title}</span>
+                    {!row.read_at && <span className="h-2 w-2 rounded-full bg-primary shrink-0" />}
                   </span>
-                  <ExternalLink size={14} className="shrink-0 text-muted-foreground" />
-                </button>
-              ))
-            }
+                  <span className="block text-xs text-muted-foreground mt-0.5">{row.notification.body}</span>
+                  <span className="block text-[11px] text-muted-foreground mt-1">
+                    {new Date(row.notification.created_at).toLocaleString("es-CU")}
+                  </span>
+                </span>
+                {row.notification.route && <ExternalLink size={14} className="shrink-0 text-muted-foreground" />}
+              </button>
+            ))}
+            {!isLoading && rows.length === 0 && (
+              <div className="p-6 text-center text-sm text-muted-foreground">No tienes notificaciones.</div>
+            )}
+            {isLoading && <div className="p-6 text-center text-sm text-muted-foreground">Cargando notificaciones…</div>}
           </div>
-          <div className="p-2 border-t border-border text-[11px] text-muted-foreground text-center">Se conservan los últimos avisos de agotamiento y las comandas activas.</div>
+          <div className="p-2 border-t border-border text-[11px] text-muted-foreground text-center">
+            La lectura se guarda en tu cuenta y se sincroniza con tus otros dispositivos.
+          </div>
         </div>
       )}
     </div>
