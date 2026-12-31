@@ -272,7 +272,8 @@ export function QROrderAlerts() {
 
   const qrOrders = orders as any[];
   const calls = waiterCalls as any[];
-  const recentStockAlerts = stockAlerts as any[];\n  const notificationCount = qrOrders.length + calls.length + newStockAlertIds.length;
+  const recentStockAlerts = stockAlerts as any[];
+  const notificationCount = qrOrders.length + calls.length + newStockAlertIds.length;
   return (
     <div className="relative g-topbar-qr-alerts">
       <button type="button" className="glass g-topbar-bell relative" aria-label="Notificaciones" title="Notificaciones" onClick={() => { setOpen(v => !v); setNewStockAlertIds([]); }}>
@@ -289,6 +290,16 @@ export function QROrderAlerts() {
             </button>
           </div>
           <div className="max-h-[min(60vh,420px)] overflow-y-auto">
+            {recentStockAlerts.map((alert: any) => (
+              <button key={alert.id} type="button" onClick={() => { setOpen(false); navigate("/inventory"); }} className="w-full text-left p-3 border-b border-border last:border-0 hover:bg-muted/60 flex items-start gap-3">
+                <span className="mt-0.5 rounded-full bg-destructive/10 text-destructive p-2"><Bell size={15} /></span>
+                <span className="min-w-0 flex-1">
+                  <span className="block font-semibold text-sm">Producto agotado · {alert.product_name}</span>
+                  <span className="block text-xs text-muted-foreground mt-0.5">{new Date(alert.exhausted_at).toLocaleString("es-CU")}</span>
+                </span>
+                <ExternalLink size={14} className="shrink-0 text-muted-foreground" />
+              </button>
+            ))}
             {calls.map((call: any) => (
               <button key={call.id} type="button" onClick={() => { setOpen(false); navigate("/waiter"); }} className="w-full text-left p-3 border-b border-border last:border-0 hover:bg-muted/60 flex items-start gap-3">
                 <span className="mt-0.5 rounded-full bg-amber-500/10 text-amber-600 p-2"><Bell size={15} /></span>
