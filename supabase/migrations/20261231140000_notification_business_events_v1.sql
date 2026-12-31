@@ -307,7 +307,7 @@ BEGIN
   IF _employee_user_id IS NOT NULL THEN
     PERFORM public.create_notification_event(
       NEW.tenant_id, NEW.branch_id, _event, _title, _body,
-      ARRAY[]::text[], 'employee_shift', NEW.id, '/staff/shifts',
+      ARRAY[]::text[], 'employee_shift', NEW.id, '/shifts',
       _key || ':employee', 'normal', _employee_user_id
     );
   END IF;
@@ -315,7 +315,7 @@ BEGIN
   PERFORM public.create_notification_event(
     NEW.tenant_id, NEW.branch_id, _event, _title, _body,
     ARRAY['owner','admin','manager'],
-    'employee_shift', NEW.id, '/staff/shifts',
+    'employee_shift', NEW.id, '/shifts',
     _key || ':management', 'normal'
   );
   RETURN NEW;
