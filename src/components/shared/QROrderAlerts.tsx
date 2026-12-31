@@ -8,7 +8,14 @@ import { Bell, Volume2, VolumeX, ExternalLink } from "lucide-react";
 
 /** QR order inbox + audible and browser notifications for the active waiter session. */
 export function QROrderAlerts() {
-  const { tenantId, branchId } = useTenantContext();
+  const { tenantId, branchId, memberships, roles, isLoading: loadingMemberships } = useTenantContext();
+  // A branch-scoped membership grants alerts only for that branch. A membership
+  // with branch_id NULL is tenant-wide; platform super-admins remain authorized.
+  const canReceiveStockAlerts = !loadingMemberships && !!tenantId && !!branchId && (
+    roles.includes("super_admin") || memberships.some((membership) =>
+      membership.tenant_id === tenantId && (!membership.branch_id || membership.branch_id === branchId)
+    )
+  );
   const qc = useQueryClient();
   const navigate = useNavigate();
   const seenItems = useRef<Set<string> | null>(null);
@@ -56,7 +63,7 @@ export function QROrderAlerts() {
 
   const { data: stockAlerts = [] } = useQuery({
     queryKey: ["stock-exhaustion-alerts", tenantId, branchId],
-    enabled: !!tenantId && !!branchId,
+    enabled: canReceiveStockAlerts,
     refetchInterval: 15000,
     queryFn: async () => {
       const { data, error } = await supabase
@@ -143,7 +150,7 @@ export function QROrderAlerts() {
   }, [tenantId, branchId, qc]);
 
   useEffect(() => {
-    if (!branchId || !tenantId) return;
+    if (!canReceiveStockAlerts) return;
     const channel = supabase
       .channel(`stock-alerts:${branchId}`)
       .on("broadcast", { event: "stock-exhausted" }, () => {
@@ -151,7 +158,7 @@ export function QROrderAlerts() {
       })
       .subscribe();
     return () => { void supabase.removeChannel(channel); };
-  }, [tenantId, branchId, qc]);
+  }, [canReceiveStockAlerts, tenantId, branchId, qc]);
 
   useEffect(() => {
     const unlock = async () => {
@@ -175,7 +182,11 @@ export function QROrderAlerts() {
   }, [soundEnabled]);
 
   useEffect(() => {
-    if (!branchId) return;
+    if (!canReceiveStockAlerts) {
+      seenStockAlerts.current = null;
+      setNewStockAlertIds([]);
+      return;
+    }
     const current = new Set((stockAlerts as any[]).map((alert) => alert.id));
     if (!seenStockAlerts.current || seenStockAlerts.current.branchId !== branchId) {
       seenStockAlerts.current = { branchId, ids: current };
@@ -205,7 +216,7 @@ export function QROrderAlerts() {
         } catch { /* system notifications may be unavailable */ }
       }
     }
-  }, [stockAlerts, branchId, navigate, soundEnabled]);
+  }, [stockAlerts, branchId, navigate, soundEnabled, canReceiveStockAlerts]);
 
   useEffect(() => {
     const current = new Set<string>();
@@ -272,7 +283,7 @@ export function QROrderAlerts() {
 
   const qrOrders = orders as any[];
   const calls = waiterCalls as any[];
-  const recentStockAlerts = stockAlerts as any[];
+  const recentStockAlerts = canReceiveStockAlerts ? stockAlerts as any[] : [];
   const notificationCount = qrOrders.length + calls.length + newStockAlertIds.length;
   return (
     <div className="relative g-topbar-qr-alerts">
