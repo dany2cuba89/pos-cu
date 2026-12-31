@@ -43,7 +43,7 @@ export function QROrderAlerts() {
     void resolveAppUser();
     const { data: listener } = supabase.auth.onAuthStateChange(() => {
       seenIds.current = null;
-      void resolveAppUser();
+      void Promise.resolve().then(resolveAppUser);
     });
     return () => {
       active = false;
