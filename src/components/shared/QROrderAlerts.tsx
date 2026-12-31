@@ -143,6 +143,17 @@ export function QROrderAlerts() {
   }, [tenantId, branchId, qc]);
 
   useEffect(() => {
+    if (!branchId || !tenantId) return;
+    const channel = supabase
+      .channel(`stock-alerts:${branchId}`)
+      .on("broadcast", { event: "stock-exhausted" }, () => {
+        qc.invalidateQueries({ queryKey: ["stock-exhaustion-alerts", tenantId, branchId] });
+      })
+      .subscribe();
+    return () => { void supabase.removeChannel(channel); };
+  }, [tenantId, branchId, qc]);
+
+  useEffect(() => {
     const unlock = async () => {
       if (!soundEnabled) return;
       try {
@@ -162,6 +173,39 @@ export function QROrderAlerts() {
       document.removeEventListener("visibilitychange", resume);
     };
   }, [soundEnabled]);
+
+  useEffect(() => {
+    if (!branchId) return;
+    const current = new Set((stockAlerts as any[]).map((alert) => alert.id));
+    if (!seenStockAlerts.current || seenStockAlerts.current.branchId !== branchId) {
+      seenStockAlerts.current = { branchId, ids: current };
+      setNewStockAlertIds([]);
+      return;
+    }
+    const fresh = (stockAlerts as any[]).filter((alert) => !seenStockAlerts.current!.ids.has(alert.id));
+    seenStockAlerts.current = { branchId, ids: current };
+    if (!fresh.length) return;
+    setNewStockAlertIds((previous) => [...new Set([...previous, ...fresh.map((alert) => alert.id)])]);
+    for (const alert of fresh) {
+      const message = `${alert.product_name} se agotó en esta sucursal.`;
+      toast("⚠️ Producto agotado", {
+        description: message,
+        duration: 15000,
+        action: { label: "Ver inventario", onClick: () => navigate("/inventory") },
+      });
+      playAlert();
+      if ("Notification" in window && Notification.permission === "granted" && document.visibilityState !== "visible") {
+        try {
+          const notification = new Notification("Producto agotado", {
+            body: message,
+            tag: `stock-exhausted-${alert.id}`,
+            icon: "/favicon.ico",
+          });
+          notification.onclick = () => { window.focus(); navigate("/inventory"); notification.close(); };
+        } catch { /* system notifications may be unavailable */ }
+      }
+    }
+  }, [stockAlerts, branchId, navigate, soundEnabled]);
 
   useEffect(() => {
     const current = new Set<string>();
@@ -227,7 +271,8 @@ export function QROrderAlerts() {
   }, [waiterCalls, navigate, soundEnabled]);
 
   const qrOrders = orders as any[];
-  const calls = waiterCalls as any[];\n  const recentStockAlerts = stockAlerts as any[];\n  const notificationCount = qrOrders.length + calls.length + newStockAlertIds.length;
+  const calls = waiterCalls as any[];
+  const recentStockAlerts = stockAlerts as any[];\n  const notificationCount = qrOrders.length + calls.length + newStockAlertIds.length;
   return (
     <div className="relative g-topbar-qr-alerts">
       <button type="button" className="glass g-topbar-bell relative" aria-label="Notificaciones" title="Notificaciones" onClick={() => { setOpen(v => !v); setNewStockAlertIds([]); }}>
