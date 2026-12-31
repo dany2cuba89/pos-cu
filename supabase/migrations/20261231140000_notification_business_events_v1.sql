@@ -262,3 +262,69 @@ REVOKE ALL ON FUNCTION public.dispatch_expense_notification() FROM PUBLIC, anon,
 REVOKE ALL ON FUNCTION public.dispatch_inventory_transfer_notification() FROM PUBLIC, anon, authenticated;
 REVOKE ALL ON FUNCTION public.dispatch_production_order_notification() FROM PUBLIC, anon, authenticated;
 REVOKE ALL ON FUNCTION public.dispatch_delivery_order_notification() FROM PUBLIC, anon, authenticated;
+
+
+-- Shift assignments are sent to the assigned employee; attendance changes
+-- are visible to the employee and branch management.
+CREATE OR REPLACE FUNCTION public.dispatch_employee_shift_notification()
+RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER
+SET search_path TO 'public','pg_temp'
+AS $$
+DECLARE
+  _employee_name text;
+  _employee_user_id uuid;
+  _event text;
+  _title text;
+  _body text;
+  _key text;
+BEGIN
+  SELECT e.full_name, e.user_id
+    INTO _employee_name, _employee_user_id
+  FROM public.employees e
+  WHERE e.id = NEW.employee_id AND e.tenant_id = NEW.tenant_id;
+
+  IF TG_OP = 'INSERT' THEN
+    _event := 'staff.shift_scheduled';
+    _title := 'Nuevo turno asignado';
+    _body := COALESCE(_employee_name,'Empleado') || ' · ' ||
+      to_char(NEW.scheduled_start AT TIME ZONE 'America/Havana','DD/MM HH24:MI') ||
+      ' – ' || to_char(NEW.scheduled_end AT TIME ZONE 'America/Havana','HH24:MI');
+    _key := 'employee-shift:' || NEW.id::text || ':scheduled';
+  ELSIF OLD.check_in IS NULL AND NEW.check_in IS NOT NULL THEN
+    _event := 'staff.shift_check_in';
+    _title := 'Entrada registrada';
+    _body := COALESCE(_employee_name,'Empleado') || ' registró su entrada.';
+    _key := 'employee-shift:' || NEW.id::text || ':check-in';
+  ELSIF OLD.check_out IS NULL AND NEW.check_out IS NOT NULL THEN
+    _event := 'staff.shift_check_out';
+    _title := 'Salida registrada';
+    _body := COALESCE(_employee_name,'Empleado') || ' registró su salida.';
+    _key := 'employee-shift:' || NEW.id::text || ':check-out';
+  ELSE
+    RETURN NEW;
+  END IF;
+
+  IF _employee_user_id IS NOT NULL THEN
+    PERFORM public.create_notification_event(
+      NEW.tenant_id, NEW.branch_id, _event, _title, _body,
+      ARRAY[]::text[], 'employee_shift', NEW.id, '/staff/shifts',
+      _key || ':employee', 'normal', _employee_user_id
+    );
+  END IF;
+
+  PERFORM public.create_notification_event(
+    NEW.tenant_id, NEW.branch_id, _event, _title, _body,
+    ARRAY['owner','admin','manager'],
+    'employee_shift', NEW.id, '/staff/shifts',
+    _key || ':management', 'normal'
+  );
+  RETURN NEW;
+END;
+$$;
+
+DROP TRIGGER IF EXISTS trg_dispatch_employee_shift_notification ON public.employee_shifts;
+CREATE TRIGGER trg_dispatch_employee_shift_notification
+AFTER INSERT OR UPDATE OF check_in, check_out ON public.employee_shifts
+FOR EACH ROW EXECUTE FUNCTION public.dispatch_employee_shift_notification();
+
+REVOKE ALL ON FUNCTION public.dispatch_employee_shift_notification() FROM PUBLIC, anon, authenticated;
