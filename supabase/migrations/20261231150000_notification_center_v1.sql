@@ -17,7 +17,7 @@ CREATE TABLE IF NOT EXISTS public.notifications (
 CREATE TABLE IF NOT EXISTS public.notification_recipients (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   notification_id uuid NOT NULL REFERENCES public.notifications(id) ON DELETE CASCADE,
-  user_id uuid NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
+  user_id uuid NOT NULL,
   delivered_at timestamptz NOT NULL DEFAULT now(),
   read_at timestamptz,
   archived_at timestamptz,
@@ -30,6 +30,7 @@ CREATE INDEX IF NOT EXISTS idx_notification_recipients_user_unread
   ON public.notification_recipients(user_id, read_at, delivered_at DESC);
 
 ALTER TABLE public.notifications ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.notification_recipients DROP CONSTRAINT IF EXISTS notification_recipients_user_id_fkey;
 ALTER TABLE public.notification_recipients ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON public.notifications, public.notification_recipients FROM PUBLIC, anon;
 GRANT SELECT ON public.notifications, public.notification_recipients TO authenticated;
@@ -40,16 +41,16 @@ CREATE POLICY notifications_recipient_read ON public.notifications
   FOR SELECT TO authenticated
   USING (EXISTS (
     SELECT 1 FROM public.notification_recipients nr
-    WHERE nr.notification_id = notifications.id AND nr.user_id = auth.uid()
+    WHERE nr.notification_id = notifications.id AND nr.user_id = public.current_app_user_id()
   ));
 
 DROP POLICY IF EXISTS notification_recipients_own_read ON public.notification_recipients;
 CREATE POLICY notification_recipients_own_read ON public.notification_recipients
-  FOR SELECT TO authenticated USING (user_id = auth.uid());
+  FOR SELECT TO authenticated USING (user_id = public.current_app_user_id());
 
 DROP POLICY IF EXISTS notification_recipients_own_update ON public.notification_recipients;
 CREATE POLICY notification_recipients_own_update ON public.notification_recipients
-  FOR UPDATE TO authenticated USING (user_id = auth.uid()) WITH CHECK (user_id = auth.uid());
+  FOR UPDATE TO authenticated USING (user_id = auth.uid()) WITH CHECK (user_id = public.current_app_user_id());
 
 -- Only trusted database triggers call this SECURITY DEFINER dispatcher.
 CREATE OR REPLACE FUNCTION public.create_notification_event(
