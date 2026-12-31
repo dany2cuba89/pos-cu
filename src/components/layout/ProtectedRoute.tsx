@@ -18,13 +18,7 @@ function homeForRoles(roles: string[]): string {
 export function ProtectedRoute() {
   const location = useLocation();
   const { user, loading } = useAuth();
-  const { needsOnboarding, isLoading, roles, rolesError, retryRoles, branchId, branches } = useTenantContext();
-  const activeBranch = branches.find((branch) => branch.id === branchId);
-  const retailOnlyBlocked = activeBranch?.branch_type === "retail" &&
-    ["/tables", "/waiter", "/delivery", "/courier", "/kds", "/production", "/digital-orders", "/whatsapp", "/recipes"].some((path) => location.pathname === path || location.pathname.startsWith(path + "/"));
-  const isRetailCashierOnly = activeBranch?.branch_type === "retail" && roles.includes("cashier") && !roles.some((role) => ["owner", "admin", "manager", "inventory"].includes(role));
-  const retailCashierBlocked = isRetailCashierOnly &&
-    !["/pos", "/cash", "/sales", "/dashboard"].some((path) => location.pathname === path || location.pathname.startsWith(path + "/"));
+  const { needsOnboarding, isLoading, roles, rolesError, retryRoles } = useTenantContext();
 
   if (loading || (user && isLoading)) {
     return (
@@ -35,7 +29,6 @@ export function ProtectedRoute() {
   }
 
   if (!user) return <Navigate to="/auth" replace />;
-  if (retailOnlyBlocked || retailCashierBlocked) return <Navigate to="/pos" replace />;
 
   // A failed membership lookup is not evidence that the account needs onboarding.
   // Keep the user out of the tenant-creation flow until roles can be verified.
