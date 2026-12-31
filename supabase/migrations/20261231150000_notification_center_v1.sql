@@ -218,3 +218,8 @@ BEGIN
 EXCEPTION WHEN duplicate_object THEN NULL;
 END;
 $$;
+
+-- Trigger entry points must not be callable as PostgREST RPC endpoints.
+REVOKE ALL ON FUNCTION public.dispatch_stock_exhaustion_notification() FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION public.dispatch_waiter_call_notification() FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION public.dispatch_qr_order_item_notification() FROM PUBLIC, anon, authenticated;
