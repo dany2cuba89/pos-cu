@@ -1,3 +1,65 @@
+-- Harden targeted delivery: even direct-to-user notifications require an active
+-- membership in the event tenant and branch (or tenant-wide branch scope).
+CREATE OR REPLACE FUNCTION public.create_notification_event(
+  p_tenant_id uuid,
+  p_branch_id uuid,
+  p_event_type text,
+  p_title text,
+  p_body text,
+  p_roles text[],
+  p_entity_type text DEFAULT NULL,
+  p_entity_id uuid DEFAULT NULL,
+  p_route text DEFAULT NULL,
+  p_event_key text DEFAULT NULL,
+  p_priority text DEFAULT 'normal',
+  p_target_user_id uuid DEFAULT NULL
+) RETURNS uuid
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path TO 'public','auth','pg_temp'
+AS $$
+DECLARE
+  _notification_id uuid;
+BEGIN
+  INSERT INTO public.notifications
+    (tenant_id, branch_id, event_type, title, body, entity_type, entity_id, route, event_key, priority)
+  VALUES
+    (p_tenant_id, p_branch_id, p_event_type, p_title, COALESCE(p_body,''), p_entity_type, p_entity_id, p_route,
+     p_event_key, COALESCE(p_priority,'normal'))
+  ON CONFLICT (event_key) DO UPDATE SET event_key = EXCLUDED.event_key
+  RETURNING id INTO _notification_id;
+
+  INSERT INTO public.notification_recipients (notification_id, user_id)
+  SELECT _notification_id, ur.user_id
+  FROM public.user_roles ur
+  WHERE ur.user_id IS NOT NULL
+    AND (
+      (
+        p_target_user_id IS NOT NULL
+        AND ur.user_id = p_target_user_id
+        AND ur.tenant_id = p_tenant_id
+        AND (ur.branch_id IS NULL OR ur.branch_id = p_branch_id)
+      )
+      OR
+      (
+        p_target_user_id IS NULL
+        AND (
+          ur.role::text = 'super_admin'
+          OR (
+            ur.tenant_id = p_tenant_id
+            AND (ur.branch_id IS NULL OR ur.branch_id = p_branch_id)
+            AND ur.role::text = ANY(COALESCE(p_roles, ARRAY[]::text[]))
+          )
+        )
+      )
+    )
+  ON CONFLICT (notification_id, user_id) DO NOTHING;
+
+  RETURN _notification_id;
+END;
+$$;
+REVOKE ALL ON FUNCTION public.create_notification_event(uuid,uuid,text,text,text,text[],text,uuid,text,text,text,uuid) FROM PUBLIC, anon, authenticated;
+
 -- Business event integrations for the persistent, recipient-scoped notification center.
 -- Every event is dispatched by trusted database triggers and delivered only to
 -- users holding the relevant role in the affected branch (or tenant-wide scope).
