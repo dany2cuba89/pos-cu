@@ -13,6 +13,8 @@ export function QROrderAlerts() {
   const navigate = useNavigate();
   const seenItems = useRef<Set<string> | null>(null);
   const seenCalls = useRef<Map<string, boolean> | null>(null);
+  const seenStockAlerts = useRef<{ branchId: string; ids: Set<string> } | null>(null);
+  const [newStockAlertIds, setNewStockAlertIds] = useState<string[]>([]);
   const audio = useRef<AudioContext | null>(null);
   const [soundEnabled, setSoundEnabled] = useState(() => {
     try { return localStorage.getItem("baryka-qr-sound") === "on"; } catch { return false; }
@@ -47,6 +49,23 @@ export function QROrderAlerts() {
         .eq("branch_id", branchId!)
         .in("status", ["pending", "accepted"])
         .order("created_at", { ascending: false });
+      if (error) throw error;
+      return (data ?? []) as any[];
+    },
+  });
+
+  const { data: stockAlerts = [] } = useQuery({
+    queryKey: ["stock-exhaustion-alerts", tenantId, branchId],
+    enabled: !!tenantId && !!branchId,
+    refetchInterval: 15000,
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("stock_exhaustion_alerts" as any)
+        .select("id, product_name, exhausted_at, stock_after")
+        .eq("tenant_id", tenantId!)
+        .eq("branch_id", branchId!)
+        .order("exhausted_at", { ascending: false })
+        .limit(20);
       if (error) throw error;
       return (data ?? []) as any[];
     },
@@ -124,6 +143,17 @@ export function QROrderAlerts() {
   }, [tenantId, branchId, qc]);
 
   useEffect(() => {
+    if (!branchId || !tenantId) return;
+    const channel = supabase
+      .channel(`stock-alerts:${branchId}`)
+      .on("broadcast", { event: "stock-exhausted" }, () => {
+        qc.invalidateQueries({ queryKey: ["stock-exhaustion-alerts", tenantId, branchId] });
+      })
+      .subscribe();
+    return () => { void supabase.removeChannel(channel); };
+  }, [tenantId, branchId, qc]);
+
+  useEffect(() => {
     const unlock = async () => {
       if (!soundEnabled) return;
       try {
@@ -143,6 +173,39 @@ export function QROrderAlerts() {
       document.removeEventListener("visibilitychange", resume);
     };
   }, [soundEnabled]);
+
+  useEffect(() => {
+    if (!branchId) return;
+    const current = new Set((stockAlerts as any[]).map((alert) => alert.id));
+    if (!seenStockAlerts.current || seenStockAlerts.current.branchId !== branchId) {
+      seenStockAlerts.current = { branchId, ids: current };
+      setNewStockAlertIds([]);
+      return;
+    }
+    const fresh = (stockAlerts as any[]).filter((alert) => !seenStockAlerts.current!.ids.has(alert.id));
+    seenStockAlerts.current = { branchId, ids: current };
+    if (!fresh.length) return;
+    setNewStockAlertIds((previous) => [...new Set([...previous, ...fresh.map((alert) => alert.id)])]);
+    for (const alert of fresh) {
+      const message = `${alert.product_name} se agotó en esta sucursal.`;
+      toast("⚠️ Producto agotado", {
+        description: message,
+        duration: 15000,
+        action: { label: "Ver inventario", onClick: () => navigate("/inventory") },
+      });
+      playAlert();
+      if ("Notification" in window && Notification.permission === "granted" && document.visibilityState !== "visible") {
+        try {
+          const notification = new Notification("Producto agotado", {
+            body: message,
+            tag: `stock-exhausted-${alert.id}`,
+            icon: "/favicon.ico",
+          });
+          notification.onclick = () => { window.focus(); navigate("/inventory"); notification.close(); };
+        } catch { /* system notifications may be unavailable */ }
+      }
+    }
+  }, [stockAlerts, branchId, navigate, soundEnabled]);
 
   useEffect(() => {
     const current = new Set<string>();
@@ -209,22 +272,34 @@ export function QROrderAlerts() {
 
   const qrOrders = orders as any[];
   const calls = waiterCalls as any[];
+  const recentStockAlerts = stockAlerts as any[];
+  const notificationCount = qrOrders.length + calls.length + newStockAlertIds.length;
   return (
     <div className="relative g-topbar-qr-alerts">
-      <button type="button" className="glass g-topbar-bell relative" aria-label="Notificaciones de pedidos QR" title="Pedidos QR" onClick={() => setOpen(v => !v)}>
+      <button type="button" className="glass g-topbar-bell relative" aria-label="Notificaciones" title="Notificaciones" onClick={() => { setOpen(v => !v); setNewStockAlertIds([]); }}>
         <Bell size={18} />
-        {(qrOrders.length + calls.length) > 0 && <span className="g-topbar-bell-dot">{qrOrders.length + calls.length > 9 ? "9+" : qrOrders.length + calls.length}</span>}
+        {notificationCount > 0 && <span className="g-topbar-bell-dot">{notificationCount > 9 ? "9+" : notificationCount}</span>}
       </button>
       {open && (
         <div className="absolute right-0 top-full mt-2 z-[100] w-[min(92vw,380px)] rounded-xl border border-border bg-card text-card-foreground shadow-2xl overflow-hidden">
           <div className="p-3 border-b border-border flex items-center justify-between gap-2">
-            <div><div className="font-semibold text-sm">Notificaciones</div><div className="text-xs text-muted-foreground">Pedidos y solicitudes de atención</div></div>
+            <div><div className="font-semibold text-sm">Notificaciones</div><div className="text-xs text-muted-foreground">Pedidos, atención e inventario</div></div>
             <button type="button" onClick={soundEnabled ? disableSound : enableSound} className="inline-flex items-center gap-1.5 rounded-lg border border-border px-2.5 py-2 text-xs font-medium">
               {soundEnabled ? <Volume2 size={15} /> : <VolumeX size={15} />}
               {soundEnabled ? "Sonido activo" : "Activar sonido"}
             </button>
           </div>
           <div className="max-h-[min(60vh,420px)] overflow-y-auto">
+            {recentStockAlerts.map((alert: any) => (
+              <button key={alert.id} type="button" onClick={() => { setOpen(false); navigate("/inventory"); }} className="w-full text-left p-3 border-b border-border last:border-0 hover:bg-muted/60 flex items-start gap-3">
+                <span className="mt-0.5 rounded-full bg-destructive/10 text-destructive p-2"><Bell size={15} /></span>
+                <span className="min-w-0 flex-1">
+                  <span className="block font-semibold text-sm">Producto agotado · {alert.product_name}</span>
+                  <span className="block text-xs text-muted-foreground mt-0.5">{new Date(alert.exhausted_at).toLocaleString("es-CU")}</span>
+                </span>
+                <ExternalLink size={14} className="shrink-0 text-muted-foreground" />
+              </button>
+            ))}
             {calls.map((call: any) => (
               <button key={call.id} type="button" onClick={() => { setOpen(false); navigate("/waiter"); }} className="w-full text-left p-3 border-b border-border last:border-0 hover:bg-muted/60 flex items-start gap-3">
                 <span className="mt-0.5 rounded-full bg-amber-500/10 text-amber-600 p-2"><Bell size={15} /></span>
@@ -235,7 +310,7 @@ export function QROrderAlerts() {
                 <ExternalLink size={14} className="shrink-0 text-muted-foreground" />
               </button>
             ))}
-            {qrOrders.length === 0 && calls.length === 0 ? <div className="p-5 text-center text-sm text-muted-foreground">No hay notificaciones pendientes.</div> :
+            {qrOrders.length === 0 && calls.length === 0 && recentStockAlerts.length === 0 ? <div className="p-5 text-center text-sm text-muted-foreground">No hay notificaciones recientes.</div> :
               qrOrders.map((order: any) => (
                 <button key={order.id} type="button" onClick={() => { setOpen(false); navigate(`/tables/${order.id}`); }} className="w-full text-left p-3 border-b border-border last:border-0 hover:bg-muted/60 flex items-start gap-3">
                   <span className="mt-0.5 rounded-full bg-primary/10 text-primary p-2"><Bell size={15} /></span>
@@ -248,7 +323,7 @@ export function QROrderAlerts() {
               ))
             }
           </div>
-          <div className="p-2 border-t border-border text-[11px] text-muted-foreground text-center">Las comandas activas permanecen aquí hasta cerrarse.</div>
+          <div className="p-2 border-t border-border text-[11px] text-muted-foreground text-center">Se conservan los últimos avisos de agotamiento y las comandas activas.</div>
         </div>
       )}
     </div>
