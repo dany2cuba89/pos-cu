@@ -50,7 +50,7 @@ CREATE POLICY notification_recipients_own_read ON public.notification_recipients
 
 DROP POLICY IF EXISTS notification_recipients_own_update ON public.notification_recipients;
 CREATE POLICY notification_recipients_own_update ON public.notification_recipients
-  FOR UPDATE TO authenticated USING (user_id = auth.uid()) WITH CHECK (user_id = public.current_app_user_id());
+  FOR UPDATE TO authenticated USING (user_id = public.current_app_user_id()) WITH CHECK (user_id = public.current_app_user_id());
 
 -- Only trusted database triggers call this SECURITY DEFINER dispatcher.
 CREATE OR REPLACE FUNCTION public.create_notification_event(
