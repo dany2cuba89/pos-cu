@@ -193,6 +193,7 @@ DECLARE
   _roles text[] := ARRAY['owner','admin','manager','delivery'];
   _title text;
   _body text;
+  _courier_user_id uuid;
 BEGIN
   IF TG_OP = 'UPDATE' THEN
     _old_status := OLD.status::text;
@@ -213,14 +214,38 @@ BEGIN
     _roles := ARRAY['owner','admin','manager','delivery'];
   END IF;
 
-  PERFORM public.create_notification_event(
-    NEW.tenant_id, NEW.branch_id, 'delivery.order_' || _status,
-    _title, _body, _roles,
-    'delivery_order', NEW.id, '/delivery',
-    'delivery-order:' || NEW.id::text || ':' || _status,
-    CASE WHEN _status = 'cancelled' THEN 'high' ELSE 'normal' END,
-    CASE WHEN _status IN ('assigned','on_way') THEN NEW.courier_id ELSE NULL END
-  );
+  IF _status IN ('assigned','on_way') AND NEW.courier_id IS NOT NULL THEN
+    SELECT e.user_id INTO _courier_user_id
+    FROM public.employees e
+    WHERE e.id = NEW.courier_id AND e.tenant_id = NEW.tenant_id;
+
+    -- The assigned employee receives a private notification; operations managers
+    -- receive a separate branch-scoped event for oversight.
+    IF _courier_user_id IS NOT NULL THEN
+      PERFORM public.create_notification_event(
+        NEW.tenant_id, NEW.branch_id, 'delivery.order_' || _status,
+        _title, _body, ARRAY[]::text[],
+        'delivery_order', NEW.id, '/courier',
+        'delivery-order:' || NEW.id::text || ':' || _status || ':courier',
+        'high', _courier_user_id
+      );
+    END IF;
+    PERFORM public.create_notification_event(
+      NEW.tenant_id, NEW.branch_id, 'delivery.order_' || _status,
+      _title, _body, ARRAY['owner','admin','manager','delivery'],
+      'delivery_order', NEW.id, '/delivery',
+      'delivery-order:' || NEW.id::text || ':' || _status || ':ops',
+      'normal'
+    );
+  ELSE
+    PERFORM public.create_notification_event(
+      NEW.tenant_id, NEW.branch_id, 'delivery.order_' || _status,
+      _title, _body, _roles,
+      'delivery_order', NEW.id, '/delivery',
+      'delivery-order:' || NEW.id::text || ':' || _status,
+      CASE WHEN _status = 'cancelled' THEN 'high' ELSE 'normal' END
+    );
+  END IF;
   RETURN NEW;
 END;
 $$;
