@@ -175,8 +175,8 @@ export function QROrderAlerts() {
     if (!row.read_at && userId) {
       const { error } = await supabase.from("notification_recipients" as any)
         .update({ read_at: new Date().toISOString() })
-        .eq("id", row.id).eq("user_id", userId);
-      if (error) { toast.error("No se pudo marcar como leída"); return; }
+        .eq("id", row.id).eq("user_id", userId).select("id").maybeSingle();
+      if (error || !data) { toast.error("No se pudo marcar como leída"); return; }
       await qc.invalidateQueries({ queryKey: ["notification-inbox", userId] });
     }
     setOpen(false);
@@ -186,10 +186,10 @@ export function QROrderAlerts() {
 
   const markAllRead = async () => {
     if (!userId || unreadCount === 0) return;
-    const { error } = await supabase.from("notification_recipients" as any)
+    const { data, error } = await supabase.from("notification_recipients" as any)
       .update({ read_at: new Date().toISOString() })
-      .eq("user_id", userId).is("read_at", null);
-    if (error) { toast.error("No se pudieron marcar todas como leídas"); return; }
+      .eq("user_id", userId).is("read_at", null).select("id");
+    if (error || !data?.length) { toast.error("No se pudieron marcar todas como leídas"); return; }
     await qc.invalidateQueries({ queryKey: ["notification-inbox", userId] });
     toast.success("Notificaciones marcadas como leídas");
   };
