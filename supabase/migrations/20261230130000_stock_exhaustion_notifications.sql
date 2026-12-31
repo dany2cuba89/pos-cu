@@ -121,6 +121,6 @@ $$;
 
 DROP TRIGGER IF EXISTS trg_notify_product_stock_exhausted ON public.inventory_stocks;
 CREATE TRIGGER trg_notify_product_stock_exhausted
-AFTER INSERT OR UPDATE OF quantity OR DELETE ON public.inventory_stocks
+AFTER INSERT OR UPDATE OR DELETE ON public.inventory_stocks
 FOR EACH ROW
 EXECUTE FUNCTION public.notify_product_stock_exhausted();
