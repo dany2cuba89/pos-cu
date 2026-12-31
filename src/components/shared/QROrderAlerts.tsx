@@ -90,14 +90,26 @@ export function QROrderAlerts() {
     const fresh = rows.filter((row) => !seenIds.current!.has(row.id));
     seenIds.current = current;
     for (const row of fresh) {
+      const safeRoute = row.notification.route?.startsWith("/") ? row.notification.route : null;
       toast(row.notification.title, {
         description: row.notification.body,
         duration: 9000,
-        action: row.notification.route ? {
-          label: "Abrir",
-          onClick: () => navigate(row.notification.route!.startsWith("/") ? row.notification.route! : "/dashboard"),
-        } : undefined,
+        action: safeRoute ? { label: "Abrir", onClick: () => navigate(safeRoute) } : undefined,
       });
+      if ("Notification" in window && Notification.permission === "granted" && document.visibilityState !== "visible") {
+        try {
+          const systemNotification = new Notification(row.notification.title, {
+            body: row.notification.body,
+            tag: `baryka-${row.notification.id}`,
+            icon: "/favicon.ico",
+          });
+          systemNotification.onclick = () => {
+            window.focus();
+            if (safeRoute) navigate(safeRoute);
+            systemNotification.close();
+          };
+        } catch { /* Browser notifications may be unavailable in installed environments. */ }
+      }
       if (soundEnabled && audio.current?.state === "running") {
         const ctx = audio.current;
         const oscillator = ctx.createOscillator();
@@ -123,6 +135,9 @@ export function QROrderAlerts() {
       await audio.current.resume();
       localStorage.setItem("baryka-notification-sound", "on");
       setSoundEnabled(true);
+      if ("Notification" in window && Notification.permission === "default") {
+        try { await Notification.requestPermission(); } catch { /* permission prompt may be blocked */ }
+      }
       toast.success("Sonido de notificaciones activado en este dispositivo");
     } catch {
       toast.error("No se pudo activar el sonido");
@@ -134,6 +149,27 @@ export function QROrderAlerts() {
     setSoundEnabled(false);
     toast.info("Sonido desactivado en este dispositivo");
   };
+
+  useEffect(() => {
+    if (!soundEnabled) return;
+    const unlock = async () => {
+      try {
+        if (!audio.current) audio.current = new AudioContext();
+        if (audio.current.state === "suspended") await audio.current.resume();
+      } catch { /* Audio remains unavailable until the browser allows it. */ }
+    };
+    const onVisible = () => {
+      if (document.visibilityState === "visible") void unlock();
+    };
+    window.addEventListener("pointerdown", unlock);
+    window.addEventListener("keydown", unlock);
+    document.addEventListener("visibilitychange", onVisible);
+    return () => {
+      window.removeEventListener("pointerdown", unlock);
+      window.removeEventListener("keydown", unlock);
+      document.removeEventListener("visibilitychange", onVisible);
+    };
+  }, [soundEnabled]);
 
   const markRead = async (row: InboxRow) => {
     if (!row.read_at && userId) {
