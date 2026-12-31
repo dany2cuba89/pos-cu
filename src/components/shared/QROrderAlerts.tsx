@@ -245,9 +245,6 @@ export function QROrderAlerts() {
             )}
             {isLoading && <div className="p-6 text-center text-sm text-muted-foreground">Cargando notificaciones…</div>}
           </div>
-          <div className="p-2 border-t border-border text-[11px] text-muted-foreground text-center">
-            La lectura se guarda en tu cuenta y se sincroniza con tus otros dispositivos.
-          </div>
         </div>
       )}
     </div>
