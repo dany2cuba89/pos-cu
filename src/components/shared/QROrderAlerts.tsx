@@ -36,12 +36,14 @@ export function QROrderAlerts() {
 
   useEffect(() => {
     let active = true;
-    void supabase.auth.getUser().then(({ data, error }) => {
-      if (active && !error) setUserId(data.user?.id ?? null);
-    });
-    const { data: listener } = supabase.auth.onAuthStateChange((_event, session) => {
-      setUserId(session?.user.id ?? null);
+    const resolveAppUser = async () => {
+      const { data, error } = await supabase.rpc("current_app_user_id");
+      if (active && !error) setUserId((data as string | null) ?? null);
+    };
+    void resolveAppUser();
+    const { data: listener } = supabase.auth.onAuthStateChange(() => {
       seenIds.current = null;
+      void resolveAppUser();
     });
     return () => {
       active = false;
