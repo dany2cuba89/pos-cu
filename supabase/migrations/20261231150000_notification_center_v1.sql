@@ -181,9 +181,8 @@ DECLARE
   _order public.table_orders%ROWTYPE;
   _table_name text;
 BEGIN
-  IF COALESCE(NEW.source,'') <> 'qr' THEN RETURN NEW; END IF;
   SELECT * INTO _order FROM public.table_orders WHERE id = NEW.order_id;
-  IF NOT FOUND THEN RETURN NEW; END IF;
+  IF NOT FOUND OR COALESCE(_order.notes,'') NOT LIKE '%[QR]%' THEN RETURN NEW; END IF;
   SELECT t.name INTO _table_name FROM public.tables t WHERE t.id = _order.table_id;
 
   PERFORM public.create_notification_event(
