@@ -259,7 +259,10 @@ DECLARE
 BEGIN
   IF TG_OP = 'UPDATE' THEN
     _old_status := OLD.status::text;
-    IF _old_status IS NOT DISTINCT FROM _status THEN RETURN NEW; END IF;
+    IF _old_status IS NOT DISTINCT FROM _status
+      AND OLD.courier_id IS NOT DISTINCT FROM NEW.courier_id THEN
+      RETURN NEW;
+    END IF;
   END IF;
 
   IF _status NOT IN ('received','assigned','on_way','delivered','cancelled') THEN RETURN NEW; END IF;
@@ -288,7 +291,7 @@ BEGIN
         NEW.tenant_id, NEW.branch_id, 'delivery.order_' || _status,
         _title, _body, ARRAY[]::text[],
         'delivery_order', NEW.id, '/courier',
-        'delivery-order:' || NEW.id::text || ':' || _status || ':courier',
+        'delivery-order:' || NEW.id::text || ':' || _status || ':courier:' || NEW.courier_id::text,
         'high', _courier_user_id
       );
     END IF;
@@ -296,7 +299,7 @@ BEGIN
       NEW.tenant_id, NEW.branch_id, 'delivery.order_' || _status,
       _title, _body, ARRAY['owner','admin','manager','courier'],
       'delivery_order', NEW.id, '/delivery',
-      'delivery-order:' || NEW.id::text || ':' || _status || ':ops',
+      'delivery-order:' || NEW.id::text || ':' || _status || ':ops:' || COALESCE(NEW.courier_id::text,'unassigned'),
       'normal'
     );
   ELSE
