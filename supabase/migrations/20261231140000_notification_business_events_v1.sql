@@ -168,7 +168,7 @@ BEGIN
     COALESCE(_product_name,'Producto') || ' · planificado: ' ||
       COALESCE(NEW.planned_quantity,0)::text || ' · producido: ' ||
       COALESCE(NEW.produced_quantity,0)::text,
-    ARRAY['owner','admin','manager','production','inventory'],
+    ARRAY['owner','admin','manager','kitchen','inventory'],
     'production_order', NEW.id, '/production',
     'production-order:' || NEW.id::text || ':' || _status,
     CASE WHEN _status = 'cancelled' THEN 'high' ELSE 'normal' END
@@ -190,7 +190,7 @@ AS $$
 DECLARE
   _status text := NEW.status::text;
   _old_status text := NULL;
-  _roles text[] := ARRAY['owner','admin','manager','delivery'];
+  _roles text[] := ARRAY['owner','admin','manager','courier'];
   _title text;
   _body text;
   _courier_user_id uuid;
@@ -211,7 +211,7 @@ BEGIN
   _body := COALESCE(NEW.customer_name,'Cliente') || ' · ' ||
     COALESCE(NULLIF(NEW.neighborhood,''), NULLIF(NEW.address,''), 'Dirección no indicada');
   IF _status IN ('delivered','cancelled') THEN
-    _roles := ARRAY['owner','admin','manager','delivery'];
+    _roles := ARRAY['owner','admin','manager','courier'];
   END IF;
 
   IF _status IN ('assigned','on_way') AND NEW.courier_id IS NOT NULL THEN
@@ -232,7 +232,7 @@ BEGIN
     END IF;
     PERFORM public.create_notification_event(
       NEW.tenant_id, NEW.branch_id, 'delivery.order_' || _status,
-      _title, _body, ARRAY['owner','admin','manager','delivery'],
+      _title, _body, ARRAY['owner','admin','manager','courier'],
       'delivery_order', NEW.id, '/delivery',
       'delivery-order:' || NEW.id::text || ':' || _status || ':ops',
       'normal'
